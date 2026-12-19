@@ -42,3 +42,30 @@ on `windows-latest` and uploads the exe, PDB and map as an artifact.
 Copy the built `gamemd.exe` into a **copy** of your Yuri's Revenge 1.001 install, never over
 your only original. The game still needs its own data files and DLLs (`binkw32.dll` and the
 rest of the install).
+
+### Icons and cursors
+
+The menus use the game's own arrow cursor (resource 104). A build without `--artwork-from`,
+such as the CI artifact, has no cursor or icon resources, so the menus show no cursor.
+`copyres.c` copies them from your original exe into a built one without touching its code:
+
+```sh
+copyres.exe orig\gamemd.exe gamemd.exe
+```
+
+Any Win32 C compiler builds it (`cl copyres.c`); VC6 under Wine (`tools/wcl`) works too.
+
+### On macOS with Wine
+
+Tested with Wine 11 on Apple Silicon. Wine's own DirectDraw draws the game's frames
+correctly, but its window shows a black screen (GPU renderer) or a stale frame (GDI
+renderer): the menus draw onto the primary surface over Win32 dialogs, which Wine does not
+show. [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) handles this:
+
+1. Put cnc-ddraw's `ddraw.dll` and `ddraw.ini` in the game folder, and set `windowed=true`
+   and `renderer=opengl` in the `[ddraw]` section of `ddraw.ini`.
+2. Name the built exe `gamemd.exe`, so cnc-ddraw applies its Yuri's Revenge settings.
+3. Start it as the game is normally started, through its launcher, with the native DLL
+   preferred: `WINEDLLOVERRIDES="ddraw=n,b" wine <launcher>`.
+
+DDrawCompat, the other common replacement, crashes this build at startup under Wine.
