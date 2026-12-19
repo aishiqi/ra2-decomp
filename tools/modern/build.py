@@ -127,19 +127,21 @@ def retire_archived(assembled):
 
 def resources(artwork_from):
     """The game's Win32 resources: templates from src/resources, icons and cursors from your exe."""
+    out = WORK / "res"
+    out.mkdir(parents=True, exist_ok=True)
+    rc = ROOT / "src/resources/gamemd.rc"
+    subprocess.run([tool("rc"), "/nologo", "/fo", str(out / "templates.res"), str(rc)], check=True, cwd=out)
+    if artwork_from is None:
+        return out / "templates.res"
+    import csv
     import native_resources
     import rsrc_pack
 
-    out = WORK / "res"
-    out.mkdir(parents=True, exist_ok=True)
     raw, rva = native_resources.resource_section(artwork_from)
     slots = rsrc_pack.leaves(raw, rva)
-    rc = ROOT / "src/resources/gamemd.rc"
     with rc.with_name("artwork_groups.csv").open(newline="") as manifest:
-        import csv
         groups = [(r["kind"], int(r["ordinal"]), int(r["language"])) for r in csv.DictReader(manifest)]
     assets = rsrc_pack.artwork(raw, slots, groups)
-    subprocess.run([tool("rc"), "/nologo", "/fo", str(out / "templates.res"), str(rc)], check=True, cwd=out)
     merged = native_resources.merge_resources((out / "templates.res").read_bytes(), assets)
     (out / "game.res").write_bytes(merged)
     return out / "game.res"
@@ -153,8 +155,7 @@ def link(objects, artwork_from):
     lines = LINKFLAGS + [f'"/OUT:{image}"', f'"/MAP:{image.with_suffix(".map")}"',
                          f'"/PDB:{image.with_suffix(".pdb")}"']
     lines += [f'"{obj}"' for obj in objects]
-    if artwork_from is not None:
-        lines.append(f'"{resources(artwork_from)}"')
+    lines.append(f'"{resources(artwork_from)}"')
     lines += LIBS + [f'"{bink}"']
     rsp = WORK / "link.rsp"
     rsp.write_text("\n".join(lines) + "\n", encoding="utf-8")
