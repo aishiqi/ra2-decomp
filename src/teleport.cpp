@@ -159,7 +159,11 @@ bool TeleportLocomotionClass::Clear_Arrival(Coord to, bool flag)
 		}
 
 		CellClass * cptr = &Map[Cell(LinkedTo->Center_Coord())];
+#ifdef RA2_MODERN_MSVC
+		bool bridge = &CellClass::Is_Bridge_Here != 0;
+#else
 		bool bridge = cptr->Is_Bridge_Here;
+#endif
 		if ((overlay != -1 && !OverlayTypes[overlay]->IsTiberium && !bridge) || skip) {
 			MZoneType mzone = LinkedTo->Techno_Type_Class()->MZone;
 			if (mzone == MZONE_FLYER) {

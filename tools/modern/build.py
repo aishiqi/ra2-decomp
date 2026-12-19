@@ -41,11 +41,11 @@ LOGDIR = WORK / "logs"
 
 # x87 code, the fastcall default and the older language rules VC6 accepted.
 CFLAGS = [
-    "/nologo", "/c", "/O2", "/Oy-", "/Gr", "/GR", "/GS-", "/MT", "/arch:IA32", "/EHsc",
+    "/nologo", "/c", "/O2", "/Oy-", "/Gr", "/GR", "/GS-", "/MT", "/arch:IA32",
     "/std:c++14", "/permissive", "/Zc:forScope-", "/Zc:wchar_t-", "/Zc:strictStrings-",
     "/Zc:threadSafeInit-", "/Zc:sizedDealloc-", "/Zc:twoPhase-", "/Zc:inline-",
-    "/W1", "/wd4996", "/wd4229", "/wd4005", "/Z7",
-    "/DWIN32", "/DNDEBUG", "/DRA2_MODERN_MSVC", "/D_ALLOW_KEYWORD_MACROS",
+    "/W1", "/wd4996", "/wd4229", "/wd4005", "/wd4530", "/wd4509", "/Z7",
+    "/DWIN32", "/DNDEBUG", "/DRA2_MODERN_MSVC", "/D_ALLOW_KEYWORD_MACROS", "/D_CONST_RETURN=",
     "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_DEPRECATE", "/D_WINSOCK_DEPRECATED_NO_WARNINGS",
     "/D_USE_32BIT_TIME_T", "/DWINVER=0x0400", "/D_WIN32_WINNT=0x0400", "/D_WIN32_IE=0x0400",
 ]
@@ -81,7 +81,7 @@ def tool(name):
 
 def compile_cpp(src, out, headers):
     extra = [f"/I{headers / 'vqalib'}"] if (headers / "vqalib").is_dir() else []
-    cmd = [tool("cl"), *CFLAGS, f"/I{headers}", *extra, f"/Fo{out}", str(src)]
+    cmd = [tool("cl"), *CFLAGS, f"/FI{HERE / 'compat.h'}", f"/I{headers}", *extra, f"/Fo{out}", str(src)]
     return subprocess.run(cmd, capture_output=True, text=True, errors="replace", cwd=ROOT)
 
 

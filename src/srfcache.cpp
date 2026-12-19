@@ -40,6 +40,9 @@ void SurfaceCacheConvertPalette(unsigned char *pal)
 }
 
 static unsigned int SurfaceCache_Wstring_Hash(Wstring & string);
+#ifdef RA2_MODERN_MSVC
+template<> char Dictionary<Wstring, SurfaceCacheEntry>::remove(Wstring &key);
+#endif
 
 // FUNCTION: GAMEMD 0x006B9450
 SurfaceCacheClass::SurfaceCacheClass(void) :
