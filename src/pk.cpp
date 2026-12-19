@@ -151,8 +151,31 @@ int PKey::Decrypt(void const * source, int slen, void * dest) const
 // ?Increment@RemainderTable@?$Int@$0EA@@@QAEXG@Z
 
 #ifdef RA2_MODERN_MSVC
-BigInt Generate_Prime(Straw & rng, int pbits, BigInt const * dummy)
+BigInt Generate_Prime(Straw & rng, int pbits, BigInt const *)
 {
-	return(Generate_Prime<BigInt>(rng, pbits, dummy));
+	BigInt minQ = (BigInt(1UL) << (unsigned short)(pbits-(unsigned short)2));
+	BigInt maxQ = ((BigInt(1UL) << (unsigned short)(pbits-(unsigned short)1)) - (unsigned short)1);
+
+	BigInt q;
+	BigInt p;
+
+	do {
+		q.Randomize(rng, minQ, maxQ);
+		p = (q*2) + (unsigned short)1;
+
+		BigInt::RemainderTable rtQ(q);
+		BigInt::RemainderTable rtP(p);
+
+		while (rtQ.HasZero() || rtP.HasZero() || !q.IsPrime() || !p.IsPrime()) {
+			q += 2;
+			p += 4;
+			if (q > maxQ) break;
+
+			rtQ.Increment(2);
+			rtP.Increment(4);
+		}
+	} while (q > maxQ);
+
+	return(p);
 }
 #endif
