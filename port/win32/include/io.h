@@ -47,16 +47,16 @@ struct _finddata_t {
 	time_t time_create;
 	time_t time_access;
 	time_t time_write;
-	unsigned long size;
+	uint32_t size;
 	char name[260];
 };
 
 int ra2_open(const char *path, int flags, ...);
 int ra2_access(const char *path, int mode);
 int ra2_unlink(const char *path);
-long filelength(int fd);
-long ra2_tell(int fd);
-int ra2_chsize(int fd, long size);
+int32_t filelength(int fd);
+int32_t ra2_tell(int fd);
+int ra2_chsize(int fd, int32_t size);
 int ra2_setmode(int fd, int mode);
 intptr_t _findfirst(const char *spec, struct _finddata_t *data);
 int _findnext(intptr_t handle, struct _finddata_t *data);

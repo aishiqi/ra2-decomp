@@ -538,7 +538,11 @@ void FUN_007510D0(INIClass & ini)
 	char name[32];
 
 	ListInit(&DAT_00B1D320);
+#ifdef RA2_SDL
+	DAT_00B1D3A4 = MemoryPoolCreate(200, sizeof(SoundNode));
+#else
 	DAT_00B1D3A4 = MemoryPoolCreate(200, 60);
+#endif
 	Audio_Static_Sound_Count = 0;
 	Audio_Static_Sound_Maximum = 0;
 

@@ -1435,11 +1435,11 @@ void CellClass::Draw_Fog_Shape(Point2D const & drawpoint, Rect const & cliprect,
 					}
 				}
 				alphaptr++;
-				alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+				alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 			}
 			shapeptr += shape_skip;
 			alphaptr += alpha_skip;
-			alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+			alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 		}
 	} else {
 		for (int i = inter_top; i < inter_bottom; i++) {

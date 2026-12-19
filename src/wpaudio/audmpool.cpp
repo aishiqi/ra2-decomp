@@ -3,6 +3,7 @@
 // Copyright 2025 Electronic Arts Inc.
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 #include "audmem.h"
+#include "ptrint.h"
 #include <stddef.h>
 
 // FUNCTION: GAMEMD 0x004074D0
@@ -16,12 +17,12 @@ AudioMemoryPool * __fastcall MemoryPoolCreate(unsigned items, unsigned size)
 	poolsize = items * (size + sizeof(MemoryItem)) + sizeof(AudioMemoryPool);
 
 	if ((pool = (AudioMemoryPool *)operator new(poolsize))) {
-		item = (MemoryItem *)((unsigned)pool + (unsigned)sizeof(AudioMemoryPool));
+		item = (MemoryItem *)((PtrUInt)pool + (PtrUInt)sizeof(AudioMemoryPool));
 
 		pool->next = item;
 
 		for (i = 0; i < items - 1; i++) {
-			item->next = (MemoryItem *)((unsigned)item + (unsigned)(sizeof(MemoryItem) + size));
+			item->next = (MemoryItem *)((PtrUInt)item + (PtrUInt)(sizeof(MemoryItem) + size));
 			item = item->next;
 		}
 
@@ -48,13 +49,13 @@ void * __fastcall MemoryPoolGetItem(AudioMemoryPool * pool)
 
 	pool->next = item->next;
 
-	return (void *)((unsigned)item + (unsigned)sizeof(MemoryItem));
+	return (void *)((PtrUInt)item + (PtrUInt)sizeof(MemoryItem));
 }
 
 // FUNCTION: GAMEMD 0x00407530
 void __fastcall MemoryPoolReturnItem(AudioMemoryPool * pool, void * item)
 {
-	MemoryItem * mi = (MemoryItem *)((unsigned)item - (unsigned)sizeof(MemoryItem));
+	MemoryItem * mi = (MemoryItem *)((PtrUInt)item - (PtrUInt)sizeof(MemoryItem));
 
 	mi->next = pool->next;
 	pool->next = mi;

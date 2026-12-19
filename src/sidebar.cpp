@@ -2805,12 +2805,12 @@ void SidebarClass::Reposition_Sidebar(void)
 		}
 		tooltip.Flag = false;
 		tooltip.ID = 102;
-		tooltip.Text = (int)"TXT_SELL_MODE";
+		tooltip.Text = (PtrInt)"TXT_SELL_MODE";
 		tooltip.Region.Set(Power.X, Power.Y, Power.Width, Power.Height);
 		ToolTips->Remove(tooltip.ID);
 		ToolTips->Add(&tooltip);
 		tooltip.ID = 101;
-		tooltip.Text = (int)"TXT_REPAIR_MODE";
+		tooltip.Text = (PtrInt)"TXT_REPAIR_MODE";
 		tooltip.Region.Set(Repair.X, Repair.Y, Repair.Width, Repair.Height);
 		ToolTips->Remove(tooltip.ID);
 		ToolTips->Add(&tooltip);

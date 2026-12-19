@@ -11,10 +11,17 @@
 #endif
 
 // FUNCTION: GAMEMD 0x00437F50
+#ifdef RA2_SDL
+BlowfishEngine::BlowfishEngine(void) :
+	IsKeyed(false)
+{
+}
+#else
 BlowfishEngine::BlowfishEngine(void) :
 	BlockCypher(CLSID_BlowfishObject)
 {
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00437FC0
 BlowfishEngine::~BlowfishEngine(void)

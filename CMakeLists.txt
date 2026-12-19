@@ -32,11 +32,20 @@ file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp"
 file(GLOB_RECURSE PORT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.cpp")
 
 add_executable(gamemd ${GAME_SOURCES} ${PORT_SOURCES})
+
+# The Win32 layer works with the host's types; everything that sees game structures gets the
+# 32-bit long the game was written for (see port/sdl/prefix.h).
+set(SHIM_SOURCES advapi32 com_storage com_stream com_wolapi_guids crt dev_bink kernel32 ole winmm winsock)
+set(LONG32_SOURCES ${GAME_SOURCES} ${PORT_SOURCES})
+foreach(name IN LISTS SHIM_SOURCES)
+  list(REMOVE_ITEM LONG32_SOURCES "${CMAKE_SOURCE_DIR}/port/sdl/${name}.cpp")
+endforeach()
+set_source_files_properties(${LONG32_SOURCES} PROPERTIES COMPILE_DEFINITIONS RA2_LONG32)
 set_target_properties(gamemd PROPERTIES CXX_STANDARD 14 CXX_EXTENSIONS ON)
 target_include_directories(gamemd PRIVATE
   "${HDR}" "${HDR}/vqalib"
   "${CMAKE_SOURCE_DIR}/port/win32/include" "${CMAKE_SOURCE_DIR}/port/sdl")
-target_compile_definitions(gamemd PRIVATE RA2_SDL=1 WIN32 NDEBUG _ALLOW_KEYWORD_MACROS)
+target_compile_definitions(gamemd PRIVATE RA2_SDL=1 WIN32 NDEBUG _ALLOW_KEYWORD_MACROS NO_BLOWFISH_DLL)
 target_compile_options(gamemd PRIVATE
   -include "${CMAKE_SOURCE_DIR}/port/sdl/prefix.h"
   -fms-extensions -fms-compatibility -fms-compatibility-version=19 -fdelayed-template-parsing -fshort-wchar -Xclang -fno-wchar -fno-strict-aliasing

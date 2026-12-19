@@ -1840,7 +1840,7 @@ bool FootClass::Restore_Mission(void)
 }
 
 // FUNCTION: GAMEMD 0x004D8FB0
-RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	BuildingClass const * building = NULL;
 	ObjectClass * object = NULL;

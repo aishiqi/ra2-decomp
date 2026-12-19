@@ -22,7 +22,7 @@ public:
 
 	Rect Region;
 
-	int Text;
+	PtrInt Text;
 
 	bool Flag;
 };

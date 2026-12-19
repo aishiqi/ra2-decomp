@@ -194,8 +194,8 @@ public:
 	bool operator!=(const _com_ptr_t &p) const { return Pointer != p.Pointer; }
 	bool operator==(decltype(nullptr)) const { return Pointer == NULL; }
 	bool operator!=(decltype(nullptr)) const { return Pointer != NULL; }
-	bool operator==(long null) const { return null == 0 ? Pointer == NULL : false; }
-	bool operator!=(long null) const { return null == 0 ? Pointer != NULL : true; }
+	bool operator==(decltype(NULL) null) const { return null == 0 ? Pointer == NULL : false; }
+	bool operator!=(decltype(NULL) null) const { return null == 0 ? Pointer != NULL : true; }
 	bool operator==(int null) const { return null == 0 ? Pointer == NULL : false; }
 	bool operator!=(int null) const { return null == 0 ? Pointer != NULL : true; }
 

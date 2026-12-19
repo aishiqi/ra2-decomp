@@ -460,7 +460,7 @@ void BuildingClass::Remove_Damage_Fires(void)
 
 
 // FUNCTION: GAMEMD 0x0043C2D0
-RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	switch (message) {
 

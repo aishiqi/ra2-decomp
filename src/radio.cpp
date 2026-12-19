@@ -64,7 +64,7 @@ RadioClass::RadioClass(NoInitClass const & x) :
 }
 
 // FUNCTION: GAMEMD 0x0065A820
-RadioMessageType RadioClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType RadioClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	if (message != Old[0]) {
 		Old[2] = Old[1];
@@ -96,7 +96,7 @@ RadioMessageType RadioClass::Receive_Message(RadioClass * from, RadioMessageType
 }
 
 // FUNCTION: GAMEMD 0x0065A970
-RadioMessageType RadioClass::Transmit_Message(RadioMessageType message, int & param, RadioClass * to)
+RadioMessageType RadioClass::Transmit_Message(RadioMessageType message, PtrInt & param, RadioClass * to)
 {
 	if (to == NULL) {
 		to = (RadioClass *)RadioLinks[0];

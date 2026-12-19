@@ -1627,12 +1627,25 @@ bool Volume_Stats(LPCSTR root, struct statfs *st)
 }
 }
 
-extern "C" UINT GetDriveTypeA(LPCSTR root) { return Is_Drive_C(root) ? DRIVE_FIXED : DRIVE_NO_ROOT_DIR; }
-extern "C" DWORD GetLogicalDrives(void) { return 1u << 2; }
+extern "C" const char *ra2_cd_root(void);
+
+namespace {
+bool Is_Drive_D(LPCSTR root)
+{
+	return root != NULL && (root[0] == 'D' || root[0] == 'd') && (root[1] == ':' || root[1] == '\0');
+}
+}
+
+extern "C" UINT GetDriveTypeA(LPCSTR root)
+{
+	if (Is_Drive_D(root)) return DRIVE_CDROM;
+	return Is_Drive_C(root) ? DRIVE_FIXED : DRIVE_NO_ROOT_DIR;
+}
+extern "C" DWORD GetLogicalDrives(void) { return (1u << 2) | (1u << 3); }
 
 extern "C" DWORD GetLogicalDriveStringsA(DWORD size, LPSTR buffer)
 {
-	static const char drives[] = "C:\\\0";
+	static const char drives[] = "C:\\\0D:\\\0";
 	if (buffer == NULL || size < sizeof(drives)) return sizeof(drives);
 	memcpy(buffer, drives, sizeof(drives));
 	return sizeof(drives) - 1;
@@ -1640,10 +1653,11 @@ extern "C" DWORD GetLogicalDriveStringsA(DWORD size, LPSTR buffer)
 
 extern "C" BOOL GetVolumeInformationA(LPCSTR root, LPSTR name, DWORD name_size, LPDWORD serial, LPDWORD max_component, LPDWORD flags, LPSTR fs_name, DWORD fs_size)
 {
-	if (!Is_Drive_C(root)) return Fail(ERROR_PATH_NOT_FOUND);
+	bool cd = Is_Drive_D(root);
+	if (!cd && !Is_Drive_C(root)) return Fail(ERROR_PATH_NOT_FOUND);
 	struct statfs st;
-	if (!Volume_Stats(NULL, &st)) return Fail_Errno();
-	if (name && name_size) name[0] = '\0';
+	if (statfs(cd ? ra2_cd_root() : ".", &st) != 0) return Fail_Errno();
+	if (name && name_size) snprintf(name, name_size, "%s", cd ? "YR1" : "");
 	if (serial) *serial = (DWORD)st.f_fsid.val[0] ^ (DWORD)st.f_fsid.val[1];
 	if (max_component) *max_component = 255;
 	if (flags) *flags = 0x00000003;

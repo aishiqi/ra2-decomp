@@ -144,8 +144,8 @@ int Texture3D::FUN_004A33A0(unsigned short * pixels)
 							*dest = 0;
 						}
 						dest++;
-						depth = (unsigned short *)DepthBuffer->Wrap_Overflow((unsigned int)(depth + 1));
-						alpha = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned int)(alpha + 1));
+						depth = (unsigned short *)DepthBuffer->Wrap_Overflow((PtrUInt)(depth + 1));
+						alpha = (unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)(alpha + 1));
 					}
 				}
 			}

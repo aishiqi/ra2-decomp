@@ -285,13 +285,13 @@ void AlphaShapeClass::Draw_In_Area(
 							}
 							alphaptr++;
 							alphaptr = (unsigned short *)
-								AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+								AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 						}
 						shapeptr += shape_skip;
 						maskptr += mask_skip;
 						alphaptr += alpha_skip;
 						alphaptr = (unsigned short *)
-							AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+							AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 					}
 				} else {
 					for (int i = top; i < bottom; i++) {
@@ -359,11 +359,11 @@ void AlphaShapeClass::Draw_All(Rect const & cliprect)
 							pixel = *shapeptr++;
 							*alphaptr = BrightnessTable[pixel][*alphaptr];
 							alphaptr++;
-							alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+							alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 						}
 						shapeptr += shape_skip;
 						alphaptr += alpha_skip;
-						alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
+						alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)alphaptr);
 					}
 				} else {
 					for (int i = top; i < bottom; i++) {

@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "menu_dialog.h"
+#include "ra2_sdl.h"
 
 #include "_surface.h"
 #include "_xmouse.h"
@@ -385,6 +386,7 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 	QuitRequested(false),
 	LastKey(0)
 {
+	if (SDL_getenv("RA2_TRACE_MENU") != NULL) fprintf(stderr, "[menu] dialog %d%s\n", resource, Template == NULL ? " (no template)" : "");
 	if (Template == NULL) {
 		return;
 	}
@@ -452,10 +454,14 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 	Keyboard->Clear();
 }
 
+extern GadgetClass * DAT_008B3E94;
+
 RA2MenuDialog::~RA2MenuDialog(void)
 {
 	for (unsigned i = 0; i < Controls.size(); i++) {
 		RA2MenuControl * control = Controls[i];
+		// The gadget under the mouse must not outlive the dialog that owns it.
+		if (DAT_008B3E94 == control || (control->Edit != NULL && DAT_008B3E94 == control->Edit)) DAT_008B3E94 = NULL;
 		if (control->Edit != NULL) {
 			control->Edit->Remove();
 		}

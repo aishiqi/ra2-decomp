@@ -1992,7 +1992,7 @@ AbstractClass * AircraftClass::New_LZ(AbstractClass * oldlz) const
 }
 
 // FUNCTION: GAMEMD 0x004190B0
-RadioMessageType AircraftClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType AircraftClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	AbstractClass * target;
 

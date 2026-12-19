@@ -348,7 +348,9 @@ void __RPC_STUB IRTPatcherEvent_OnTermination_Stub(
 #ifndef __IChat_INTERFACE_DEFINED__
 #define __IChat_INTERFACE_DEFINED__
 
+#ifndef RA2_SDL
 typedef long time_t;
+#endif
 
 typedef
 enum Locale

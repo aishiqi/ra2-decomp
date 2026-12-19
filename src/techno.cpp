@@ -936,7 +936,7 @@ bool TechnoClass::Mark(MarkType mark)
 }
 
 // FUNCTION: GAMEMD 0x006F4AB0
-RadioMessageType TechnoClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType TechnoClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	WeaponDataStruct const * weapon;
 	int cost;

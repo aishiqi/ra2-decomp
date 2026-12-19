@@ -3,6 +3,7 @@
 // keyboard and mouse state, on SDL2.
 
 #include "ra2_sdl.h"
+#include <stdio.h>
 #include "media/sdl_media.h"
 #include <string.h>
 #include <deque>
@@ -521,6 +522,19 @@ void RA2_Video_Mark_Dirty(void)
 	}
 }
 
+// With RA2_DUMP_FRAME set, writes the primary surface to that BMP path about once a second.
+static void Dump_Frame(void * pixels)
+{
+	static Uint32 last = 0;
+	char const * path = SDL_getenv("RA2_DUMP_FRAME");
+	if (path == NULL || SDL_GetTicks() - last < 1000) return;
+	last = SDL_GetTicks();
+	SDL_Surface * surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels, PrimaryWidth, PrimaryHeight, 16, PrimaryPitch, SDL_PIXELFORMAT_RGB565);
+	if (surface == NULL) return;
+	SDL_SaveBMP(surface, path);
+	SDL_FreeSurface(surface);
+}
+
 void RA2_Video_Present(void)
 {
 	if (Renderer == NULL || !On_Main_Thread()) return;
@@ -541,6 +555,7 @@ void RA2_Video_Present(void)
 			SDL_UpdateTexture(Texture, NULL, pixels, PrimaryPitch);
 			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
 		}
+		Dump_Frame(pixels);
 	}
 	SDL_RenderPresent(Renderer);
 }
@@ -861,6 +876,9 @@ int RA2_Message_Box(HWND, char const * text, char const * caption, unsigned flag
 	data.numbuttons = count;
 	data.buttons = buttons;
 	data.colorScheme = NULL;
+
+	fprintf(stderr, "[message box] %s: %s\n", data.title, data.message);
+	if (SDL_getenv("RA2_NO_MSGBOX") != NULL) return default_result;
 
 	if (Window != NULL) RA2_Confine_Cursor(NULL);
 	SDL_ShowCursor(SDL_ENABLE);

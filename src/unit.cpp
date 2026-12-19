@@ -753,7 +753,7 @@ static inline bool _Has_Room(int maxpass, CargoClass const & cargo, RadioClass *
 }
 
 // FUNCTION: GAMEMD 0x00737430
-RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
+RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType message, PtrInt & param)
 {
 	int maxpass;
 

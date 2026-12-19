@@ -672,8 +672,8 @@ wchar_t * __fastcall FUN_00731D10(wchar_t * buffer)
 
 extern bool DAT_00B0FE64;
 unsigned char __fastcall Is_Techno(ObjectClass * object);
-bool __fastcall Is_Owned_Active(TechnoClass * techno, int unused);
-bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, int unused);
+bool __fastcall Is_Owned_Active(TechnoClass * techno, PtrInt unused);
+bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, PtrInt unused);
 bool __fastcall FUN_006DA770(Tactical * tactical);
 extern Tactical * TacticalMap;
 
@@ -704,7 +704,7 @@ void __fastcall FUN_00731D90(wchar_t * buffer, wchar_t const * name)
 }
 
 // FUNCTION: GAMEMD 0x00731EB0
-TechnoList * __fastcall Collect_Technos(bool (__fastcall * test)(TechnoClass *, int), int arg)
+TechnoList * __fastcall Collect_Technos(bool (__fastcall * test)(TechnoClass *, PtrInt), PtrInt arg)
 {
 	TechnoList * result = new TechnoList;
 	int count = Technos.Count();
@@ -718,7 +718,7 @@ TechnoList * __fastcall Collect_Technos(bool (__fastcall * test)(TechnoClass *, 
 }
 
 // FUNCTION: GAMEMD 0x00731F70
-TechnoList * __fastcall Collect_Visible(bool (__fastcall * test)(TechnoClass *, int), int arg)
+TechnoList * __fastcall Collect_Visible(bool (__fastcall * test)(TechnoClass *, PtrInt), PtrInt arg)
 {
 	TechnoList * result = new TechnoList;
 	int count = TacticalMap->Selectable_Count();
@@ -746,7 +746,7 @@ TechnoList * Collect_Selected(void)
 }
 
 // FUNCTION: GAMEMD 0x00732110
-void __fastcall For_Each(TechnoList * list, void (__fastcall * fn)(TechnoClass *, int), int arg)
+void __fastcall For_Each(TechnoList * list, void (__fastcall * fn)(TechnoClass *, PtrInt), PtrInt arg)
 {
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
@@ -755,7 +755,7 @@ void __fastcall For_Each(TechnoList * list, void (__fastcall * fn)(TechnoClass *
 }
 
 // FUNCTION: GAMEMD 0x00732140
-void __fastcall For_Each_If(TechnoList * list, bool (__fastcall * test)(TechnoClass *, int), void (__fastcall * fn)(TechnoClass *, int), int test_arg, int fn_arg)
+void __fastcall For_Each_If(TechnoList * list, bool (__fastcall * test)(TechnoClass *, PtrInt), void (__fastcall * fn)(TechnoClass *, PtrInt), PtrInt test_arg, PtrInt fn_arg)
 {
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
@@ -767,7 +767,7 @@ void __fastcall For_Each_If(TechnoList * list, bool (__fastcall * test)(TechnoCl
 }
 
 // FUNCTION: GAMEMD 0x00732190
-bool __fastcall All_Of(TechnoList * list, bool (__fastcall * test)(TechnoClass *, int), int arg)
+bool __fastcall All_Of(TechnoList * list, bool (__fastcall * test)(TechnoClass *, PtrInt), PtrInt arg)
 {
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
@@ -779,7 +779,7 @@ bool __fastcall All_Of(TechnoList * list, bool (__fastcall * test)(TechnoClass *
 }
 
 // FUNCTION: GAMEMD 0x007321D0
-bool __fastcall Any_Of(TechnoList * list, bool (__fastcall * test)(TechnoClass *, int), int arg)
+bool __fastcall Any_Of(TechnoList * list, bool (__fastcall * test)(TechnoClass *, PtrInt), PtrInt arg)
 {
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
@@ -817,7 +817,7 @@ static inline TechnoList * Collect_Owned_Visible(void)
 	return list;
 }
 
-static bool __fastcall Combatant_Selection_Test(TechnoClass * techno, int unused)
+static bool __fastcall Combatant_Selection_Test(TechnoClass * techno, PtrInt unused)
 {
 	bool selectable = techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant &&
 		techno->CanBeSelectedNow();
@@ -825,7 +825,7 @@ static bool __fastcall Combatant_Selection_Test(TechnoClass * techno, int unused
 	return selectable && !selected;
 }
 
-static void __fastcall Select_Combatant(TechnoClass * techno, int arg)
+static void __fastcall Select_Combatant(TechnoClass * techno, PtrInt arg)
 {
 	if (Is_Selectable_Combatant(techno, arg)) {
 		techno->Select();
@@ -869,7 +869,7 @@ void __fastcall FUN_00732280(bool clear)
 }
 
 // FUNCTION: GAMEMD 0x00732580
-bool __fastcall Is_Owned_Active(TechnoClass * techno, int unused)
+bool __fastcall Is_Owned_Active(TechnoClass * techno, PtrInt unused)
 {
 	bool active = techno && techno->IsActive;
 	bool owned = false;
@@ -884,7 +884,7 @@ bool __fastcall Is_Owned_Active(TechnoClass * techno, int unused)
 }
 
 // FUNCTION: GAMEMD 0x007325C0
-bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, int unused)
+bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, PtrInt unused)
 {
 	return techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant && techno->CanBeSelectedNow();
 }
@@ -975,7 +975,7 @@ void __fastcall Game::UICommands_TypeSelect_7327D0(char const * name)
 	AllowVoice = feedback;
 }
 
-static bool __fastcall Named_Selection_Test(TechnoClass * techno, int context)
+static bool __fastcall Named_Selection_Test(TechnoClass * techno, PtrInt context)
 {
 	bool selectable = Is_Named_Selectable(techno, (NameList *)context);
 	bool selected = techno->IsSelected;
@@ -999,7 +999,7 @@ void __fastcall FUN_00732950(void)
 		list = Collect_Technos(Is_Owned_Active, 0);
 	} else {
 		list = Collect_Owned_Visible();
-		if (!Any_Of(list, Named_Selection_Test, (int)names)) {
+		if (!Any_Of(list, Named_Selection_Test, (PtrInt)names)) {
 			DAT_00B0FE64 = true;
 		}
 		if (DAT_00B0FE64) {
@@ -1140,7 +1140,7 @@ void __fastcall Detach_From_Command_List(AbstractClass * object)
 	}
 }
 
-bool __fastcall FUN_007335F0(TechnoClass * techno, int unused);
+bool __fastcall FUN_007335F0(TechnoClass * techno, PtrInt unused);
 
 // FUNCTION: GAMEMD 0x007331B0
 void Refresh_Type_Select_List(void)
@@ -1204,7 +1204,7 @@ void __fastcall FUN_00733380(bool redraw)
 }
 
 // FUNCTION: GAMEMD 0x007335F0
-bool __fastcall FUN_007335F0(TechnoClass * techno, int unused)
+bool __fastcall FUN_007335F0(TechnoClass * techno, PtrInt unused)
 {
 	return(techno && techno->IsActive && Player_Owned(techno) && techno->Fetch_RTTI() != RTTI_BUILDING);
 }
@@ -1331,7 +1331,7 @@ void __fastcall FUN_007339B0(bool redraw)
 	}
 	wchar_t const * name = NULL;
 	SmartPtr<TechnoList> all(Collect_Selected());
-	if (!All_Of(all, (bool (__fastcall *)(TechnoClass *, int))FUN_00733C60, (int)type)) {
+	if (!All_Of(all, (bool (__fastcall *)(TechnoClass *, PtrInt))FUN_00733C60, (PtrInt)type)) {
 		name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x6c3);
 	}
 	if (!name && CurrentObject.Count() > 0) {

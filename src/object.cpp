@@ -741,7 +741,7 @@ void ObjectClass::Detach_All(bool all)
 }
 
 // FUNCTION: GAMEMD 0x005F5320
-RadioMessageType ObjectClass::Receive_Message(RadioClass *, RadioMessageType message, int & )
+RadioMessageType ObjectClass::Receive_Message(RadioClass *, RadioMessageType message, PtrInt & )
 {
 	switch (message) {
 		case RADIO_REDRAW:

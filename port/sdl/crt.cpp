@@ -66,6 +66,18 @@ bool Match_Component(const char *dir, const char *name, char *found, size_t size
 
 }
 
+/* Drive D: is the game's CD drive: the folder named by RA2_CD_PATH, else the folder the game started in. */
+extern "C" const char *ra2_cd_root(void)
+{
+	static char root[PATH_MAX];
+	if (root[0] == '\0') {
+		const char *env = getenv("RA2_CD_PATH");
+		if (env != NULL && env[0] != '\0') snprintf(root, sizeof(root), "%s", env);
+		else if (getcwd(root, sizeof(root)) == NULL) strcpy(root, ".");
+	}
+	return root;
+}
+
 extern "C" char *ra2_resolve_path(const char *path, char *out, size_t size)
 {
 	if (out == NULL || size == 0) return NULL;
@@ -77,7 +89,13 @@ extern "C" char *ra2_resolve_path(const char *path, char *out, size_t size)
 		if (*q == '\\') *q = '/';
 	}
 	char *src = p;
-	if (isalpha((unsigned char)src[0]) && src[1] == ':') src += 2;
+	if ((src[0] == 'D' || src[0] == 'd') && src[1] == ':') {
+		char cd[PATH_MAX];
+		snprintf(cd, sizeof(cd), "%s/%s", ra2_cd_root(), src + 2);
+		snprintf(p, sizeof(p), "%s", cd);
+	} else if (isalpha((unsigned char)src[0]) && src[1] == ':') {
+		src += 2;
+	}
 	size_t srclen = strlen(src);
 	bool trailing = srclen > 0 && src[srclen - 1] == '/';
 
@@ -116,15 +134,22 @@ extern "C" int ra2_memicmp(const void *a, const void *b, size_t n)
 	return 0;
 }
 
+/* Characters are stored only when they change, so literals already in the right case stay untouched. */
 extern "C" char *strupr(char *s)
 {
-	for (char *p = s; p && *p; ++p) *p = (char)toupper((unsigned char)*p);
+	for (char *p = s; p && *p; ++p) {
+		char c = (char)toupper((unsigned char)*p);
+		if (c != *p) *p = c;
+	}
 	return s;
 }
 
 extern "C" char *strlwr(char *s)
 {
-	for (char *p = s; p && *p; ++p) *p = (char)tolower((unsigned char)*p);
+	for (char *p = s; p && *p; ++p) {
+		char c = (char)tolower((unsigned char)*p);
+		if (c != *p) *p = c;
+	}
 	return s;
 }
 
@@ -1183,19 +1208,19 @@ extern "C" int ra2_unlink(const char *path)
 	return ::unlink(resolved);
 }
 
-extern "C" long filelength(int fd)
+extern "C" int32_t filelength(int fd)
 {
 	struct stat st;
 	if (fstat(fd, &st) != 0) return -1;
 	return (long)st.st_size;
 }
 
-extern "C" long ra2_tell(int fd)
+extern "C" int32_t ra2_tell(int fd)
 {
 	return (long)lseek(fd, 0, SEEK_CUR);
 }
 
-extern "C" int ra2_chsize(int fd, long size)
+extern "C" int ra2_chsize(int fd, int32_t size)
 {
 	return ftruncate(fd, size);
 }

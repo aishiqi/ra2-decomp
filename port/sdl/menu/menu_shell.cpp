@@ -5,6 +5,7 @@
 
 #include "menu_api.h"
 #include "menu_dialog.h"
+#include "ra2_sdl.h"
 
 #include "_keyboar.h"
 #include "_rules.h"
@@ -247,6 +248,11 @@ int WWMessageBox::Process(wchar_t const * msg, wchar_t const * b1txt, wchar_t co
 		return 0;
 	}
 
+	if (SDL_getenv("RA2_TRACE_MENU") != NULL && msg != NULL) {
+		fprintf(stderr, "[menu] message: ");
+		for (int i = 0; msg[i] != 0; i++) fputc(msg[i] < 128 ? (char)msg[i] : '?', stderr);
+		fputc('\n', stderr);
+	}
 	int mousestate = MouseCursor->Get_Mouse_State();
 	RA2MenuDialog dialog(id);
 	dialog.Set_Text(0x5B0, msg);

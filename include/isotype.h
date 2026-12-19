@@ -60,6 +60,16 @@ class IsoTileSet
 	public:
 		operator void *() const { return(*this); }
 
+#ifdef RA2_SDL
+		IsoTileRecord * Fetch_Record_Pointer_Unsafe(int index) const
+		{
+			return(Tiles[index] != 0 ? (IsoTileRecord *)((char *)this + Tiles[index]) : NULL);
+		}
+		IsoTileRecord const * Fetch_Record_Pointer(int index) const
+		{
+			return(Fetch_Record_Pointer_Unsafe(index % Tile_Count()));
+		}
+#else
 		IsoTileRecord const * Fetch_Record_Pointer(int index) const
 		{
 			return(Tiles[index % Tile_Count()]);
@@ -68,6 +78,7 @@ class IsoTileSet
 		{
 			return(Tiles[index]);
 		}
+#endif
 
 		int Map_Width(void) const { return(MapWidth); }
 		int Map_Height(void) const { return(MapHeight); }
@@ -96,7 +107,12 @@ class IsoTileSet
 		int Width;
 		int Height;
 
+#ifdef RA2_SDL
+		// The file's 32-bit offsets from the start of the set; never turned into pointers in place.
+		unsigned int Tiles[1];
+#else
 		IsoTileRecord *Tiles[1];
+#endif
 
 	private:
 		IsoTileSet(void) {};

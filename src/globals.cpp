@@ -1572,7 +1572,7 @@ RGBClass DAT_00A8E980(255,255,0);
 // ??_G?$DynamicVectorClass@PAVAbstractTypeClass@@@@UAEPAXI@Z
 
 
-int LParam;
+PtrInt LParam;
 int MapTriggerID;
 int NewMaxAheadFrame1;
 int SpareTicks;

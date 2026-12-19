@@ -652,7 +652,7 @@ VocEvent * __fastcall bucketGetWeaker(int pri)
 			node = ListFirstItem(&ecb->bucketVol[v]);
 			if (node) {
 				VocEvent * event = (VocEvent *)node;
-				event = (VocEvent *)((unsigned)event - ((unsigned)&event->nodeVol - (unsigned)event));
+				event = (VocEvent *)((PtrUInt)event - ((PtrUInt)&event->nodeVol - (PtrUInt)event));
 				return event;
 			}
 		}

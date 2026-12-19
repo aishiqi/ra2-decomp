@@ -278,7 +278,7 @@ void TabClass::Init_IO(void)
 // FUNCTION: GAMEMD 0x006D04A0
 void TabClass::Add_Command_Buttons(void)
 {
-	for (int p = (int)CommandBarStatics::Buttons; p < (int)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
+	for (PtrInt p = (PtrInt)CommandBarStatics::Buttons; p < (PtrInt)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
 		((ShapeButtonClass *)p)->Zap();
 		Add_A_Button(*(ShapeButtonClass *)p);
 	}
@@ -287,7 +287,7 @@ void TabClass::Add_Command_Buttons(void)
 // FUNCTION: GAMEMD 0x006D04D0
 void TabClass::Remove_Command_Buttons(void)
 {
-	for (int p = (int)CommandBarStatics::Buttons; p < (int)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
+	for (PtrInt p = (PtrInt)CommandBarStatics::Buttons; p < (PtrInt)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
 		Remove_A_Button(*(ShapeButtonClass *)p);
 	}
 }
@@ -422,7 +422,7 @@ void __fastcall SetToolTip(ShapeButtonClass * button, char const * text)
 	if (button) {
 		ToolTip tip;
 		tip.ID = button->ID;
-		tip.Text = (int)text;
+		tip.Text = (PtrInt)text;
 		tip.Region.X = button->X;
 		tip.Region.Y = button->Y;
 		tip.Region.Width = button->Width;
@@ -601,7 +601,7 @@ void __fastcall Init_Shape_Button(ShapeButtonClass * button, int id, int flags)
 // FUNCTION: GAMEMD 0x006D0FD0
 void TabClass::Setup_Command_Buttons(void)
 {
-	for (int p = (int)CommandBarStatics::Buttons; p < (int)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
+	for (PtrInt p = (PtrInt)CommandBarStatics::Buttons; p < (PtrInt)(CommandBarStatics::Buttons + 25); p += sizeof(ShapeButtonClass)) {
 		((ShapeButtonClass *)p)->ShapeButtonClass::Set_Shape(NULL, 0, 0);
 	}
 

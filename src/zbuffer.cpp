@@ -26,7 +26,7 @@ ZBuffer::ZBuffer(Rect rect) :
 
 	Fill(ZBUFFER_COLOR);
 
-	BufferStart = (unsigned int)(SurfacePtr->Lock());
+	BufferStart = (PtrUInt)(SurfacePtr->Lock());
 	SurfaceOffset = 0;
 	BufferEnd = BufferStart + BufferWidth * BufferHeight * ZBUFFER_BPP;
 	ScrollOffset = ZBUFFER_MAX;
@@ -50,7 +50,7 @@ void ZBuffer::Copy_To(Surface *surface, Rect rect)
 				*surfbuffptr = *pixptr;
 				++surfbuffptr;
 				pixptr = (unsigned short *)((unsigned char *)pixptr + ZBUFFER_BPP);
-				pixptr = (unsigned short *)Wrap_Overflow((unsigned int)pixptr);
+				pixptr = (unsigned short *)Wrap_Overflow((PtrUInt)pixptr);
 			}
 			surfbuffptr += steps;
 		}
@@ -65,12 +65,12 @@ void ZBuffer::Release_Surface(void)
 }
 
 // FUNCTION: GAMEMD 0x007BCAF0
-void ZBuffer::Set(unsigned int dst, int size, unsigned short value)
+void ZBuffer::Set(PtrUInt dst, int size, unsigned short value)
 {
-	if ((unsigned int)dst & 2) {
+	if ((PtrUInt)dst & 2) {
 		if (size != 0) {
 			*(unsigned short *)dst = value;
-			dst = (unsigned int)((unsigned short *)dst + 1);
+			dst = (PtrUInt)((unsigned short *)dst + 1);
 			size--;
 		}
 	}
@@ -116,7 +116,7 @@ void ZBuffer::Pan(int x, int y, unsigned short value)
 
 			SurfaceOffset += x_delta * ZBUFFER_BPP;
 
-			unsigned int new_offset = Wrap_Underflow(SurfaceOffset + BufferStart);
+			PtrUInt new_offset = Wrap_Underflow(SurfaceOffset + BufferStart);
 			new_offset = Wrap_Overflow(new_offset);
 			SurfaceOffset = new_offset - BufferStart;
 
@@ -151,7 +151,7 @@ void ZBuffer::Pan(int x, int y, unsigned short value)
 
 			SurfaceOffset += y_delta * BufferWidth * ZBUFFER_BPP;
 
-			unsigned int new_offset = Wrap_Underflow(SurfaceOffset + BufferStart);
+			PtrUInt new_offset = Wrap_Underflow(SurfaceOffset + BufferStart);
 			new_offset = Wrap_Overflow(new_offset);
 			SurfaceOffset = new_offset - BufferStart;
 
@@ -190,7 +190,7 @@ bool ZBuffer::Fill(unsigned short value, Rect rect)
 // FUNCTION: GAMEMD 0x007BCFB0
 void ZBuffer::Update(Rect rect)
 {
-	unsigned int buffptr = Get_Buffer_Offset(Point2D(rect.X, rect.Y));
+	PtrUInt buffptr = Get_Buffer_Offset(Point2D(rect.X, rect.Y));
 
 	for (int i = 0; i < rect.Height; ++i) {
 
@@ -209,9 +209,9 @@ void ZBuffer::Update(Rect rect)
 }
 
 // FUNCTION: GAMEMD 0x007BD130
-unsigned int ZBuffer::Get_Buffer_Offset(Point2D pos)
+PtrUInt ZBuffer::Get_Buffer_Offset(Point2D pos)
 {
-	unsigned int buffptr = (unsigned int)SurfacePtr->Lock(pos);
+	PtrUInt buffptr = (PtrUInt)SurfacePtr->Lock(pos);
 
 	SurfacePtr->Unlock();
 

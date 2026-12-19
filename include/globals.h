@@ -241,7 +241,7 @@ extern bool							drag_select_aborted;
 
 extern GroundType  				Ground[LAND_COUNT];
 
-extern int LParam;
+extern PtrInt LParam;
 
 extern char const *							LandName[LAND_COUNT];
 extern char const *							SpeedName[SPEED_COUNT];

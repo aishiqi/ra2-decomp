@@ -22,7 +22,7 @@ class ABuffer
 
 		void Copy_To(Surface * surface, Rect rect);
 
-		void Set(unsigned int dst, int size, unsigned short value);
+		void Set(PtrUInt dst, int size, unsigned short value);
 
 		void Pan(int x_delta, int y_delta, unsigned short value);
 
@@ -31,16 +31,16 @@ class ABuffer
 
 		void Update(Rect rect);
 
-		unsigned int Get_Buffer_Offset(Point2D position);
+		PtrUInt Get_Buffer_Offset(Point2D position);
 
-		unsigned int Wrap_Overflow(unsigned int position) const;
-		unsigned int Wrap_Underflow(unsigned int position) const;
+		PtrUInt Wrap_Overflow(PtrUInt position) const;
+		PtrUInt Wrap_Underflow(PtrUInt position) const;
 
 		Surface * Get_Surface(void) const { return(SurfacePtr); }
 
 		Rect const & Get_Bounds(void) const { return(Bounds); }
 		unsigned int Get_Buffer_Width(void) const { return(BufferWidth); }
-		unsigned int Get_Buffer_End(void) const { return(BufferEnd); }
+		PtrUInt Get_Buffer_End(void) const { return(BufferEnd); }
 
 	private:
 		void Release_Surface(void);
@@ -55,8 +55,8 @@ class ABuffer
 
 		Surface *SurfacePtr;
 
-		unsigned int BufferStart;
-		unsigned int BufferEnd;
+		PtrUInt BufferStart;
+		PtrUInt BufferEnd;
 		unsigned int BufferSize;
 
 		unsigned int ScrollOffset;
@@ -65,7 +65,7 @@ class ABuffer
 		int BufferHeight;
 };
 
-inline unsigned int ABuffer::Wrap_Overflow(unsigned int position) const
+inline PtrUInt ABuffer::Wrap_Overflow(PtrUInt position) const
 {
 	if (position >= BufferEnd) {
 		position -= BufferSize;
@@ -73,7 +73,7 @@ inline unsigned int ABuffer::Wrap_Overflow(unsigned int position) const
 	return(position);
 }
 
-inline unsigned int ABuffer::Wrap_Underflow(unsigned int position) const
+inline PtrUInt ABuffer::Wrap_Underflow(PtrUInt position) const
 {
 	if (position < BufferStart) {
 		position += BufferSize;
@@ -85,5 +85,5 @@ extern ABuffer * AlphaBuffer;
 
 inline unsigned short *Blit_Wrap_A_Buffer(unsigned short *buf)
 {
-	return((unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned int)buf));
+	return((unsigned short *)AlphaBuffer->Wrap_Overflow((PtrUInt)buf));
 }

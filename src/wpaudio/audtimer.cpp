@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "audtimer.h"
+#include "ptrint.h"
 
 static LONGLONG timerMilliSecScale;
 static TimeStamp lastTime = 0;
@@ -54,7 +55,7 @@ static TimeStamp failsafeGetTime(void)
 {
 	static volatile TimeStamp time = (TimeStamp)0x100000000;
 	static unsigned int * const pl = (unsigned int * const)&time;
-	static unsigned int * const ph = (unsigned int * const)((unsigned int)&time + 4);
+	static unsigned int * const ph = (unsigned int * const)((PtrUInt)&time + 4);
 	unsigned int now, lw, hw, called;
 	static volatile unsigned int calls = 0;
 

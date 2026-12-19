@@ -37,7 +37,7 @@ unsigned int Get_CPU_Rate(unsigned int & high)
 
 #define ASM_RDTSC _asm _emit 0x0f _asm _emit 0x31
 #ifdef RA2_SDL
-extern "C" unsigned long long RA2_Read_Timestamp(void);
+extern "C" uint64_t RA2_Read_Timestamp(void);
 #endif
 #define MAX_TRIES 20
 #define ROUND_THRESHOLD 6
@@ -50,7 +50,7 @@ static unsigned long TSC_Low;
 void RDTSC(void)
 {
 #ifdef RA2_SDL
-	unsigned long long stamp = RA2_Read_Timestamp();
+	uint64_t stamp = RA2_Read_Timestamp();
 	TSC_Low = (unsigned int)stamp;
 	TSC_High = (unsigned int)(stamp >> 32);
 #else

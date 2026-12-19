@@ -251,7 +251,7 @@ STM_SBUFFER * __fastcall STM_SBufferCreate(int bytes, int align)
 	}
 
 	buf->align = align;
-	buf->data_region.Data = (unsigned char *)(((unsigned)buf->buffer_memory + (1 << align) - 1) & (-1 << align));
+	buf->data_region.Data = (unsigned char *)(((PtrUInt)buf->buffer_memory + (1 << align) - 1) & (-1 << align));
 	buf->data_region.Bytes = bytes;
 	return buf;
 }
