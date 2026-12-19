@@ -221,6 +221,12 @@ def main(argv=None):
     linked = False
     if not args.no_link and not args.only and not failed:
         objects = [OBJDIR / p.relative_to(ROOT).with_suffix(".obj") for p in todo]
+        literals = OBJDIR / "vc6_literals.obj"
+        proc = subprocess.run([tool("ml"), *ASMFLAGS, f"/Fo{literals}", str(HERE / "vc6_literals.asm")],
+                              capture_output=True, text=True, errors="replace")
+        if proc.returncode != 0:
+            raise SystemExit(proc.stdout + proc.stderr)
+        objects.append(literals)
         linked, log = link(objects, args.artwork_from)
         problems = [line for line in log.splitlines() if " error " in line or "warning LNK" in line]
         summary["link_problems"] = len(problems)

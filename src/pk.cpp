@@ -149,3 +149,10 @@ int PKey::Decrypt(void const * source, int slen, void * dest) const
 
 // TEMPLATE: GAMEMD 0x00632C40
 // ?Increment@RemainderTable@?$Int@$0EA@@@QAEXG@Z
+
+#ifdef RA2_MODERN_MSVC
+BigInt Generate_Prime(Straw & rng, int pbits, BigInt const * dummy)
+{
+	return(Generate_Prime<BigInt>(rng, pbits, dummy));
+}
+#endif
