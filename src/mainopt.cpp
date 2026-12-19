@@ -77,6 +77,7 @@
 // _$E142
 GameOptionsClass TempOptions;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0055F980
 BOOL CALLBACK Mode_Prompt_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -107,12 +108,16 @@ BOOL CALLBACK Mode_Prompt_Dialog_Proc(HWND window, UINT message, WPARAM wparam, 
 	}
 	return(rc);
 }
+#endif
 
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int id, DLGPROC proc, int extra);
+#endif
 	void __fastcall EndDialog(HWND window);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0055FA30
 bool Mode_Prompt_Dialog(void)
 {
@@ -191,10 +196,12 @@ void Apply_Game_Settings(HWND window)
 		Options.Set_Voice_Volume(SendMessage(item, 0x400, 0, 0) * 0.1, false);
 	}
 }
+#endif
 
 BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0055FC80
 void Main_Options_Dialog(void)
 {
@@ -255,6 +262,7 @@ void Main_Options_Dialog(void)
 		}
 	}
 }
+#endif
 
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
@@ -273,6 +281,7 @@ char const * DAT_0082A260[7] = {
 
 extern int FUN_00407000(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0055FDB0
 BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -436,6 +445,7 @@ BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return rc;
 }
+#endif
 
 
 #include "ccini.h"
@@ -447,6 +457,7 @@ extern CCINIClass RA2MDINI;
 
 bool __fastcall Focus_Next_Tab_Item(HWND window, bool previous);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00560480
 BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -633,6 +644,7 @@ BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM 
 
 	return(rc);
 }
+#endif
 
 #include "filesystem.h"
 
@@ -739,6 +751,7 @@ bool Change_Display_Mode(int width, int height)
 		CompositeSurface = NULL;
 	}
 
+#ifndef RA2_SDL
 	if (WindowedMode == false) {
 		DebugString("Setting new window size to %dx%d\n", width, height);
 		SetWindowPos(MainWindow, HWND_TOP, 0, 0, width, height, SWP_NOMOVE);
@@ -751,6 +764,11 @@ bool Change_Display_Mode(int width, int height)
 		AdjustWindowRectEx(&windowrect, GetWindowLong(MainWindow, GWL_STYLE), GetMenu(MainWindow) != 0, GetWindowLong(MainWindow, GWL_EXSTYLE));
 		MoveWindow(MainWindow, 0, 0, windowrect.right - windowrect.left, windowrect.bottom - windowrect.top, TRUE);
 	}
+#else
+	if (WindowedMode == false) {
+		VisibleSurface = DSurface::Create_Primary();
+	}
+#endif
 
 	Rect temp = Get_Title_Screen_Area();
 
@@ -784,12 +802,14 @@ bool Change_Display_Mode(int width, int height)
 	Map.Reposition_Sidebar();
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 
+#ifndef RA2_SDL
 	HWND dialog = WS_Top_Window();
 	while (dialog != NULL) {
 		On_WM_NCDESTROY(dialog);
 		OwnerDraw::UpdateControlPosition(dialog, (LPARAM)&oldsize);
 		dialog = WS_Next_Lower_Dialog(dialog);
 	}
+#endif
 
 	Show_Mouse();
 
@@ -801,6 +821,7 @@ bool Change_Display_Mode(int width, int height)
 BOOL CALLBACK Confirm_Mode_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00561180
 bool Test_Display_Mode_Dialog(int width, int height)
 {
@@ -992,3 +1013,4 @@ BOOL CALLBACK Display_Options_Dialog_Proc(HWND window, UINT message, WPARAM wpar
 	}
 	return(0);
 }
+#endif

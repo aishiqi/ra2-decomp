@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "mainloop.h"
 #include "_bench.h"
 #include "_command.h"
@@ -131,22 +134,30 @@ void Motion_Capture(void)
 
 		RECT client_rect;
 
+#ifdef RA2_SDL
+		RA2_Window_Client_Rect(&client_rect);
+#else
 		GetClientRect(MainWindow, &client_rect);
+#endif
 
 		POINT screen_pt;
 
 		screen_pt.x = client_rect.left;
 		screen_pt.y = client_rect.top;
+#ifndef RA2_SDL
 		if (!ClientToScreen(MainWindow, &screen_pt)) {
 			return;
 		}
+#endif
 
 		POINT screen_pt2;
 		screen_pt2.x = client_rect.right;
 		screen_pt2.y = client_rect.bottom;
+#ifndef RA2_SDL
 		if (!ClientToScreen(MainWindow, &screen_pt2)) {
 			return;
 		}
+#endif
 
 		Rect rect(screen_pt.x, screen_pt.y, client_rect.right, client_rect.bottom);
 

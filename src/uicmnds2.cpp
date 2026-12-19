@@ -110,6 +110,9 @@ char const * __fastcall StringTable::GetLanguageName(CSFLanguages language)
 #include "mapgen.h"
 
 #include "dbgprint.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 static int Read_CSF_Header(char const * name)
 {
@@ -417,11 +420,15 @@ int FUN_00734FD0(void)
 // FUNCTION: GAMEMD 0x00734FE0
 int __fastcall Wide_Message_Box(HWND window, wchar_t const * text, wchar_t const * caption, UINT type)
 {
+#ifdef RA2_SDL
+	return RA2_Message_Box_Wide(window, text, caption, type);
+#else
 	char text_buffer[0x1400];
 	char caption_buffer[0x800];
 	WideCharToMultiByte(0, 0, text, -1, text_buffer, sizeof(text_buffer), 0, 0);
 	WideCharToMultiByte(0, 0, caption, -1, caption_buffer, sizeof(caption_buffer), 0, 0);
 	return MessageBoxA(window, text_buffer, caption_buffer, type);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00735060

@@ -1110,6 +1110,9 @@ static int Build_Send_Packet(void *buf, int bufsize, int frame_delay, int num_cm
 }
 
 #include "win.h"
+#ifdef RA2_SDL
+#include "menu/menu_api.h"
+#endif
 BOOL CALLBACK Reconnect_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void __fastcall Cast_Kick_Vote(int kicker, int kickee);
 void __fastcall Kick_Player_Now(ConnManClass *net, int kickee, FrameSyncStruct * their, bool error);
@@ -1137,6 +1140,7 @@ static inline void Close_Reconnect_Dialog()
 	}
 }
 
+#ifndef RA2_SDL
 static inline int Process_Reconnect_Dialog(ConnManClass *net, CDTimerClass<SystemTimerClass> *timeout_timer, FrameSyncStruct *their,
 	int num_conn, int reconn, int fresh, BasicTimerClass<SystemTimerClass> *timer)
 {
@@ -1259,6 +1263,45 @@ static inline int Process_Reconnect_Dialog(ConnManClass *net, CDTimerClass<Syste
 	}
 	return 0;
 }
+#endif
+#ifdef RA2_SDL
+static inline int Process_Reconnect_Dialog(ConnManClass *net, CDTimerClass<SystemTimerClass> *timeout_timer, FrameSyncStruct *their,
+	int num_conn, int reconn, int fresh, BasicTimerClass<SystemTimerClass> *timer)
+{
+	int i;
+
+	DAT_00AFA418 = timer->Value();
+	for (i = 0; i < num_conn; i++) {
+		SyncBarFrameSync[i] = their[i];
+	}
+	if (fresh) {
+		while (Session.KickProposals.Count()) {
+			delete Session.KickProposals[0];
+			Session.KickProposals.Delete_Index(0);
+		}
+		memset(Session.KickVoteCount, 0, sizeof(Session.KickVoteCount));
+		memset(Session.KickVoteWho, 0xFF, sizeof(Session.KickVoteWho));
+	}
+	if (Session.KickProposals.Count() > 0) {
+		Cast_Kick_Vote(Session.KickProposals[0]->Kick.KickerID, Session.KickProposals[0]->Kick.KickeeID);
+		delete Session.KickProposals[0];
+		Session.KickProposals.Delete_Index(0);
+	}
+	for (i = 0; i < Session.Players.Count(); i++) {
+		int votes = Session.KickVoteCount[Session.Players[i]->Player.ID];
+		if (votes >= Session.Players.Count() - 1) {
+			if (i == 0) {
+				for (i = 1; i < Session.Players.Count(); i++) {
+					Kick_Player_Now(net, net->Connection_Index(Session.Players[i]->Player.ID), their, 0);
+				}
+				break;
+			}
+			Kick_Player_Now(net, net->Connection_Index(Session.Players[i]->Player.ID), their, 1);
+		}
+	}
+	return RA2Menu_Reconnect_Abort_Requested();
+}
+#endif
 
 static inline int Can_Advance(ConnManClass *net, int max_ahead, FrameSyncStruct *their, int *frame_stall, int *count_stall)
 {
@@ -1878,6 +1921,7 @@ static int Connection_Index(int player)
 
 extern RGBClass DAT_00A8EAE4;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0064A7B0
 void __fastcall Draw_Sync_Bars(HWND window)
 {
@@ -1936,6 +1980,17 @@ static HWND Reconnect_Message_List(HWND dialog)
 {
 	return GetDlgItem(dialog, 0x651);
 }
+#endif
+#ifdef RA2_SDL
+void ListBox_Trim(HWND listbox)
+{
+}
+
+static HWND Reconnect_Message_List(HWND dialog)
+{
+	return NULL;
+}
+#endif
 
 // FUNCTION: GAMEMD 0x0064AAE0
 void __fastcall Propose_Kick_Player(HWND window, int id)
@@ -2028,6 +2083,7 @@ void __fastcall Destroy_Connection(int id, int error);
 int DAT_00B04890;
 extern char g_GameServerHost[];
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0064AE50
 BOOL CALLBACK Reconnect_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2167,6 +2223,7 @@ BOOL CALLBACK Reconnect_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LP
 
 	return(FALSE);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0064B240
 void __fastcall Kick_Player_Now(ConnManClass *net, int kickee, FrameSyncStruct * their, bool error)

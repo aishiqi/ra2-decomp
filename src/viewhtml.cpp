@@ -6,6 +6,9 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef RA2_SDL
+#include "ra2_sdl.h"
+#endif
 
 // FUNCTION: GAMEMD 0x00551630
 bool ViewHTML(char const * name)
@@ -18,6 +21,11 @@ bool ViewHTML(char const * name)
 	PROCESS_INFORMATION process;
 	DWORD written;
 
+#ifdef RA2_SDL
+	if (name && strlen(name)) {
+		return SDL_OpenURL(name) == 0;
+	}
+#else
 	if (name && strlen(name)) {
 		GetWindowsDirectory(windir, MAX_PATH);
 		GetTempFileName(windir, "WWS", 0, tempfile);
@@ -38,5 +46,6 @@ bool ViewHTML(char const * name)
 			}
 		}
 	}
+#endif
 	return false;
 }

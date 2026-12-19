@@ -178,6 +178,7 @@ HWND GameoptWindow(void)
 	return(dialog);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E2700
 void __cdecl PMessagePrintf(int color, const wchar_t * fmt, ...)
 {
@@ -377,6 +378,7 @@ void FUN_005E2AC0(void)
 		InvalidateRect(msg, NULL, FALSE);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E2BA0
 int CountOtherUndefeatedHumanHouses(HouseClass * house)
@@ -420,6 +422,7 @@ int CountAliveTeams(HouseClass * house)
 	return(count);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E2CD0
 int ODMessageBox(const wchar_t * text, int type, bool (*callback)(void), bool large)
 {
@@ -519,6 +522,7 @@ void __fastcall Set_Skirmish_Dialog_Text(HWND dialog)
 	HWND item = GetDlgItem(dialog, 0x5a8);
 	SendMessage(item, 0x4b2, 0, (LPARAM)Session.Options.ScenarioDescription);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E2F80
 MultiplayerGameMode * Get_Current_Game_Mode(void)
@@ -530,13 +534,16 @@ MultiplayerGameMode * Get_Current_Game_Mode(void)
 	return(mode);
 }
 
+#ifndef RA2_SDL
 static inline MultiplayerGameMode *Get_Selected_Game_Mode(HWND window)
 {
 	int selected = SendDlgItemMessage(window, 0x6eb, LB_GETCURSEL, 0, 0);
 	if (selected == -1) return NULL;
 	return (MultiplayerGameMode *)SendDlgItemMessage(window, 0x6eb, LB_GETITEMDATA, selected, 0);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E2FA0
 void Refresh_Selected_Mode(void)
 {
@@ -550,7 +557,9 @@ void Refresh_Selected_Mode(void)
 		Session.MPGameMode->vt_entry_94();
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E3010
 void __fastcall DisplayGameopts(HWND window, BOOL initialize)
 {
@@ -599,6 +608,7 @@ void __fastcall DisplayGameopts(HWND window, BOOL initialize)
 	SendDlgItemMessage(window, 0x3e8, BM_SETCHECK, button_state[Session.Options.MCVRedeploy], 0);
 	SendDlgItemMessage(window, 0x54d, BM_SETCHECK, button_state[Session.Options.Goodies], 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E32D0
 void PumpGameopts(bool force, bool now)
@@ -834,6 +844,7 @@ void Set_Player_Map_State(char * name, int status)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E3AB0
 void FUN_005E3AB0(void)
 {
@@ -866,6 +877,7 @@ void FUN_005E3AB0(void)
 		}
 	}
 }
+#endif
 
 extern bool g_PlayingNetGame;
 extern int g_GameStarted;
@@ -931,6 +943,7 @@ static inline void AI_Slot_String(char * buffer)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E3D10
 bool DecodePubGameopt(char * options, char * name)
 {
@@ -1607,10 +1620,12 @@ bool DecodePubGameopt(char * options, char * name)
 	free(string);
 	return(false);
 }
+#endif
 
 
 void __fastcall FUN_00735060(wchar_t * dest, char const * source, int limit);
 
+#ifndef RA2_SDL
 static inline void LBGetText(HWND win, int index, wchar_t * wide, char * narrow)
 {
 	if (SendMessage(win, 0x4cf, index, 0) != 0) {
@@ -1620,7 +1635,9 @@ static inline void LBGetText(HWND win, int index, wchar_t * wide, char * narrow)
 		FUN_00735060(wide, narrow, -1);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 static inline void LBSelectText(HWND win, wchar_t const * text)
 {
 	int index = SendMessage(win, 0x4ca, -1, (LPARAM)text);
@@ -1628,9 +1645,11 @@ static inline void LBSelectText(HWND win, wchar_t const * text)
 		ListBox_SetCurSel(win, index);
 	}
 }
+#endif
 
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E5F10
 void LBSaveSelections(HWND win, Dictionary<WideWstring,bool> & lbdict)
 {
@@ -1668,7 +1687,9 @@ void LBSaveSelections(HWND win, Dictionary<WideWstring,bool> & lbdict)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E6230
 void LBRestoreSelections(HWND win, Dictionary<WideWstring,bool> & lbdict)
 {
@@ -1696,6 +1717,7 @@ void LBRestoreSelections(HWND win, Dictionary<WideWstring,bool> & lbdict)
 		}
 	}
 }
+#endif
 
 bool __fastcall FUN_0077D940(void);
 bool __fastcall FUN_0077D970(void);
@@ -1794,15 +1816,18 @@ void __fastcall Darken_Surface(Surface * surface, bool flag);
 void FUN_0072D120(void);
 void FUN_0072D170(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E66D0
 int Get_Selected_Scenario_Row(void)
 {
 	return(SendDlgItemMessage(DAT_00AC0D40, 0x553, LB_GETCURSEL, 0, 0));
 }
+#endif
 
 bool Net2Callback(void);
 bool ModemHostCallback(void);
 
+#ifndef RA2_SDL
 static inline void Save_Scenario_Name(void)
 {
 	HWND list = DAT_00AC0D40;
@@ -1816,7 +1841,9 @@ static inline void Save_Scenario_Name(void)
 	}
 	DAT_00AC0EC8[0] = 0;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E66F0
 bool Scenario_Select_Callback(void)
 {
@@ -1862,7 +1889,9 @@ bool Scenario_Select_Callback(void)
 	Call_Back();
 	return(false);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E68A0
 int Scenario_Dialog(HWND top)
 {
@@ -1876,6 +1905,7 @@ int Scenario_Dialog(HWND top)
 	FUN_0072D170();
 	return(result);
 }
+#endif
 
 bool DAT_00AC11C8;
 bool DAT_00AC11C9;
@@ -1891,6 +1921,7 @@ int CreateRandomMap(void);
 
 int Select_List_Item_By_Data(HWND dialog, MultiMission * map);
 
+#ifndef RA2_SDL
 static inline int Select_Scenario_By_Name(HWND window, wchar_t const *name)
 {
 	if (name == NULL) {
@@ -1908,6 +1939,7 @@ static inline int Select_Scenario_By_Name(HWND window, wchar_t const *name)
 	SendDlgItemMessage(window, 0x553, LB_SETTOPINDEX, found, 0);
 	return(found);
 }
+#endif
 
 static inline void Select_Scenario_Index(HWND window, int index)
 {
@@ -1916,13 +1948,16 @@ static inline void Select_Scenario_Index(HWND window, int index)
 	}
 }
 
+#ifndef RA2_SDL
 static inline void Enable_Random_Scenario(HWND window, MultiplayerGameMode *mode)
 {
 	bool allowed = mode->IsAIAllowed();
 	HWND button = GetDlgItem(window, 0x583);
 	EnableWindow(button, allowed);
 }
+#endif
 
+#ifndef RA2_SDL
 static inline void Populate_Scenario_List(HWND window, MultiplayerGameMode * mode)
 {
 	DynamicVectorClass<MultiMission const *> maps;
@@ -1936,7 +1971,9 @@ static inline void Populate_Scenario_List(HWND window, MultiplayerGameMode * mod
 	HWND list = GetDlgItem(window, 0x553);
 	mode->DrawTeamDropdown(list, &maps, NULL);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E6920
 int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2053,7 +2090,9 @@ int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM l
 	}
 	return(FALSE);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E70D0
 int Select_List_Item_By_Data(HWND dialog, MultiMission * map)
 {
@@ -2071,6 +2110,7 @@ int Select_List_Item_By_Data(HWND dialog, MultiMission * map)
 	SendDlgItemMessage(dialog, 0x553, 0x197, found, 0);
 	return(found);
 }
+#endif
 
 bool MapGen_Call_Back(void);
 wchar_t * __fastcall Narrow_To_Wide(char const * narrow);
@@ -2089,6 +2129,7 @@ static inline int Find_Map_Index(MultiMission * data)
 	return(-1);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E7160
 bool FUN_005E7160(HWND dialog)
 {
@@ -2198,6 +2239,7 @@ apply:
 	mode->vt_entry_60();
 	return(true);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E7460
 void PregameSetup(void)
@@ -2231,6 +2273,7 @@ static inline int Send_To_Host(void * packet, int size, int sent)
 	return(sent);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E74E0
 void Update_Network_Dialog_Preview(HWND win)
 {
@@ -2321,9 +2364,11 @@ void Update_Network_Dialog_Preview(HWND win)
 		InvalidateRect(win, NULL, FALSE);
 	}
 }
+#endif
 
 bool __fastcall Get_File_From_Host(char * name, int type, bool flag);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E7920
 void Receive_Random_Map_Preview(void)
 {
@@ -2384,6 +2429,7 @@ void Receive_Random_Map_Preview(void)
 
 	Ipx.Set_Timing(30, -1, 600);
 }
+#endif
 
 
 // FUNCTION: GAMEMD 0x005E7BF0
@@ -2951,6 +2997,7 @@ void __fastcall FUN_004E4770(HWND dialog, int id);
 void __fastcall FUN_004E49A0(HWND dialog, int id, int flag);
 NodeNameType * __fastcall FUN_005EDFC0(WideWstring * name);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E8EA0
 void __fastcall Set_Slot_Names(wchar_t * list)
 {
@@ -3072,6 +3119,7 @@ void __fastcall Set_Slot_Names(wchar_t * list)
 		token = wcstok(NULL, L",");
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E9240
 int __fastcall Assign_Slot(NodeNameType * node)
@@ -3322,6 +3370,7 @@ NodeNameType * __fastcall FUN_005E9800(int kind)
 	return(NULL);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E9850
 void FUN_005E9850(void)
 {
@@ -3345,6 +3394,7 @@ void FUN_005E9850(void)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005E98F0
 int __fastcall Slot_Control_Id(int kind)
@@ -3405,6 +3455,7 @@ wchar_t const * __fastcall Entry_Type_Name(NodeNameType * slot)
 	return(StringTable::LoadString("STT:PlayerHuman", NULL, __FILE__, __LINE__));
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E9AA0
 void __fastcall Select_Combo_By_Data(HWND dialog, int id, int data)
 {
@@ -3419,7 +3470,9 @@ void __fastcall Select_Combo_By_Data(HWND dialog, int id, int data)
 	}
 	ShowWindow(item, SW_SHOW);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E9B20
 NodeNameType * __fastcall FUN_005E9B20(HWND dialog, int id, int index)
 {
@@ -3429,6 +3482,7 @@ NodeNameType * __fastcall FUN_005E9B20(HWND dialog, int id, int index)
 	int data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);
 	return((data == -1) ? NULL : (NodeNameType *)data);
 }
+#endif
 
 int __fastcall FUN_004E3830(int id);
 int __fastcall FUN_004E4E20(HWND dialog, int id, int flag);
@@ -3556,6 +3610,7 @@ void __fastcall FUN_005E9E00(HWND dialog)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E9E70
 void __fastcall FUN_005E9E70(HWND dialog, int slot, bool enable)
 {
@@ -3613,12 +3668,14 @@ void __fastcall FUN_005E9E70(HWND dialog, int slot, bool enable)
 		}
 	}
 }
+#endif
 
 static inline int Slot_Ctrl(int i)
 {
 	return(Slot_Control_Id(i));
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EA0D0
 void __fastcall FUN_005EA0D0(HWND dialog, int arg)
 {
@@ -3629,7 +3686,9 @@ void __fastcall FUN_005EA0D0(HWND dialog, int arg)
 	}
 	FUN_005E9E70(dialog, arg, true);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EA180
 void __fastcall Lock_Slots(HWND dialog, int arg)
 {
@@ -3642,12 +3701,14 @@ void __fastcall Lock_Slots(HWND dialog, int arg)
 	EnableWindow(last, 1);
 	FUN_005E9E70(dialog, arg, true);
 }
+#endif
 
 #include "srfcache.h"
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
 int __fastcall Slot_Color_Control_Id(int index);
 int __fastcall FUN_005EA8E0(int index);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EA2A0
 void __fastcall FUN_005EA2A0(HWND dialog)
 {
@@ -3664,9 +3725,11 @@ void __fastcall FUN_005EA2A0(HWND dialog)
 		FUN_00603D30(item, surface);
 	}
 }
+#endif
 
 int __fastcall FUN_004E37D0(int index);
 
+#ifndef RA2_SDL
 static inline void Update_Country_Flags(HWND dialog)
 {
 	for (int i = 0; i < 8; i++) {
@@ -3676,6 +3739,7 @@ static inline void Update_Country_Flags(HWND dialog)
 		FUN_00603D30(item, flag);
 	}
 }
+#endif
 
 static inline void Update_Country_Combos(HWND dialog)
 {
@@ -3697,6 +3761,7 @@ static inline bool Country_List_Changed(void)
 	return(strcmp(DAT_00AC0EA4, DAT_00AC0B10) != 0);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EA3E0
 void __fastcall FUN_005EA3E0(HWND dialog, bool full)
 {
@@ -3748,6 +3813,7 @@ void __fastcall FUN_005EA3E0(HWND dialog, bool full)
 		FUN_005EAE40(dialog);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005EA8E0
 int __fastcall FUN_005EA8E0(int index)
@@ -3930,12 +3996,15 @@ void __fastcall FUN_005EAEE0(HWND dialog)
 }
 
 
+#ifndef RA2_SDL
 static inline void AddEntry(HWND combo, wchar_t const * text, NodeNameType * const & data)
 {
 	int index = SendMessage(combo, 0x4c2, 0, (LPARAM)text);
 	SendMessage(combo, 0x151, index, (LPARAM)data);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EB060
 void __fastcall Refill_Slot_Combos(HWND dialog)
 {
@@ -4038,7 +4107,9 @@ openDone:
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EB660
 bool __fastcall Reset_AI_Slots(HWND dialog)
 {
@@ -4063,9 +4134,11 @@ bool __fastcall Reset_AI_Slots(HWND dialog)
 	}
 	return(changed);
 }
+#endif
 
 int __fastcall FUN_004E37D0(int id);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EB7B0
 void __fastcall FUN_005EB7B0(HWND dialog, int start, int count)
 {
@@ -4115,7 +4188,9 @@ void __fastcall FUN_005EB7B0(HWND dialog, int start, int count)
 		ShowWindow(item3, SW_SHOW);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EBA00
 void __fastcall FUN_005EBA00(HWND dialog)
 {
@@ -4192,7 +4267,9 @@ void __fastcall FUN_005EBA00(HWND dialog)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EBC00
 void __fastcall FUN_005EBC00(HWND dialog, int start)
 {
@@ -4250,7 +4327,9 @@ void __fastcall FUN_005EBC00(HWND dialog, int start)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EBDD0
 void __fastcall FUN_005EBDD0(HWND dialog, int start, int end, MultiplayerGameMode * mode)
 {
@@ -4274,10 +4353,12 @@ void __fastcall FUN_005EBDD0(HWND dialog, int start, int end, MultiplayerGameMod
 	}
 	FUN_005EBA00(dialog);
 }
+#endif
 
 void __fastcall FUN_005EC9F0(HWND dialog, int id, NodeNameType * node, int mode);
 void Net2DisplayUsers(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EBEC0
 void __fastcall FUN_005EBEC0(HWND dialog, int start, int count)
 {
@@ -4301,6 +4382,7 @@ void __fastcall FUN_005EBEC0(HWND dialog, int start, int count)
 	Net2DisplayUsers();
 	PumpGameopts(true, false);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005EC030
 void __fastcall Clear_Observer_Slots(HWND dialog)
@@ -4352,6 +4434,7 @@ void __fastcall Clear_Observer_Slots(HWND dialog)
 
 void Display_Users(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EC290
 void __fastcall FUN_005EC290(HWND dialog, int start)
 {
@@ -4374,10 +4457,12 @@ void __fastcall FUN_005EC290(HWND dialog, int start)
 	}
 	PumpGameopts(true, false);
 }
+#endif
 
 int DAT_00831700 = 8;
 int DAT_00AC11CC;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EC3A0
 void __fastcall Change_Scenario_Slots(HWND dialog, int sel, int scenario)
 {
@@ -4442,7 +4527,9 @@ void __fastcall Change_Scenario_Slots(HWND dialog, int sel, int scenario)
 	DAT_00831700 = maxslots;
 	DAT_00AC11CC = flag;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EC880
 bool __fastcall Slots_Need_Confirm(HWND dialog, int limit, bool arg1, bool arg2)
 {
@@ -4476,6 +4563,7 @@ bool __fastcall Slots_Need_Confirm(HWND dialog, int limit, bool arg1, bool arg2)
 	}
 	return(false);
 }
+#endif
 
 namespace Game { int ObserverMode; }
 void __fastcall FUN_004E5260(HWND dialog, int id);
@@ -4489,6 +4577,7 @@ void Send_Player_List(void);
 void Send_Slot_Names(void);
 void __fastcall FUN_005ED270(HWND dialog, int id, int kind);
 
+#ifndef RA2_SDL
 static inline void Select_Node_Item(HWND dialog, int id, NodeNameType * node)
 {
 	HWND item = GetDlgItem(dialog, id);
@@ -4502,7 +4591,9 @@ static inline void Select_Node_Item(HWND dialog, int id, NodeNameType * node)
 	}
 	ShowWindow(item, SW_SHOW);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EC9F0
 void __fastcall FUN_005EC9F0(HWND dialog, int id, NodeNameType * node, int mode)
 {
@@ -4630,7 +4721,9 @@ void __fastcall FUN_005EC9F0(HWND dialog, int id, NodeNameType * node, int mode)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 static inline void Select_Slot_Node(HWND dialog, int id, int kind)
 {
 	NodeNameType * node;
@@ -4652,13 +4745,17 @@ static inline void Select_Slot_Node(HWND dialog, int id, int kind)
 	Select_Node_Item(dialog, id, node);
 	FUN_005EC9F0(dialog, id, node, false);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005ED270
 void __fastcall FUN_005ED270(HWND dialog, int id, int kind)
 {
 	Select_Slot_Node(dialog, id, kind);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005ED370
 void __fastcall Load_Random_Map_Preview(HWND dialog)
 {
@@ -4674,7 +4771,9 @@ void __fastcall Load_Random_Map_Preview(HWND dialog)
 		Update_Network_Dialog_Preview(dialog);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005ED400
 void __fastcall Save_Lobby_Options(HWND dialog, SessionOptionsClass * out)
 {
@@ -4721,10 +4820,12 @@ void __fastcall Save_Lobby_Options(HWND dialog, SessionOptionsClass * out)
 	out->MCVRepacks = Session.Options.MCVRedeploy;
 	out->CratesAppear = Session.Options.Goodies;
 }
+#endif
 
 int Game_Mode_Total(void);
 int FUN_0058B7D0(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005ED5A0
 void __fastcall FUN_005ED5A0(HWND dialog, SessionOptionsClass * opts)
 {
@@ -4864,10 +4965,12 @@ void __fastcall FUN_005ED5A0(HWND dialog, SessionOptionsClass * opts)
 	Session.Options.MCVRedeploy = opts->MCVRepacks;
 	Session.Options.Goodies = opts->CratesAppear;
 }
+#endif
 
 int __fastcall FUN_00623EA0(HWND window, WideWstring * text);
 unsigned char __fastcall FUN_007B7D90(WideWstring * text);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EDD00
 WideWstring __fastcall Limit_Name_Text(HWND edit)
 {
@@ -4895,7 +4998,9 @@ WideWstring __fastcall Limit_Name_Text(HWND edit)
 	}
 	return(text);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EDDE0
 void __fastcall FUN_005EDDE0(HWND dialog, bool enable)
 {
@@ -4929,6 +5034,7 @@ void __fastcall FUN_005EDDE0(HWND dialog, bool enable)
 		}
 	}
 }
+#endif
 
 char const * DAT_00831704 = "@Open@";
 char const * DAT_00831708 = "@Closed@";
@@ -5020,6 +5126,7 @@ void Write_Observer_Mode(void)
 
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EE200
 void __fastcall Update_Observer_Controls(HWND dialog)
 {
@@ -5067,7 +5174,9 @@ void __fastcall Update_Observer_Controls(HWND dialog)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EE350
 void __fastcall Update_Observer_Buttons(HWND dialog)
 {
@@ -5087,6 +5196,7 @@ void __fastcall Update_Observer_Buttons(HWND dialog)
 		Update_Observer_Controls(window);
 	}
 }
+#endif
 
 int __fastcall FUN_004E5940(int id);
 int __fastcall FUN_004E4E60(int index);
@@ -5094,6 +5204,7 @@ void __fastcall Start_Combo_Changed(HWND dialog, int id);
 int __fastcall FUN_004E5900(HWND dialog, int id, int index);
 void __fastcall FUN_004E5ED0(HWND dialog, int id, int value);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EE3A0
 void FUN_005EE3A0(void)
 {
@@ -5147,7 +5258,9 @@ void FUN_005EE3A0(void)
 		}
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EE510
 void __fastcall FUN_005EE510(int arg)
 {
@@ -5193,6 +5306,7 @@ void __fastcall FUN_005EE510(int arg)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005EE6A0
 void __fastcall FUN_005EE6A0(HWND dialog)

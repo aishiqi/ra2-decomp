@@ -56,7 +56,11 @@ class TagClass : public AbstractClass
 		static void All_Timer_Global_Reset(int global);
 		static void All_Timer_Local_Reset(int local);
 
+#ifdef RA2_SDL
+		static void Init(int = 0);
+#else
 		static void Init(void);
+#endif
 
 		void Link(TriggerClass *trigger);
 		bool Unlink(TriggerClass *trigger);

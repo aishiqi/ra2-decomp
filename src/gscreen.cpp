@@ -65,9 +65,14 @@ extern bool Debug_Map;
 GadgetClass * GScreenClass::Buttons = NULL;
 
 #include "texture3d.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 namespace Game { extern bool bDirect3DIsUseable; }
+#ifndef RA2_SDL
 extern LPDIRECT3DDEVICE2 DAT_008A0DF8;
+#endif
 extern Texture3D * DAT_008A0E08;
 extern Texture3D * DAT_008A0E0C;
 extern Texture3DCache * DAT_008A0E10;
@@ -249,6 +254,7 @@ void GScreenClass::Render(void)
 // FUNCTION: GAMEMD 0x004F45B0
 void GScreenClass::Blit_Display(void)
 {
+#ifndef RA2_SDL
 	if (Game::bDirect3DIsUseable && DAT_008A0E08 != NULL && DAT_008A0DF8->BeginScene() == 0) {
 		if (DAT_008A0E08->FUN_004A33A0(NULL) == 0) {
 			if (DAT_008A0E0C == NULL || DAT_008A0E0C->FUN_004A33A0(NULL) == 0) {
@@ -273,6 +279,7 @@ void GScreenClass::Blit_Display(void)
 		}
 		DAT_008A0DF8->EndScene();
 	}
+#endif
 
 	if (!DAT_00A9FA94) {
 		Update_Visible_Surface(false, CompositeSurface, NULL);
@@ -295,17 +302,23 @@ void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *
 
 	RECT client_rect;
 
+#ifndef RA2_SDL
 	if (!GetClientRect(MainWindow, &client_rect)) {
 		return;
 	}
+#else
+	RA2_Window_Client_Rect(&client_rect);
+#endif
 
 	POINT screen_pt;
 
 	screen_pt.x = client_rect.left;
 	screen_pt.y = client_rect.top;
+#ifndef RA2_SDL
 	if (!ClientToScreen(MainWindow, &screen_pt)) {
 		return;
 	}
+#endif
 
 	Rect dest_rect(screen_pt.x, screen_pt.y, surface->Get_Width(), surface->Get_Height());
 

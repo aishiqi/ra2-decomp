@@ -134,7 +134,9 @@ NormalDistribution RMGGaussian(Random_Fraction);
 
 namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -2978,6 +2980,7 @@ MapGeneratorClass::~MapGeneratorClass(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00595BC0
 int Do_Random_Map_Dialog(bool (*callback)())
 {
@@ -3023,6 +3026,7 @@ int Do_Random_Map_Dialog(bool (*callback)())
 
 	return(res);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00595CE0
 void Clean_Up_RMCache(void)
@@ -3177,6 +3181,7 @@ namespace UI {
 }
 char FUN_006067A0(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00596300
 BOOL CALLBACK Map_Seed_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -3451,6 +3456,7 @@ BOOL CALLBACK Map_Seed_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPA
 
 	return(0);
 }
+#endif
 
 bool DAT_0082B030 = true;
 
@@ -3484,6 +3490,7 @@ int DAT_0082B0F8[5] = {50, 100, 100, 100, 0};
 int DAT_0082B10C[5] = {20, 20, 20, 20, 20};
 int DAT_0082B120[5] = {100, 100, 100, 100, 100};
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00596C70
 void MapSeedClass::Get_Settings(HWND dialog)
 {
@@ -3620,6 +3627,7 @@ void MapSeedClass::Set_Settings(HWND dialog)
 	SendMessageA(handle, 0x405, 1, players);
 	NumPlayers = players;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00597260
 void MapSeedClass::Randomize(int map_type)
@@ -4067,8 +4075,10 @@ bool Generate_Starting_Points(void);
 
 static inline void Show_Progress_Control(HWND dialog, int show)
 {
+#ifndef RA2_SDL
 	HWND control = GetDlgItem(dialog, 0x638);
 	if (control) ShowWindow(control, show);
+#endif
 }
 
 static inline void Initialize_Map_Progress(HWND dialog)
@@ -4153,7 +4163,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	ScenarioInit++;
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4171,7 +4183,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4181,7 +4195,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4197,7 +4213,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4245,7 +4263,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4255,7 +4275,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4273,7 +4295,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -4292,7 +4316,9 @@ void MapGeneratorClass::Generate_Random_Map(bool full_init, HWND dialog)
 	if (RMGCallback) RMGCallback();
 	if (full_init) {
 		RandomMapGen.MapPreview->Create_Preview();
+#ifndef RA2_SDL
 		SendMessage(dialog, WM_PAINT, 0, 0);
+#endif
 		if (Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3) {
 			Send_Preview_To_Guests(RandomMapGen.MapPreview);
 		}
@@ -5273,6 +5299,9 @@ bool MapGeneratorClass::Seed_Lake(Cell const & origin)
 		for (int i = 0; i < gridSize; ++i)
 			MapRegionClass::Get_Cell_Data(i).Interior = 0;
 		Clear_Region_Border(0, 2, -2);
+#ifdef RA2_SDL
+		int i;
+#endif
 		for (i = 0; i < gridSize; ++i) {
 			int storedRegion = MapRegionClass::Get_Cell_Data(i).RegionID;
 			if (storedRegion == 0 || storedRegion == WorkingRegionID)
@@ -7094,6 +7123,9 @@ void MapGeneratorClass::Generate_Vegetation(void)
 	int overlay_count = Pick_Random_UInt(0, Map_Cell_Count() / 200);
 
 	int placed = 0;
+#ifdef RA2_SDL
+	int tries;
+#endif
 	for (tries = 0; tries < overlay_count * 5 && placed < overlay_count; tries++) {
 		Cell cell = MapRegionClass::Pick_Random_Map_Cell();
 		CellClass * cellptr = &Map[cell];

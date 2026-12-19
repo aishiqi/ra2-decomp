@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 #include "wwmous.h"
 
@@ -164,7 +167,11 @@ WWMouseClass::WWMouseClass(DSurface * surface, HWND window) :
 	MouseYHot = Rect0.Y + Rect0.Height / 2;
 	_Mouse = this;
 	Unblock_Mouse();
+#ifdef RA2_SDL
+	RA2_Window_Show_Cursor(false);
+#else
 	::ShowCursor(FALSE);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x007B88D0
@@ -193,15 +200,23 @@ WWMouseClass::~WWMouseClass(void)
 void WWMouseClass::Calc_Confining_Rect(void)
 {
 	RECT client;
+#ifdef RA2_SDL
+	RA2_Window_Client_Rect(&client);
+#else
 	GetClientRect(hWnd, &client);
+#endif
 	POINT topleft;
 	topleft.x = client.left;
 	topleft.y = client.top;
+#ifndef RA2_SDL
 	ClientToScreen(hWnd, &topleft);
+#endif
 	POINT bottomright;
 	bottomright.x = client.right;
 	bottomright.y = client.bottom;
+#ifndef RA2_SDL
 	ClientToScreen(hWnd, &bottomright);
+#endif
 	Rect rect(topleft.x, topleft.y, bottomright.x - topleft.x, bottomright.y - topleft.y);
 	Rect0 = rect;
 	DebugString("Calc_Confining_Rect(%d,%d,%d,%d)\n", topleft.x, topleft.y, bottomright.x - topleft.x, bottomright.y - topleft.y);
@@ -430,7 +445,11 @@ void WWMouseClass::Show_Mouse(void)
 			if (Is_Captured()) {
 				Low_Show_Mouse();
 			} else {
+#ifdef RA2_SDL
+				RA2_Window_Show_Cursor(true);
+#else
 				while (::ShowCursor(TRUE) < 0) {}
+#endif
 			}
 		}
 		if (RefCount > 0) {
@@ -448,7 +467,11 @@ void WWMouseClass::Hide_Mouse(void)
 		if (Is_Captured()) {
 			Low_Hide_Mouse();
 		} else {
+#ifdef RA2_SDL
+			RA2_Window_Show_Cursor(false);
+#else
 			while (::ShowCursor(FALSE) >= 0) {}
+#endif
 		}
 	}
 	RefCount--;
@@ -465,7 +488,11 @@ void WWMouseClass::Capture_Mouse(void)
 		if (!Is_Hidden()) {
 			Low_Show_Mouse();
 		}
+#ifdef RA2_SDL
+		RA2_Window_Show_Cursor(false);
+#else
 		::ShowCursor(FALSE);
+#endif
 		Unblock_Mouse();
 	}
 }
@@ -479,7 +506,11 @@ void WWMouseClass::Release_Mouse(void)
 		field_10 = false;
 		if (!Is_Hidden()) {
 			Low_Hide_Mouse();
+#ifdef RA2_SDL
+			RA2_Window_Show_Cursor(true);
+#else
 			while (::ShowCursor(TRUE) < 0) {}
+#endif
 		}
 		Unblock_Mouse();
 	}
@@ -517,7 +548,11 @@ void WWMouseClass::Convert_Coordinate(int & x, int & y) const
 void WWMouseClass::Get_Bounded_Position(int & x, int & y) const
 {
 	POINT pt;
+#ifdef RA2_SDL
+	RA2_Get_Cursor_Pos(&pt);
+#else
 	GetCursorPos(&pt);
+#endif
 	x = pt.x;
 	y = pt.y;
 	Convert_Coordinate(x, y);

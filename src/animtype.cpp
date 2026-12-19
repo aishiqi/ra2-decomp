@@ -235,7 +235,11 @@ void AnimTypeClass::Load_Image(TheaterType theater)
 				ImageAllocated = false;
 			}
 			ImageData = NULL;
+#ifdef RA2_SDL
+			_makepath(fullname, NULL, NULL, *GraphicName != '\0' ? Graphic_Name() : (char const *)IniName, ".SHP");
+#else
 			_makepath(fullname, NULL, NULL, *GraphicName != '\0' ? Graphic_Name() : IniName, ".SHP");
+#endif
 			FUN_005F96B0(fullname, theater);
 			ImageData = FileSystem::LoadFile(fullname, true);
 			if (ImageData == NULL) {
@@ -522,7 +526,11 @@ void const * AnimTypeClass::Get_Image_Data(void) const
 		DebugString("Demand loading image for %s\n", Full_Name());
 
 		char fullname[_MAX_FNAME+_MAX_EXT];
+#ifdef RA2_SDL
+		_makepath(fullname, NULL, NULL, *GraphicName != '\0' ? Graphic_Name() : (char const *)IniName, ".SHP");
+#else
 		_makepath(fullname, NULL, NULL, *GraphicName != '\0' ? Graphic_Name() : IniName, ".SHP");
+#endif
 
 		if (IsTheater) {
 			_makepath(fullname, NULL, NULL, IniName, Theaters[Scen->Theater].Suffix);

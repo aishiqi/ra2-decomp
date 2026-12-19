@@ -49,6 +49,7 @@
 // FUNCTION: GAMEMD 0x00510D10
 void __fastcall FUN_00510D10(HWND hwnd)
 {
+#ifndef RA2_SDL
 	{
 		int item = SendMessage(hwnd, CB_ADDSTRING, 0, (LPARAM)"<Player @ A>");
 		SendMessage(hwnd, CB_SETITEMDATA, item, 4475);
@@ -81,6 +82,7 @@ void __fastcall FUN_00510D10(HWND hwnd)
 		int item = SendMessage(hwnd, CB_ADDSTRING, 0, (LPARAM)"<Player @ H>");
 		SendMessage(hwnd, CB_SETITEMDATA, item, 4482);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00510E10

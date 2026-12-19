@@ -8,7 +8,9 @@
 
 BOOL Get_Display_Rect(HWND window, LPRECT rect);
 
+#ifndef RA2_SDL
 HWND WS_Create_Dialog(HINSTANCE instance, int id, HWND parent, DLGPROC proc, BOOL force_show);
+#endif
 bool WS_Destroy_Dialog(HWND window, int id);
 
 HWND WS_Find_Dialog(int id);

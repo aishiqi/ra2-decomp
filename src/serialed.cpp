@@ -37,13 +37,19 @@
 #define ListBox_FindString(h, i, s) ((int)SendMessage((h), 0x4c4, (i), (LPARAM)(s)))
 #define ComboBox_GetLBText(h, i, s) ((int)SendMessage((h), 0x4bd, (i), (LPARAM)(s)))
 
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x006954C0 SYMBOL
 // _$E9
 static inline int ComboBox_AddString(HWND h, const void *s) { return (int)SendMessage(h, 0x4c2, 0, (LPARAM)s); }
+#endif
 #define ComboBox_FindString(h, i, s) ((int)SendMessage((h), 0x4b8, (i), (LPARAM)(s)))
+#ifndef RA2_SDL
 static inline int ComboBox_AddStringA(HWND h, const void *s) { return (int)SendMessage(h, 0x4bc, 0, (LPARAM)s); }
+#endif
 #define LS(name, line) StringTable::LoadString(name, NULL, "D:\\ra2mdpost\\SerialEd.cpp", line)
 static const char *portname[] = {
 	"TXT_COM1",
@@ -62,6 +68,7 @@ static wchar_t const *baudname[] = {
 	L"115200",
 };
 BOOL CALLBACK Com_Settings_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x006954E0 SYMBOL
 // _$E13
 // SYNTHETIC: GAMEMD 0x00695510 SYMBOL
@@ -817,3 +824,4 @@ void SerialEdit::Delete_Init_String(void)
 		}
 	}
 }
+#endif

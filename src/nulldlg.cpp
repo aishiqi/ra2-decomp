@@ -33,7 +33,9 @@
 
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
 // SYNTHETIC: GAMEMD 0x005EF2D0 SYMBOL
 // _$E9
@@ -76,6 +78,7 @@ SerialSettingsType *DialSettings;
 
 static int Test_Null_Modem(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005EF4E0
 GameType Select_Serial_Dialog(void)
 {
@@ -302,6 +305,7 @@ void Select_Serial_On_INITDIALOG(HWND window)
 		EnableWindow(handle, enabled);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005F0010
 bool Init_Null_Modem( SerialSettingsType *settings )

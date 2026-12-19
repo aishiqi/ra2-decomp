@@ -14,6 +14,10 @@
 #include "stringtable.h"
 #include "bsearch.h"
 #include <math.h>
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#include "sdl_timer.h"
+#endif
 
 // SYNTHETIC: GAMEMD 0x00723FE0 SYMBOL
 // _$E2
@@ -36,7 +40,11 @@ ToolTipManager::ToolTipManager(HWND window) :
 // FUNCTION: GAMEMD 0x007240B0
 ToolTipManager::~ToolTipManager(void)
 {
+#ifdef RA2_SDL
+	RA2_Kill_Timer(Window, TOOLTIP_EVENT);
+#else
 	KillTimer(Window, TOOLTIP_EVENT);
+#endif
 
 	Reset_Current();
 
@@ -58,7 +66,11 @@ void ToolTipManager::Activate(bool state)
 	if (IsActive != state) {
 		IsActive = state;
 		if (!IsActive) {
+#ifdef RA2_SDL
+			RA2_Kill_Timer(Window, TOOLTIP_EVENT);
+#else
 			KillTimer(Window, TOOLTIP_EVENT);
+#endif
 			Reset_Current();
 		}
 
@@ -78,36 +90,72 @@ void ToolTipManager::Message_Handler(MSG * msg)
 			case WM_RBUTTONUP:
 			case WM_MBUTTONDOWN:
 			case WM_MBUTTONUP:
+#ifdef RA2_SDL
+				RA2_Kill_Timer(Window, TOOLTIP_EVENT);
+#else
 				KillTimer(Window, TOOLTIP_EVENT);
+#endif
 				Reset_Current();
 				break;
 
 			case WM_MOUSEMOVE:
 				if (ToolTipDelay != 0 && !ShowCursorCoordinates) {
+#ifdef RA2_SDL
+					RA2_Kill_Timer(Window, TOOLTIP_EVENT);
+#else
 					KillTimer(Window, TOOLTIP_EVENT);
+#endif
+#ifdef RA2_SDL
+					RA2_Set_Timer(Window, TOOLTIP_EVENT, ToolTipDelay);
+#else
 					SetTimer(Window, TOOLTIP_EVENT, ToolTipDelay, NULL);
+#endif
 					Reset_Current();
 				} else {
+#ifdef RA2_SDL
+					RA2_Get_Cursor_Pos((LPPOINT)&LastMousePos);
+#else
 					GetCursorPos((LPPOINT)&LastMousePos);
+#endif
+#ifndef RA2_SDL
 					ScreenToClient(Window, (LPPOINT)&LastMousePos);
+#endif
 					CurrentToolTip = Find_From_Pos((Point2D &)LastMousePos);
 					if (Process()) {
+#ifdef RA2_SDL
+						RA2_Set_Timer(Window, TOOLTIP_EVENT, ToolTipLifetime);
+#else
 						SetTimer(Window, TOOLTIP_EVENT, ToolTipLifetime, NULL);
+#endif
 					}
 				}
 				break;
 
 			case WM_TIMER:
 				if (msg->wParam == TOOLTIP_EVENT) {
+#ifdef RA2_SDL
+					RA2_Kill_Timer(Window, TOOLTIP_EVENT);
+#else
 					KillTimer(Window, TOOLTIP_EVENT);
+#endif
 					if (CurrentToolTip != NULL) {
 						Reset_Current();
 					} else {
+#ifdef RA2_SDL
+						RA2_Get_Cursor_Pos((LPPOINT)&LastMousePos);
+#else
 						GetCursorPos((LPPOINT)&LastMousePos);
+#endif
+#ifndef RA2_SDL
 						ScreenToClient(Window, (LPPOINT)&LastMousePos);
+#endif
 						CurrentToolTip = Find_From_Pos((Point2D &)LastMousePos);
 						if (Process()) {
+#ifdef RA2_SDL
+							RA2_Set_Timer(Window, TOOLTIP_EVENT, ToolTipLifetime);
+#else
 							SetTimer(Window, TOOLTIP_EVENT, ToolTipLifetime, NULL);
+#endif
 						}
 					}
 				}

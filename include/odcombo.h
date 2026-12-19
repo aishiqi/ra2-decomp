@@ -6,9 +6,11 @@
 
 namespace OwnerDraw {
 
+#ifndef RA2_SDL
 inline void Append_Wide_Combo_Item(HWND control, wchar_t const * text)
 {
 	SendMessage(control, 0x4C1, -1, (LPARAM)text);
 }
+#endif
 
 }

@@ -133,6 +133,7 @@ WorldDominationTour::FactionSelectDialogControl::~FactionSelectDialogControl(voi
 	delete Image3;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007AF540
 void WorldDominationTour::FactionSelectDialogControl::Update_Hover(HWND window, POINT * point)
 {
@@ -160,6 +161,7 @@ void WorldDominationTour::FactionSelectDialogControl::Update_Hover(HWND window, 
 		InvalidateRect(window, NULL, FALSE);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007AF640
 void WorldDominationTour::FactionSelectDialogControl::Draw(int unused)
@@ -172,12 +174,15 @@ void WorldDominationTour::FactionSelectDialogControl::Draw(int unused)
 }
 
 void __fastcall Darken_Surface(Surface * surface, bool flag);
+#ifndef RA2_SDL
 int __fastcall Run_Dialog_Control(int resource, DLGPROC proc, OwnerDraw::DialogControl * control);
+#endif
 #include <stddef.h>
 #include "stringtable.h"
 
 void FUN_00607FD0(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007AF6C0
 BOOL CALLBACK Faction_Select_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -252,6 +257,7 @@ BOOL CALLBACK Faction_Select_Dialog_Proc(HWND window, UINT message, WPARAM wpara
 	}
 	return rc;
 }
+#endif
 
 static inline void Load_Image(WorldDominationTour::FactionImage *& image, char const * name)
 {
@@ -259,6 +265,7 @@ static inline void Load_Image(WorldDominationTour::FactionImage *& image, char c
 	image = Read_PCX_File(file);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007AF970
 int Do_WDT_Faction_Choice_Menu(void)
 {
@@ -267,6 +274,7 @@ int Do_WDT_Faction_Choice_Menu(void)
 	Run_Dialog_Control(0x125, Faction_Select_Dialog_Proc, &control);
 	return control.FieldC;
 }
+#endif
 
 GraphicMenu * __fastcall Do_Graphic_Menu(Wstring const & ini, Wstring const & name);
 
@@ -305,6 +313,7 @@ extern int g_MaxPlayers;
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_New_Campaign(void);
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_Resumed_Campaign(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007AFB90
 int __fastcall WDT_Setup_Game(bool first_time)
 {
@@ -412,6 +421,7 @@ int __fastcall WDT_Setup_Game(bool first_time)
 
 	return 0;
 }
+#endif
 
 // SYNTHETIC: GAMEMD 0x007B0090 SYMBOL
 // _$E90

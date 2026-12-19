@@ -1,0 +1,32 @@
+name: macOS SDL build
+on:
+  push:
+    branches: [main, 'macos-sdl*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: TibSun archive (headers)
+        run: |
+          commit=$(sed -n 's/^TIBSUN_COMMIT=//p' tools/setup_toolchain.sh)
+          git init -q reference/tibsun
+          git -C reference/tibsun remote add origin https://github.com/OpenTS-Developers/TibSun.git
+          git -C reference/tibsun fetch -q --depth 1 origin "$commit"
+          git -C reference/tibsun checkout -q FETCH_HEAD
+      - name: SDL2
+        run: brew install sdl2
+      - name: Configure
+        run: cmake -S . -B build/macos
+      - name: Build
+        run: cmake --build build/macos -j "$(sysctl -n hw.ncpu)"
+      - name: Check architecture
+        run: file build/macos/gamemd | grep -q 'arm64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-sdl-gamemd
+          path: build/macos/gamemd

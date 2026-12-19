@@ -517,7 +517,9 @@ BOOL CALLBACK WOL_Find_Page_Dialog_Proc(HWND win, UINT msg, WPARAM wparam, LPARA
 bool FUN_0077D820(void);
 
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int id, DLGPROC proc, int extra);
+#endif
 	bool Updated(void);
 }
 
@@ -537,6 +539,7 @@ void Set_Lobby_Music(bool play)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077D820
 bool FUN_0077D820(void)
 {
@@ -564,6 +567,7 @@ void DoFindPage(void)
 	UserInputLocked = Scen->IsInputLocked;
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 }
+#endif
 
 void __fastcall Do_Web_Page_Dialog(const char * name);
 
@@ -712,6 +716,7 @@ void Send_Player_List(void)
 
 int ODMessageBox(const wchar_t * text, int type, bool (*callback)(void), bool large);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077DC90
 void __fastcall ViewHTML(const char * name, int no_ask)
 {
@@ -787,6 +792,7 @@ void __fastcall ViewHTML(const char * name, int no_ask)
 		ODMessageBox(StringTable::LoadString("TXT_NOBROWSER", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x5BA), 0, FUN_0077D710, 0);
 	}
 }
+#endif
 
 extern CCINIClass RA2MDINI;
 int g_AllowPage;
@@ -842,6 +848,7 @@ void Apply_WOL_Settings(void)
 	Set_Lobby_Music(music);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077E1D0
 int __fastcall Send_Chat_Message(WideWstring const & msg)
 {
@@ -909,6 +916,7 @@ int __fastcall Send_Chat_Action(WideWstring const & msg)
 	}
 	return 1;
 }
+#endif
 
 #include "goptions.h"
 extern int Seed;
@@ -1140,6 +1148,7 @@ void __fastcall FUN_004E50C0(HWND dialog, int id);
 void __fastcall FUN_004E5B60(HWND dialog, int id);
 int __fastcall Slot_Control_Id(int kind);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077ED00
 int __fastcall Assign_House_And_Color(Wstring const & who, int country, int color, int start, int team)
 {
@@ -1208,6 +1217,7 @@ int __fastcall Assign_House_And_Color(Wstring const & who, int country, int colo
 	Draw_Player_List(0, false);
 	return result;
 }
+#endif
 
 void __cdecl DebugString(char const * format, ...);
 
@@ -1227,6 +1237,7 @@ unsigned int g_ActiveWaitFlags;
 wchar_t g_LastErrorMessage[256];
 void __fastcall Show_Wait_Window(int id, WideWstring const & text, char flag);
 
+#ifndef RA2_SDL
 static inline void Focus_Chat_Input(void)
 {
 	HWND dialog = WS_Find_Dialog(0xC4);
@@ -1242,7 +1253,9 @@ static inline void Focus_Chat_Input(void)
 		SetFocus(input);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077F120
 bool FUN_0077F120(void)
 {
@@ -1288,9 +1301,11 @@ bool FUN_0077F120(void)
 	Focus_Chat_Input();
 	return true;
 }
+#endif
 
 void Reset_Wait_Events(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077F320
 bool __fastcall Queue_Channel_List_Request(int type, unsigned char ping, bool wait)
 {
@@ -1309,7 +1324,9 @@ bool __fastcall Queue_Channel_List_Request(int type, unsigned char ping, bool wa
 	}
 	return true;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077F520
 bool __fastcall FUN_0077F520(bool wait)
 {
@@ -1321,6 +1338,7 @@ bool __fastcall FUN_0077F710(unsigned char ping, bool wait)
 {
 	return Queue_Channel_List_Request(0x29, ping, wait);
 }
+#endif
 
 int g_NextWDTStatePollTime;
 unsigned int g_LastChannelLocaleRequestTime;
@@ -1375,6 +1393,7 @@ bool g_StartGameReceived;
 void __fastcall Set_Match_State(int state, int timeout, int result);
 void Start_Game_Now(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077F900
 bool WOL_Wait_Callback(void)
 {
@@ -1514,6 +1533,7 @@ bool WOL_Wait_Callback(void)
 	Handle_Preview_Download();
 	return false;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00780110
 void Reset_WOL_Globals(void)
@@ -1606,6 +1626,7 @@ void Reset_WOL_Globals(void)
 int __fastcall FUN_00623F00(HWND list, int index, Wstring * text);
 int __fastcall FUN_00623E00(HWND list);
 int DAT_00B76C1C;
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007806C0
 void Refresh_Lobby_List(void)
 {
@@ -1668,6 +1689,7 @@ void Refresh_Lobby_List(void)
 	SendMessage(list, 0x49D, 0, 0);
 	InvalidateRect(list, NULL, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00780A00
 WideWstring __fastcall Locale_Name(int locale)
@@ -1730,6 +1752,7 @@ WideWstring __fastcall Get_Mission_Description(Wstring * file)
 	return WideWstring(L"");
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00780E30
 WideWstring __fastcall Game_List_Row_Text(HWND list, int index)
 {
@@ -1791,6 +1814,7 @@ WideWstring __fastcall User_List_Row_Text(HWND list, int index)
 	}
 	return WideWstring(StringTable::LoadString("STT:LobbyListUsers", NULL, "D:\\ra2mdpost\\wonline.cpp", 0xBEF));
 }
+#endif
 
 int DAT_00B77E44;
 
@@ -1931,6 +1955,7 @@ int g_Col_ChanPrivate;
 int DAT_00B76AF4;
 int g_Col_PingTime;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00781480
 void FUN_00781480(void)
 {
@@ -2124,6 +2149,7 @@ void FUN_00781480(void)
 		SetFocus(GetDlgItem(dialog, 0x540));
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00781CC0
 int __cdecl FUN_00781CC0(UserSort const * a, UserSort const * b)
@@ -2842,6 +2868,7 @@ int DAT_00B76AC0;
 int DAT_00B73680;
 int DAT_00B77790;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00783C80
 void __fastcall Draw_Player_List(int keep_selection, bool flag)
 {
@@ -3194,6 +3221,7 @@ void __fastcall Draw_Player_List(int keep_selection, bool flag)
 
 	InvalidateRect(GetDlgItem(win, 0x53E), NULL, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00785360
 void Display_Users(void)
@@ -3296,7 +3324,9 @@ int g_Col_Wins;
 int g_Col_Losses;
 int g_Col_Disconnects;
 
+#ifndef RA2_SDL
 #include "../reference/tibsun/code/wolapi/wolapi_i.c"
+#endif
 
 #define APP_REG_KEY "SOFTWARE\\Westwood\\Yuri's Revenge"
 
@@ -3402,6 +3432,7 @@ void __fastcall WDT_Start_New_Campaign(rc_ptr<WDTState> const & state);
 class CNetUtilEventSink;
 ATL::CComObject<CNetUtilEventSink> * g_pNetUtilSink;
 
+#ifndef RA2_SDL
 // VC6 lays out the polymorphic interface at offset 0 and the ATL root at 4.
 class CNetUtilEventSink : public ATL::CComObjectRoot, public WOL::INetUtilEvent
 {
@@ -3761,6 +3792,7 @@ public:
 		return 0;
 	}
 };
+#endif
 
 class CDownloadEventSink;
 ATL::CComObject<CDownloadEventSink> * g_pDownloadSink;
@@ -3848,6 +3880,7 @@ void Request_Next_Buddy_Find(void);
 class CChatEventSink;
 ATL::CComObject<CChatEventSink> * g_pChatSink;
 
+#ifndef RA2_SDL
 class CChatEventSink : public ATL::CComObjectRoot, public WOL::IChatEvent
 {
 public:
@@ -6175,6 +6208,7 @@ public:
 		return 0;
 	}
 };
+#endif
 
 // SYNTHETIC: GAMEMD 0x007AC4F0 SYMBOL
 // ?timer@?1??OnPublicGameOptions@CChatEventSink@@UAGJJPAUChannel@@PAUUser@@PBD@Z@$AV?$BasicTimerClass@VSystemTimerClass@@@@A
@@ -6196,8 +6230,10 @@ int __fastcall Startup_Chat(HINSTANCE instance)
 	g_dwDownloadAdvise = 0;
 	CoCreateInstance(CLSID_Chat, NULL, CLSCTX_INPROC_SERVER, IID_IChat, (void **)&g_pChat);
 	if (g_pChat != NULL) {
+#ifndef RA2_SDL
 		ATL::CComObject<CChatEventSink>::CreateInstance(&g_pChatSink);
 		result = AtlAdvise(g_pChat, g_pChatSink->GetUnknown(), IID_IChatEvent, &g_dwChatAdvise);
+#endif
 	}
 	if (g_pChat == NULL || result != S_OK) {
 		ODMessageBox(StringTable::LoadString("TXT_APIMISSING", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x23DC), 0, (bool (*)(void))NULL, 0);
@@ -6205,8 +6241,10 @@ int __fastcall Startup_Chat(HINSTANCE instance)
 	}
 	CoCreateInstance(CLSID_NetUtil, NULL, CLSCTX_INPROC_SERVER, IID_INetUtil, (void **)&g_pNetUtil);
 	if (g_pNetUtil != NULL) {
+#ifndef RA2_SDL
 		ATL::CComObject<CNetUtilEventSink>::CreateInstance(&g_pNetUtilSink);
 		result = AtlAdvise(g_pNetUtil, g_pNetUtilSink->GetUnknown(), IID_INetUtilEvent, &g_dwNetUtilAdvise);
+#endif
 	}
 	if (g_pNetUtil == NULL || result != S_OK) {
 		ODMessageBox(StringTable::LoadString("TXT_APIMISSING", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x23EC), 0, (bool (*)(void))NULL, 0);
@@ -6214,8 +6252,10 @@ int __fastcall Startup_Chat(HINSTANCE instance)
 	}
 	CoCreateInstance(CLSID_Download, NULL, CLSCTX_INPROC_SERVER, IID_IDownload, (void **)&g_pDownload);
 	if (g_pDownload != NULL) {
+#ifndef RA2_SDL
 		ATL::CComObject<CDownloadEventSink>::CreateInstance(&g_pDownloadSink);
 		result = AtlAdvise(g_pDownload, g_pDownloadSink->GetUnknown(), IID_IDownloadEvent, &g_dwDownloadAdvise);
+#endif
 	}
 	if (g_pDownload == NULL || result != S_OK) {
 		ODMessageBox(StringTable::LoadString("TXT_APIMISSING", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x23FC), 0, (bool (*)(void))NULL, 0);
@@ -6267,6 +6307,7 @@ static int Compare_Users(User *u1, User *u2)
 	return stricmp((char *)u1->name, (char *)u2->name);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00785740
 void __fastcall Handle_User_Leave(User *user)
 {
@@ -6450,6 +6491,7 @@ void __fastcall Handle_User_Leave(User *user)
 	}
 	Draw_Player_List(0, false);
 }
+#endif
 
 static inline void Reset_Wait_Event_At(int index)
 {
@@ -6594,7 +6636,9 @@ int Initialize_Wonline(void)
 	return Startup_Chat(ProgramInstance);
 }
 
+#ifndef RA2_SDL
 int __fastcall Run_Dialog_Control(int id, DLGPROC proc, OwnerDraw::DialogControl * control);
+#endif
 BOOL CALLBACK Select_WDT_Location_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 int Select_WDT_Location(void);
 int g_LadderServerPort;
@@ -6814,6 +6858,7 @@ int __fastcall Find_Server_Suffix(Wstring & name)
 long g_OnConnectionResult;
 int __cdecl sprintf(char * buffer, const char * format, ...);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00786EF0
 bool FUN_00786EF0(void)
 {
@@ -6851,6 +6896,7 @@ bool FUN_00786EF0(void)
 	}
 	return result;
 }
+#endif
 
 Wstring __fastcall FUN_00779B50(void);
 Wstring __fastcall FUN_00779DD0(void);
@@ -6872,13 +6918,16 @@ static inline bool Is_Internal_Session(void)
 	return Session.WOLWelcomeChoice == 3 || Session.WOLWelcomeChoice == 1 || Session.WOLWelcomeChoice == 2;
 }
 
+#ifndef RA2_SDL
 static void Focus_Dialog_Item(HWND window, int id)
 {
 	SetFocus(GetDlgItem(window, id));
 }
+#endif
 
 int Request_Server_List_With_Wait(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00787010
 int Login_WOL(void)
 {
@@ -7015,6 +7064,7 @@ int Login_WOL(void)
 	g_IgnoreNetStatus = true;
 	return result;
 }
+#endif
 
 #include "mixfile.h"
 
@@ -7034,6 +7084,7 @@ static inline bool Is_WDT_Session(void)
 	return Session.Type == GAME_INTERNET && Session.WOLWelcomeChoice == 3;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00787770
 int __fastcall Join_WOL_Lobby(HWND win, bool flag)
 {
@@ -7209,6 +7260,7 @@ started:
 	g_LastErrorMessage[0] = 0;
 	goto cleanup;
 }
+#endif
 
 #include "_pk.h"
 #include "ccfile.h"
@@ -7373,6 +7425,7 @@ long __fastcall Request_Channel_Join(Channel * chan, Wstring & key, WideWstring 
 	return g_pChat->RequestChannelJoin(chan);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00788A30
 int __fastcall Join_Lobby(bool flag)
 {
@@ -7399,6 +7452,7 @@ int __fastcall Join_Lobby(bool flag)
 }
 
 HWND WS_Create_Dialog(HINSTANCE instance, int id, HWND parent, DLGPROC proc, BOOL force_show);
+#endif
 namespace OwnerDraw {
 	void __fastcall DrawCampaignMenuTransition(HWND window, bool reverse);
 }
@@ -7415,6 +7469,7 @@ int DAT_00B76228;
 long g_OnNewNickResult;
 int g_AgeCheckResult;
 
+#ifndef RA2_SDL
 static inline void Set_Item_Text(HWND dialog, int id, char const * text)
 {
 	HWND item = GetDlgItem(dialog, id);
@@ -7632,6 +7687,7 @@ done:
 		FUN_0072C290();
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00789500
 int __fastcall StoreLogin(char const * login, char const * password, bool plain, int locale)
@@ -7695,6 +7751,7 @@ static inline bool Same_Name(Wstring const & a, Wstring const & b)
 	return a.toLower() == b.toLower();
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007896A0
 bool __fastcall Populate_Server_Choices(HWND win, bool combo)
 {
@@ -7757,6 +7814,7 @@ bool __fastcall Populate_Server_Choices(HWND win, bool combo)
 	}
 	return true;
 }
+#endif
 
 class WonlineStringDialogControl : public SimpleWonlineDialogControl
 {
@@ -7767,6 +7825,7 @@ class WonlineStringDialogControl : public SimpleWonlineDialogControl
 		Wstring Text;
 };
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00789960
 bool __fastcall FUN_00789960(Channel * chan, bool extra)
 {
@@ -7813,6 +7872,7 @@ bool __fastcall FUN_00789960(Channel * chan, bool extra)
 	}
 	return Request_Channel_Join(chan, name, WideWstring(StringTable::LoadString("TXT_JOINLOB", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x2D1B))) == 0;
 }
+#endif
 
 char DAT_00B76E28[11];
 
@@ -7845,6 +7905,7 @@ static inline wchar_t const * Wonline_Text(char const * label, int line) { retur
 BOOL CALLBACK WOL_Game_Options_Proc(HWND, UINT, WPARAM, LPARAM);
 void __fastcall Seat_First_Player(int slot);
 
+#ifndef RA2_SDL
 static inline void Show_Game_Options(void)
 {
 	bool online = !Is_Internal_Session();
@@ -7978,6 +8039,7 @@ bool __fastcall FUN_00789B60(void)
 	return true;
 }
 
+#endif
 // FUNCTION: GAMEMD 0x0078A470
 int __fastcall Parse_Online_Command(wchar_t * input)
 {
@@ -8005,6 +8067,7 @@ int __fastcall Parse_Online_Command(wchar_t * input)
 			result = 1;
 		} else {
 			swprintf(message, StringTable::LoadString("TXT_NO_NAME", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x2E6C));
+#ifndef RA2_SDL
 			HWND top = WS_Top_Window();
 			if (top) {
 				if (GetDlgItem(top, 0x53F)) {
@@ -8014,6 +8077,7 @@ int __fastcall Parse_Online_Command(wchar_t * input)
 					SMessagePrintf(ColorSystem, message);
 				}
 			}
+#endif
 			if (Session.Is_In_Game()) {
 				int scheme = GadgetClass::Get_Color_Scheme();
 				Session.Messages.Add_Message(NULL, 0, message, scheme, TextPrintType(0x16), int(Rule->MessageDelay * TICKS_PER_MINUTE), false);
@@ -8140,6 +8204,7 @@ int __fastcall Reply_To_Last_Pager(wchar_t * input)
 				result = 1;
 			} else {
 				wcscpy(message, StringTable::LoadString("TXT_NO_ONE_WHOM_TO_REPLY", NULL, "D:\\ra2mdpost\\wonline.cpp", 0x2F12));
+#ifndef RA2_SDL
 				HWND top = WS_Top_Window();
 				if (top) {
 					if (GetDlgItem(top, 0x53F)) {
@@ -8149,6 +8214,7 @@ int __fastcall Reply_To_Last_Pager(wchar_t * input)
 						SMessagePrintf(ColorSystem, message);
 					}
 				}
+#endif
 				if (Session.Is_In_Game()) {
 					int scheme = GadgetClass::Get_Color_Scheme();
 					Session.Messages.Add_Message(NULL, 0, message, scheme, TextPrintType(0x16), int(Rule->MessageDelay * TICKS_PER_MINUTE), false);
@@ -8197,6 +8263,7 @@ void FUN_0072BB10(void);
 bool FUN_00789B60(void);
 BOOL CALLBACK WOL_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0078AC10
 BOOL CALLBACK WOL_Main_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -9261,6 +9328,7 @@ BOOL CALLBACK WOL_Password_Dialog_Proc(HWND window, UINT message, WPARAM wparam,
 	}
 	return FALSE;
 }
+#endif
 
 int __fastcall FUN_0060D320(HWND dialog);
 
@@ -9269,6 +9337,7 @@ extern int DAT_00B73AB8;
 extern int DAT_00B7782C;
 extern int DAT_00B76228;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0078E230
 BOOL CALLBACK WOL_Begin_Nick_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -9471,6 +9540,7 @@ BOOL CALLBACK WOL_New_Nick_Dialog_Proc(HWND window, UINT message, WPARAM wparam,
 	}
 	return FALSE;
 }
+#endif
 
 extern int DAT_00B76474;
 extern int DAT_00B766B8;
@@ -9487,6 +9557,7 @@ void FUN_0072B8E0(void);
 void FUN_0072B930(void);
 #include "sounddlg.h"
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0078EBC0
 BOOL CALLBACK WOL_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -9646,6 +9717,7 @@ BOOL CALLBACK WOL_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, 
 	}
 	return FALSE;
 }
+#endif
 
 int __fastcall Find_Slot_By_Name(wchar_t const * name);
 
@@ -9801,6 +9873,7 @@ int __fastcall FUN_0078F6B0(int id)
 	return -1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0078F720
 void __fastcall FUN_0078F720(HWND window)
 {
@@ -9820,6 +9893,7 @@ void __fastcall FUN_0078F720(HWND window)
 		Session.Options.Bases = true;
 	}
 }
+#endif
 
 namespace Game { extern int ObserverMode; }
 
@@ -9881,6 +9955,7 @@ void __fastcall FUN_004E53D0(HWND dialog, int slot);
 void __fastcall FUN_005E9E70(HWND dialog, int slot, bool enabled);
 void __fastcall FUN_005EA2A0(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0078F7F0
 BOOL CALLBACK WOL_Game_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -10700,6 +10775,7 @@ BOOL CALLBACK WOL_Game_Options_Proc(HWND window, UINT message, WPARAM wparam, LP
 	}
 	return 0;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00791AA0
 void __fastcall Leave_Channel_With_Message(HWND window)
@@ -10719,6 +10795,7 @@ void __fastcall Leave_Channel_With_Message(HWND window)
 void FUN_0072CBA0(void);
 BOOL CALLBACK WOL_Waiting_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00791B10
 BOOL CALLBACK WOL_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -11096,9 +11173,11 @@ void __fastcall Show_Wait_Window(int id, WideWstring const & text, char flag)
 		WS_Wait_Dialog(dialog, (bool (*)(void))FUN_0077D710, 0, 1, 0);
 	}
 }
+#endif
 
 extern int DAT_0084A248;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00792CF0
 BOOL CALLBACK WOL_Waiting_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -11181,6 +11260,7 @@ void __fastcall Close_Wonline_Wait(unsigned int mask)
 		SetFocus(input);
 	}
 }
+#endif
 
 #include "wsproto.h"
 
@@ -11298,6 +11378,7 @@ int DAT_0084A240 = -1;
 int DAT_0084A244 = -1;
 int DAT_0084A248 = 7000;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007931F0
 void __fastcall Mark_Player_Checked(int index)
 {
@@ -11311,9 +11392,11 @@ void __fastcall Mark_Player_Checked(int index)
 		}
 	}
 }
+#endif
 
 BOOL CALLBACK FUN_00793280(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00793250
 void Open_Readiness_Dialog(void)
 {
@@ -11322,7 +11405,9 @@ void Open_Readiness_Dialog(void)
 		UI::RegisterWindow(dialog, 0x130);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00793280
 BOOL CALLBACK FUN_00793280(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -11397,6 +11482,7 @@ BOOL CALLBACK FUN_00793280(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00793440
 void FUN_00793440(void)
@@ -11634,6 +11720,7 @@ void __fastcall FUN_00793CD0(int slot)
 	Session.KeepAliveCount++;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00793D20
 unsigned char __fastcall FUN_00793D20(int partner, int tag, int retries)
 {
@@ -11823,6 +11910,7 @@ unsigned char __fastcall FUN_00793D20(int partner, int tag, int retries)
 
 	return gotit;
 }
+#endif
 
 #include "wspudp.h"
 
@@ -11849,6 +11937,7 @@ int __fastcall Negotiate_Scenario_Transfer(bool go);
 unsigned char __fastcall FUN_00793D20(int partner, int tag, int retries);
 void Resend_Pending_Requests(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007947B0
 bool FUN_007947B0(void)
 {
@@ -11935,7 +12024,9 @@ bool FUN_007947B0(void)
 	DebugString("Everyones happy\n");
 	return true;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00794BA0
 void Start_Game_Now(void)
 {
@@ -12175,6 +12266,7 @@ void Start_Game_Now(void)
 	g_StartGameRunning = false;
 	DebugString("Leaving Start_Game_Now\n");
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00795650
 bool __fastcall Find_Local_Address(IPXAddressClass * address)
@@ -12631,6 +12723,7 @@ done:
 	return(result);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00796710
 bool Handle_Preview_Download(void)
 {
@@ -12667,6 +12760,7 @@ bool Handle_Preview_Download(void)
 	}
 	return false;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00796960
 void Poke_The_Host(void)
@@ -12699,6 +12793,7 @@ void FUN_00796B20(void)
 {
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00796B30
 int Select_WDT_Location(void)
 {
@@ -12709,9 +12804,11 @@ int Select_WDT_Location(void)
 	}
 	return result;
 }
+#endif
 
 void __fastcall On_WM_NCDESTROY(HWND window);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00796B90
 BOOL CALLBACK Select_WDT_Location_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -12795,6 +12892,7 @@ BOOL CALLBACK Select_WDT_Location_Proc(HWND window, UINT message, WPARAM wparam,
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00796DE0
 void FUN_00796DE0(void)
@@ -13054,6 +13152,7 @@ int Request_Server_List_With_Wait(void)
 
 int g_LastIgnoredStatus;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00797640
 int __fastcall Request_And_Wait_Server_List(int sku)
 {
@@ -13148,7 +13247,9 @@ static inline void Close_Wait_Dialog(void)
 		SetFocus(item);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00797800
 bool Request_WDT_Cycle(void)
 {
@@ -13231,6 +13332,7 @@ failed:
 	Close_Wait_Dialog();
 	return true;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00797C20
 void Init_WDT_Sounds(void)
@@ -13332,6 +13434,7 @@ void Reset_Wait_Events(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00798360
 void FUN_00798360(void)
 {
@@ -13349,9 +13452,11 @@ void FUN_00798360(void)
 		}
 	}
 }
+#endif
 
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007983E0
 BOOL CALLBACK FUN_007983E0(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -13659,10 +13764,12 @@ BOOL CALLBACK FUN_007988C0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return FALSE;
 }
+#endif
 
 void FUN_0072C7E0(void);
 void FUN_0072C830(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00798DE0
 int FUN_00798DE0(void)
 {
@@ -13718,6 +13825,7 @@ void __fastcall Fill_Locale_Combo(HWND combo)
 		}
 	}
 }
+#endif
 
 void FUN_0072C9C0(void);
 void FUN_0072CA10(void);
@@ -13726,6 +13834,7 @@ BOOL CALLBACK FUN_00799080(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 void __fastcall FUN_0077A8D0(HWND dialog, bool flag);
 int __fastcall FUN_00624020(HWND combo, int index, WideWstring * out);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00799080
 BOOL CALLBACK FUN_00799080(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -14005,6 +14114,7 @@ BOOL CALLBACK FUN_00799080(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00799CD0
 void Clear_Channel_State(void)
@@ -14030,6 +14140,7 @@ void Close_All_Dialogs(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00799D30
 int FUN_00799D30(void)
 {
@@ -14056,11 +14167,13 @@ int FUN_00799D30(void)
 	}
 	return result;
 }
+#endif
 
 bool DAT_00B77EA0;
 extern bool DAT_00B77E68;
 int __fastcall FUN_00623FC0(HWND combo, int index, Wstring * out);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00799EA0
 BOOL CALLBACK Wonline_Account_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -14398,9 +14511,11 @@ BOOL CALLBACK Wonline_Account_Dialog_Proc(HWND window, UINT message, WPARAM wpar
 	}
 	return FALSE;
 }
+#endif
 
 void __fastcall FUN_00779830(bool value);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079AE00
 BOOL CALLBACK Wonline_Autologin_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -14443,9 +14558,11 @@ BOOL CALLBACK Wonline_Autologin_Dialog_Proc(HWND window, UINT message, WPARAM wp
 	}
 	return FALSE;
 }
+#endif
 
 void __fastcall Update_Buddy_Buttons(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079AF10
 void __fastcall Refresh_Buddy_List(HWND dialog)
 {
@@ -14653,6 +14770,7 @@ void __fastcall Refresh_Buddy_List(HWND dialog)
 	Update_Buddy_Buttons(dialog);
 	Update_Buddy_Profile(dialog);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0079BA60
 bool __fastcall FUN_0079BA60(Channel * chan, bool flag, bool extra)
@@ -14731,6 +14849,7 @@ bool Can_Join_Selected_Buddy(void)
 	return(FUN_0079BA60(&game, false, Game::ObserverMode != 0));
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079BE70
 void Open_Buddy_Page_Dialog(void)
 {
@@ -14740,6 +14859,7 @@ void Open_Buddy_Page_Dialog(void)
 	ShowWindow(dialog, SW_SHOWNORMAL);
 	WS_Wait_Dialog(dialog, WOL_Wait_Callback, 0, 1, 1);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0079BED0
 bool Is_Selected_Buddy_Known(void)
@@ -14760,6 +14880,7 @@ bool Is_Selected_Buddy_Known(void)
 
 int g_BuddyFindTime;
 
+#ifndef RA2_SDL
 static inline void Set_Text(HWND window, wchar_t const * text)
 {
 	SendMessage(window, 0x4B2, 0, (LPARAM)text);
@@ -14817,6 +14938,7 @@ void __fastcall Update_Buddy_Profile(HWND dialog)
 		Set_Text(field20_label, unknown.text());
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0079C3A0
 void Request_Next_Buddy_Find(void)
@@ -14918,6 +15040,7 @@ void __fastcall Remove_Buddy(Wstring * name)
 
 int g_BuddyRefreshTime;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079CE70
 void Refresh_Buddy_Status(void)
 {
@@ -14934,6 +15057,7 @@ void Refresh_Buddy_Status(void)
 	}
 	Request_Next_Buddy_Find();
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0079D110
 void Request_Buddy_Ladders(void)
@@ -14971,6 +15095,7 @@ void Request_All_Buddy_Ladders(void)
 
 int __fastcall FUN_00623F60(HWND listbox, int index, WideWstring * text);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079D4E0
 void FUN_0079D4E0(void)
 {
@@ -14984,7 +15109,9 @@ void FUN_0079D4E0(void)
 	}
 	Request_All_Buddy_Ladders();
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079D720
 BOOL CALLBACK WOL_Page_Buddy_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -15471,6 +15598,7 @@ BOOL CALLBACK Buddy_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM
 			return FALSE;
 	}
 }
+#endif
 // FUNCTION: GAMEMD 0x0079F0A0
 bool __fastcall Find_Channel(Wstring * name, ArrayList<Channel> * channels, Channel * result)
 {
@@ -15491,6 +15619,7 @@ bool __fastcall FUN_00789B60(void);
 void FUN_0072C060(void);
 void FUN_0072C0B0(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079F140
 int FUN_0079F140(bool first_time)
 {
@@ -15694,6 +15823,7 @@ int FUN_0079F140(bool first_time)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0079FC10
 void __fastcall Set_Match_State(int a, int b, int c)
@@ -15712,6 +15842,7 @@ bool Start_Match(void);
 BOOL CALLBACK WOL_Match_Wait_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 BOOL CALLBACK FUN_007A2600(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0079FC40
 int FUN_0079FC40(void)
 {
@@ -15851,6 +15982,7 @@ done:
 	}
 	return result;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007A0430
 void Queue_User_Pings(void)
@@ -16312,6 +16444,7 @@ void Report_Match_Player_Ping(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A1BB0
 bool Start_Match(void)
 {
@@ -16389,11 +16522,13 @@ bool Start_Match(void)
 	}
 	return false;
 }
+#endif
 
 bool __fastcall Slots_Need_Confirm(HWND dialog, int count, bool full, bool ai);
 void FUN_005E2AC0(void);
 bool FUN_00779940(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A2110
 BOOL CALLBACK WOL_Match_Wait_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -16448,6 +16583,7 @@ BOOL CALLBACK WOL_Match_Wait_Dialog_Proc(HWND window, UINT message, WPARAM wpara
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007A2230
 void __fastcall Set_Player_Endpoint(char * name, char * ip, unsigned long second, unsigned long third)
@@ -16481,6 +16617,7 @@ void __fastcall Set_Player_Endpoint(char * name, char * ip, unsigned long second
 #include "cell.h"
 #include "preview.h"
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A2330
 void __fastcall Apply_Endpoint_Map(char * options) {
 	char buffer[256];
@@ -16532,7 +16669,9 @@ void __fastcall Apply_Endpoint_Map(char * options) {
 		Session.Options.ScenarioIndex = index;
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A2600
 BOOL CALLBACK FUN_007A2600(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -16583,6 +16722,7 @@ BOOL CALLBACK FUN_007A2600(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007A2730
 void Wol_Send_Start_Reminder(void)
@@ -16592,6 +16732,7 @@ void Wol_Send_Start_Reminder(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A2750
 void Show_Joiner_Status(void)
 {
@@ -16615,6 +16756,7 @@ void FUN_007A27D0(void)
 	HWND list = GetDlgItem(dialog, 0x59F);
 	SendMessage(list, 0x4DC, 0, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007A2800
 bool __fastcall FUN_007A2800(int count, bool full, bool ai)
@@ -16656,6 +16798,7 @@ void __fastcall Kick_Channel_User_Wide(wchar_t const * wide)
 
 BOOL CALLBACK Buddy_Dialog(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A2970
 void Open_Buddy_Dialog(void)
 {
@@ -16666,9 +16809,11 @@ void Open_Buddy_Dialog(void)
 		Run_Dialog_Control(0x122, Buddy_Dialog, &control);
 	}
 }
+#endif
 
 void __fastcall FUN_00779A40(bool value);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007A29E0
 BOOL CALLBACK Buddy_Dialog(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -16726,6 +16871,7 @@ BOOL CALLBACK Buddy_Dialog(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return FALSE;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007AC500
 // ATL::AtlModuleTerm
@@ -16762,6 +16908,7 @@ BOOL CALLBACK Buddy_Dialog(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 // ?GetItem@?$VectorClass@PAUtConnInfoStruct@@@@UBEPAUtConnInfoStruct@@H@Z
 struct tConnInfoStruct;
 
+#ifndef RA2_SDL
 // TEMPLATE: GAMEMD 0x007AD090
 // ??8?$VectorClass@PAUtConnInfoStruct@@@@UBE_NABV0@@Z
 // TEMPLATE: GAMEMD 0x007AD0D0
@@ -16981,6 +17128,7 @@ inline HRESULT CDownloadEventSink::OnStatusUpdate(int state)
 	SendMessage(item, 0x4B2, 0, (LPARAM)buffer);
 	return 0;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x007AD610
 inline HRESULT CDownloadEventSink::OnQueryResume(void)

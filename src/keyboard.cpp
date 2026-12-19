@@ -10,6 +10,9 @@
 #include "session.h"
 #include <cmath>
 #include "geometry.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #define	ARRAY_SIZE(x)		int(sizeof(x)/sizeof(x[0]))
 
 
@@ -206,8 +209,13 @@ char WWKeyboardClass::To_ASCII(unsigned short key)
 	int result;
 	int scancode;
 
+#ifndef RA2_SDL
 	scancode = MapVirtualKey(key, 0);
 	result = ToAscii((UINT)key, (UINT)scancode, (PBYTE)KeyState, (LPWORD)buffer, (UINT)0);
+#else
+	scancode = RA2_VK_To_Scan(key & 0xFF);
+	result = RA2_VK_To_Ascii(key & 0xFF, scancode, (unsigned char const *)KeyState, (unsigned short *)buffer);
+#endif
 
 	if (key & WWKEY_SHIFT_BIT) {
 		KeyState[VK_SHIFT] = 0;
@@ -260,7 +268,11 @@ bool WWKeyboardClass::Down(unsigned short key)
 {
 	key &= 0xFF;
 
+#ifndef RA2_SDL
 	if ((key == VK_LBUTTON || key == VK_RBUTTON) && GetSystemMetrics(SM_SWAPBUTTON) == TRUE) {
+#else
+	if ((key == VK_LBUTTON || key == VK_RBUTTON) && RA2_Mouse_Buttons_Swapped()) {
+#endif
 		key = (key != VK_LBUTTON) ? VK_LBUTTON : VK_RBUTTON;
 	}
 
@@ -342,7 +354,9 @@ int WWKeyboardClass::Message_Handler(HWND window, UINT message, UINT wParam, LON
 	POINT point;
 	point.x = LOWORD(lParam);
 	point.y = HIWORD(lParam);
+#ifndef RA2_SDL
 	ClientToScreen(window, &point);
+#endif
 	LONG x = point.x;
 	LONG y = point.y;
 	if (MouseCursor != NULL) MouseCursor->Convert_Coordinate((int &)x, (int &)y);
@@ -423,7 +437,11 @@ int WWKeyboardClass::Message_Handler(HWND window, UINT message, UINT wParam, LON
 	}
 
 	if (processed) {
+#ifndef RA2_SDL
 		DefWindowProc(window, message, wParam, lParam);
+#else
+		RA2_Def_Window_Proc(window, message, wParam, lParam);
+#endif
 		return(true);
 	}
 	return(false);

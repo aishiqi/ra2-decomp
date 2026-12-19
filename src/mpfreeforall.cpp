@@ -94,7 +94,9 @@ bool FreeForAll::vt_entry_18(void)
 // FUNCTION: GAMEMD 0x005C5DD0
 void FreeForAll::PopulateTeamDropdownForPlayer(HWND hwnd, int index)
 {
+#ifndef RA2_SDL
 	FUN_00623840(hwnd);
+#endif
 	MultiplayerTeam * team = FUN_005D6620(index);
 	if (team) {
 		team->AddToList(hwnd);
@@ -103,7 +105,9 @@ void FreeForAll::PopulateTeamDropdownForPlayer(HWND hwnd, int index)
 	if (team) {
 		team->AddToList(hwnd);
 	}
+#ifndef RA2_SDL
 	SendMessage(hwnd, 0x14e, 0, 0);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005C5E30

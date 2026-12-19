@@ -1128,7 +1128,11 @@ void HouseClass::AI()
 		}
 	}
 	if (AIGeneral) {
+#ifdef RA2_SDL
+		LONG frame_delay = 0;
+#else
 		long frame_delay = 0;
+#endif
 		static_cast<IAIHouse *>(AIGeneral)->AI(&frame_delay);
 	}
 	if (!Is_Human_Player() && (IsBaseBuilding || IQ >= Rule->IQProduction)) {
@@ -2775,7 +2779,11 @@ bool HouseClass::Flag_To_Win(bool silent)
 		if (!silent) {
 			BorrowedTime = int(TICKS_PER_MINUTE * Rule->SavourDelay);
 			if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH) {
+#ifdef RA2_SDL
+				int time = Frame + MAX((int)BorrowedTime, (int)Session.MaxAhead);
+#else
 				int time = Frame + MAX(BorrowedTime, (int)Session.MaxAhead);
+#endif
 				BorrowedTime = 10 * ((time + 9) / 10) - Frame;
 			}
 			DebugString("Frame %d, BorrowedTime == %d\n", Frame, (int)BorrowedTime);
@@ -2803,7 +2811,11 @@ bool HouseClass::Flag_To_Lose(bool silent)
 		if (!silent) {
 			BorrowedTime = int(TICKS_PER_MINUTE * Rule->SavourDelay);
 			if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH) {
+#ifdef RA2_SDL
+				int time = Frame + MAX((int)BorrowedTime, (int)Session.MaxAhead);
+#else
 				int time = Frame + MAX(BorrowedTime, (int)Session.MaxAhead);
+#endif
 				BorrowedTime = 10 * ((time + 9) / 10) - Frame;
 			}
 			DebugString("Frame %d, BorrowedTime == %d\n", Frame, (int)BorrowedTime);

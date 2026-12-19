@@ -14,6 +14,9 @@
 #include <cstdio>
 #include <math.h>
 #include "geometry.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 extern WinsockInterfaceClass * PacketTransport;
 
@@ -212,7 +215,11 @@ bool WinsockInterfaceClass::Init(void)
 
 	if (DAT_00B780A0 > 0 && !DAT_00B7809C) {
 		DAT_00B7809C = true;
+#ifdef RA2_SDL
+		RA2_Message_Box(MainWindow, "Warning - Packet Loss Simulation mode enabled", "Note", MB_OK);
+#else
 		MessageBox(MainWindow, "Warning - Packet Loss Simulation mode enabled", "Note", MB_OK);
+#endif
 	}
 
 	char *buffer = new char [sizeof (WSADATA) + 1024];
@@ -246,7 +253,11 @@ bool WinsockInterfaceClass::Init(void)
 	MaxPacketSize = 546;
 	char protocol_buffer[4096];
 	unsigned long protocol_buffer_len = sizeof(protocol_buffer);
+#ifdef RA2_SDL
+	int count = -1;
+#else
 	int count = EnumProtocolsA(WS_Protocol_List, protocol_buffer, &protocol_buffer_len);
+#endif
 	if (count != -1) {
 		int min_size = 0x7fffffff;
 		PROTOCOL_INFOA *info = (PROTOCOL_INFOA *)protocol_buffer;
@@ -460,7 +471,11 @@ void WinsockInterfaceClass::WriteTo(void *buffer, int buffer_len, void *address,
 		sock = Socket;
 	}
 
+#ifdef RA2_SDL
+	RA2_Send_Message(MainWindow, Protocol_Event_Message(sock), 0, (LPARAM)FD_WRITE);
+#else
 	SendMessage(MainWindow, Protocol_Event_Message(sock), 0, (LONG)FD_WRITE);
+#endif
 
 	Keyboard->Check();
 }
@@ -486,7 +501,11 @@ void WinsockInterfaceClass::Broadcast(void *buffer, int buffer_len, bool alterna
 		sock = Socket;
 	}
 
+#ifdef RA2_SDL
+	RA2_Send_Message(MainWindow, Protocol_Event_Message(sock), 0, (LPARAM)FD_WRITE);
+#else
 	SendMessage(MainWindow, Protocol_Event_Message(sock), 0, (LONG)FD_WRITE);
+#endif
 
 	Keyboard->Check();
 }

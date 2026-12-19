@@ -68,7 +68,9 @@ WebBrowser *DAT_00B72D0C;
 namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -277,9 +279,11 @@ ULONG STDMETHODCALLTYPE WebBrowser::Release(void)
 // FUNCTION: GAMEMD 0x00773AD0
 HRESULT STDMETHODCALLTYPE WebBrowser::OnScriptQuit(void)
 {
+#ifndef RA2_SDL
 	if (Window) {
 		*(int *)GetWindowLong(Window, 8) = 1;
 	}
+#endif
 	return S_OK;
 }
 
@@ -393,6 +397,7 @@ HRESULT STDMETHODCALLTYPE WebBrowser::OnRegisterLogin(const wchar_t *nick, const
 	return S_OK;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00773E30
 BOOL CALLBACK Web_Page_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -456,6 +461,7 @@ void __fastcall Do_Web_Page_Dialog(const char *page)
 	}
 	UI::EndDialog(dialog);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00774070
 bool __fastcall Is_Web_Browser_Visible(void)

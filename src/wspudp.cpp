@@ -19,6 +19,9 @@
 #include "vector.h"
 
 #include <cstdio>
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 // SYNTHETIC: GAMEMD 0x007B2BA0 SYMBOL
 // _$E2
@@ -354,7 +357,11 @@ void UDPInterfaceClass::Broadcast (void *buffer, int buffer_len, bool alternate)
 			send_socket = Socket;
 		}
 
+#ifdef RA2_SDL
+		RA2_Send_Message ( MainWindow, Protocol_Event_Message(send_socket), 0, (LPARAM)FD_WRITE );
+#else
 		SendMessage ( MainWindow, Protocol_Event_Message(send_socket), 0, (LONG)FD_WRITE );
+#endif
 
 		Windows_Message_Handler();
 	}

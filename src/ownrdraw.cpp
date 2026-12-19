@@ -11,6 +11,12 @@
 #include "draw.h"
 #include "movies.h"
 #include "shapeset.h"
+#ifdef RA2_SDL
+#define GetRValue(rgb) ((BYTE)(rgb))
+#define GetGValue(rgb) ((BYTE)(((WORD)(rgb)) >> 8))
+#define GetBValue(rgb) ((BYTE)((rgb) >> 16))
+#define PALETTERGB(r, g, b) (0x02000000 | RGB(r, g, b))
+#endif
 
 extern DynamicVectorClass<char const *> Movies;
 void __cdecl DebugString(char const *, ...);
@@ -388,13 +394,17 @@ bool OwnerDraw::CtrlMsgData::operator ==(CtrlMsgData const & that) const
 // _$E105
 // SYNTHETIC: GAMEMD 0x00600750 SYMBOL
 // _$E103
+#ifndef RA2_SDL
 namespace OwnerDraw { Dictionary<HWND, WNDPROC> DialogProcs(Hash_HWND); }
+#endif
 
 // SYNTHETIC: GAMEMD 0x00600880 SYMBOL
 // _$E110
 // SYNTHETIC: GAMEMD 0x00600920 SYMBOL
 // _$E108
+#ifndef RA2_SDL
 namespace OwnerDraw { Dictionary<HWND, WNDPROC> SubclassProcs(Hash_HWND); }
+#endif
 
 bool ODDrawEdgeGlow(Surface & surf, Point2D const & start, Point2D const & end, int color, int steps);
 
@@ -402,6 +412,7 @@ bool ODDrawEdgeGlow(Surface & surf, Point2D const & start, Point2D const & end, 
 // _$E115
 namespace OwnerDraw { Dictionary<HWND, OwnerDraw::WinData> Dialogs(Hash_HWND); }
 
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x00600AF0 SYMBOL
 // _$E113
 // FUNCTION: GAMEMD 0x00600C70
@@ -415,6 +426,7 @@ bool Focus_Next_Tab_Item(HWND window, bool previous)
 	}
 	return false;
 }
+#endif
 
 inline bool Is_Quick_Control_A(int id)
 {
@@ -512,6 +524,7 @@ inline OwnerDraw::WinData *Get_Data(HWND window)
 	return data;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00600CA0
 int FUN_00600CA0(HWND dialog, HWND control)
 {
@@ -573,6 +586,7 @@ int FUN_00600CA0(HWND dialog, HWND control)
 	}
 	return 0xf;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00601360
 bool Is_Owner_Draw_Message(unsigned int msg)
@@ -640,6 +654,7 @@ bool Is_Owner_Draw_Message(unsigned int msg)
 	return false;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006015E0
 int FUN_006015E0(HWND dialog, HWND control)
 {
@@ -948,9 +963,11 @@ int FUN_00601D20(HWND dialog, HWND control)
 	}
 	return 8;
 }
+#endif
 
 int __fastcall FUN_0060D320(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006023F0
 int Typed_Char_Sound(HWND dialog, HWND control)
 {
@@ -958,6 +975,7 @@ int Typed_Char_Sound(HWND dialog, HWND control)
 	int id = GetDlgCtrlID(control);
 	return (Has_Main_Screen_Animation(type) && id == 0x6f4) ? Rule->MessageCharTyped : -1;
 }
+#endif
 
 inline bool Is_Flag_Control_A_Type(int type)
 {
@@ -975,6 +993,7 @@ inline bool Is_Flag_Control_B(int type, int id)
 			id == 0x5a8);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00602490
 bool FUN_00602490(HWND dialog, HWND control)
 {
@@ -1089,6 +1108,7 @@ bool FUN_00602490(HWND dialog, HWND control)
 	}
 	return false;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00602AE0
 bool Is_Owner_Draw_Subset_Message(int type)
@@ -1113,6 +1133,7 @@ bool Is_Owner_Draw_Subset_Message(int type)
 		type == 0x112;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00602B90
 bool Is_Special_Control(HWND dialog, HWND control)
 {
@@ -1177,6 +1198,7 @@ bool Is_Unused_Control(HWND dialog, HWND control)
 	GetDlgCtrlID(control);
 	return false;
 }
+#endif
 
 inline bool Is_Sidebar_Dialog(int type)
 {
@@ -1212,6 +1234,7 @@ inline bool Is_Sidebar_Dialog(int type)
 		type == 0xbc7;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00602DD0
 bool Is_Typed_Control(HWND dialog, HWND control)
 {
@@ -1245,6 +1268,7 @@ int Control_Slot_Count(HWND dialog, HWND control)
 	GetDlgCtrlID(control);
 	return 12;
 }
+#endif
 
 inline OwnerDraw::WinData *Find_Data(HWND window)
 {
@@ -1254,6 +1278,7 @@ inline OwnerDraw::WinData *Find_Data(HWND window)
 }
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00603040
 int Control_Sound_Slot(HWND dialog, HWND control)
 {
@@ -1386,6 +1411,7 @@ int Control_Volume(HWND dialog, HWND control)
 	}
 	return 0;
 }
+#endif
 
 ConvertClass *FUN_0072E280(void);
 ConvertClass *FUN_0072E2A0(void);
@@ -1394,6 +1420,7 @@ ConvertClass *FUN_0072DAD0(void);
 ConvertClass *FUN_0072D450(void);
 ConvertClass *FUN_0072CC80(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006035F0
 ConvertClass *Get_Static_Drawer(HWND dialog, HWND control)
 {
@@ -1467,12 +1494,14 @@ typed:
 	}
 	return drawer;
 }
+#endif
 
 extern SHPStruct *DAT_00B0FB48;
 extern SHPStruct *DAT_00B0FB10;
 extern SHPStruct *DAT_00B0FB30;
 extern SHPStruct *DAT_00B0FAD0;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00603810
 int FUN_00603810(HWND dialog, HWND control)
 {
@@ -1555,6 +1584,7 @@ typed:
 done:
 	return NULL;
 }
+#endif
 
 namespace OwnerDraw {
 bool __fastcall TrySetDialogLayoutBand2(HWND dialog);
@@ -1568,6 +1598,7 @@ int FUN_00603AA0(HWND dialog, HWND control)
 	return OwnerDraw::TrySetDialogLayoutBand2(dialog) && FUN_006242B0(control) ? 0xc0 : 0;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00603D30
 void FUN_00603D30(HWND dialog, Surface *surface)
 {
@@ -1604,6 +1635,7 @@ LRESULT FUN_00603E10(HWND window, int low, int high)
 {
 	return SendMessage(window, 0x4e8, 0, MAKELONG(low, high));
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00603E40
 void FUN_00603E40(HWND dialog, int value)
@@ -1626,6 +1658,7 @@ int FUN_00603EA0(HWND dialog)
 	return -1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00603F00
 WideWstring FUN_00603F00(HWND window, HWND control, int index)
 {
@@ -1653,6 +1686,7 @@ WideWstring FUN_00603FC0(HWND window, HWND control, WORD low, WORD high)
 	WideWstring text = FUN_00603F00(window, control, index);
 	return text;
 }
+#endif
 
 namespace OwnerDraw {
 char const * __fastcall GetTooltipStringLabel(HWND dialog, HWND control);
@@ -1678,6 +1712,7 @@ extern RGBClass DAT_00B0FB19;
 namespace Game { extern int ObserverMode; }
 static int PCXInitialized;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006040B0
 char const * __fastcall OwnerDraw::GetTooltipStringLabel(HWND window, HWND control)
 {
@@ -2997,6 +3032,7 @@ char const * __fastcall OwnerDraw::GetTooltipStringLabel(HWND window, HWND contr
 	}
 	return NULL;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00606740
 void FUN_00606740(HWND dialog, bool value)
@@ -3025,6 +3061,7 @@ bool __fastcall FUN_00608CD0(HWND parent, HWND child);
 bool FUN_00609730(HWND dialog, HWND control);
 
 
+#ifndef RA2_SDL
 inline bool Is_Plain_Control(HWND window)
 {
 	if ((GetWindowLong(window, GWL_STYLE) & BS_OWNERDRAW) == BS_OWNERDRAW) {
@@ -3086,6 +3123,7 @@ BOOL FUN_006071D0(HWND window)
 {
 	return EnumChildWindows(window, FUN_00606800, 0);
 }
+#endif
 
 namespace OwnerDraw {
 	extern SHPStruct *SmallButtonAnimShape;
@@ -3117,6 +3155,7 @@ static inline int Slide_Phase(int delta)
 	return delta;
 }
 
+#ifndef RA2_SDL
 // Slides the frame pieces in sequence and then notifies the dialog.
 // FUNCTION: GAMEMD 0x006071E0
 void __fastcall OwnerDraw::DrawCampaignMenuTransition(HWND dialog, bool reverse)
@@ -3336,6 +3375,7 @@ void FUN_00607FD0(HWND dialog)
 		data->HasFadeAnimation = 0;
 	}
 }
+#endif
 
 bool __fastcall Main_Loop_Flag(void);
 void __fastcall Windows_Message_Handler(void);
@@ -3346,6 +3386,7 @@ BOOL CALLBACK ResetControlDrawModeAndTimerProc(HWND window, LPARAM lparam);
 BOOL CALLBACK InitCompactDialogControlsProc(HWND window, LPARAM lparam);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00608070
 bool FUN_00608070(HWND dialog)
 {
@@ -3419,6 +3460,7 @@ bool RunOpenAnimationIfNeeded(HWND dialog)
 	InvalidateRect(dialog, NULL, FALSE);
 	return true;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00608380
 void FUN_00608380(HWND dialog)
@@ -3476,6 +3518,7 @@ inline int Get_Layout_Dialog_Type(HWND dialog)
 	return 0;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00608500
 bool __fastcall FUN_00608500(HWND parent, HWND child, Rect *out)
 {
@@ -4025,7 +4068,9 @@ bool FUN_00609730(HWND dialog, HWND control)
 	}
 	return false;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00609AA0
 bool FUN_00609AA0(HWND parent, HWND child)
 {
@@ -4034,7 +4079,9 @@ bool FUN_00609AA0(HWND parent, HWND child)
 	}
 	return false;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00609B30
 bool FUN_00609B30(HWND dialog, HWND control)
 {
@@ -4046,7 +4093,9 @@ bool FUN_00609B30(HWND dialog, HWND control)
 	}
 	return false;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00609BC0
 bool FUN_00609BC0(HWND parent, HWND child)
 {
@@ -4076,7 +4125,9 @@ bool FUN_00609CF0(HWND parent, HWND child)
 	}
 	return false;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00609E20
 bool FUN_00609E20(HWND dialog, HWND control)
 {
@@ -4169,10 +4220,12 @@ bool FUN_0060A100(HWND dialog, HWND control)
 	}
 	return false;
 }
+#endif
 
 int DAT_00AC1CAC;
 int DAT_00AC4894;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060A180
 BOOL CALLBACK FUN_0060A180(HWND window, LPARAM lparam)
 {
@@ -4222,8 +4275,10 @@ int __fastcall FUN_0060A300(HWND dialog)
 	EnumChildWindows(dialog, FUN_0060A250, 0);
 	return DAT_00AC4894 >= 1;
 }
+#endif
 
 namespace OwnerDraw {
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060A330
 // OwnerDraw::ClassifyLayoutBand
 BOOL CALLBACK ClassifyLayoutBand(HWND window, LPARAM lparam)
@@ -4245,15 +4300,19 @@ BOOL CALLBACK ClassifyLayoutBand(HWND window, LPARAM lparam)
 	}
 	return TRUE;
 }
+#endif
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060A5A0
 void __fastcall FUN_0060A5A0(HWND dialog)
 {
 	EnumChildWindows(dialog, OwnerDraw::ClassifyLayoutBand, 0);
 }
+#endif
 
 namespace OwnerDraw {
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060A5B0
 // OwnerDraw::ResetControlDrawModeAndTimerProc
 BOOL CALLBACK ResetControlDrawModeAndTimerProc(HWND window, LPARAM lparam)
@@ -4316,15 +4375,19 @@ done:
 	}
 	return TRUE;
 }
+#endif
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AA50
 void __fastcall FUN_0060AA50(HWND dialog)
 {
 	EnumChildWindows(dialog, OwnerDraw::ResetControlDrawModeAndTimerProc, 0);
 }
+#endif
 
 namespace OwnerDraw {
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AA60
 // OwnerDraw::SendTransitionCompleteToCustomTextChildProc
 BOOL CALLBACK SendTransitionCompleteToCustomTextChildProc(HWND window, LPARAM lparam)
@@ -4335,15 +4398,19 @@ BOOL CALLBACK SendTransitionCompleteToCustomTextChildProc(HWND window, LPARAM lp
 	}
 	return TRUE;
 }
+#endif
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AAA0
 void __fastcall FUN_0060AAA0(HWND dialog)
 {
 	EnumChildWindows(dialog, OwnerDraw::SendTransitionCompleteToCustomTextChildProc, 0);
 }
+#endif
 
 namespace OwnerDraw {
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AAB0
 // OwnerDraw::InitCompactDialogControlsProc
 BOOL CALLBACK InitCompactDialogControlsProc(HWND window, LPARAM lparam)
@@ -4356,13 +4423,16 @@ BOOL CALLBACK InitCompactDialogControlsProc(HWND window, LPARAM lparam)
 	}
 	return TRUE;
 }
+#endif
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AF40
 void __fastcall FUN_0060AF40(HWND dialog)
 {
 	EnumChildWindows(dialog, OwnerDraw::InitCompactDialogControlsProc, 0);
 }
+#endif
 
 extern const int DAT_007F5BE4;
 extern const int DAT_007F5BF0;
@@ -4377,6 +4447,7 @@ inline int Centre_Y(int span, bool compact)
 	return offset;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060AF50
 void __fastcall FUN_0060AF50(HWND window, Rect *rect)
 {
@@ -4399,6 +4470,7 @@ void __fastcall FUN_0060AF50(HWND window, Rect *rect)
 	MoveWindow(window, rect->X + dx, rect->Y + dy, rect->Width, rect->Height, FALSE);
 	InvalidateRect(window, NULL, FALSE);
 }
+#endif
 
 extern Rect *DAT_00B0FC28;
 extern Rect *DAT_00B0FC50;
@@ -4413,6 +4485,7 @@ extern Rect *DAT_00B0FC4C;
 
 extern Rect *DAT_00B0FC48;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060B000
 void __fastcall FUN_0060B000(HWND window, Point2D const &size)
 {
@@ -4465,6 +4538,7 @@ void __fastcall FUN_0060B000(HWND window, Point2D const &size)
 	}
 	MoveWindow(window, x, y, width, height, FALSE);
 }
+#endif
 
 static inline int Sidebar_Margin(HWND window, int width)
 {
@@ -4475,6 +4549,7 @@ static inline int Sidebar_Margin(HWND window, int width)
 	return (SidebarWidth - width) / 2;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060B1D0
 void __fastcall FUN_0060B1D0(HWND window, Point2D const &size)
 {
@@ -4611,11 +4686,13 @@ void __fastcall FUN_0060B610(HWND window)
 	int x = client.right - half - w - dx - client.left;
 	MoveWindow(window, x, compact ? DAT_00B0FC50->Height + DAT_00B0FC50->Y - h : DAT_00B0FC28->Height + DAT_00B0FC28->Y - h, w, h, FALSE);
 }
+#endif
 
 namespace OwnerDraw {
 HWND CurrentDialogHwnd;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060B740
 void __fastcall FUN_0060B740(HWND window)
 {
@@ -4678,6 +4755,7 @@ bool __fastcall FUN_0060B880(HWND dialog, HWND control)
 	}
 	return false;
 }
+#endif
 
 
 extern const int DAT_007F5BEC;
@@ -4687,6 +4765,7 @@ inline bool Is_Multiplayer_Lobby(int type)
 	return type == 0xc2 || type == 0xc9 || type == 0x113;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060B950
 void __fastcall FUN_0060B950(HWND window)
 {
@@ -4814,8 +4893,10 @@ BOOL CALLBACK FUN_0060C0C0(HWND window, LPARAM lparam)
 	}
 	return TRUE;
 }
+#endif
 
 namespace OwnerDraw {
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060C4A0
 // OwnerDraw::UpdateControlPosition
 void __fastcall UpdateControlPosition(HWND dialog, LPARAM lparam)
@@ -4824,6 +4905,7 @@ void __fastcall UpdateControlPosition(HWND dialog, LPARAM lparam)
 	OwnerDraw::CurrentDialogHwnd = dialog;
 	EnumChildWindows(dialog, FUN_0060C0C0, lparam);
 }
+#endif
 }
 
 // FUNCTION: GAMEMD 0x0060C4E0
@@ -5167,10 +5249,13 @@ int __fastcall FUN_0060D320(HWND dialog)
 
 void __fastcall FUN_0052B9B0(HWND dialog);
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060D380
 int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus)
 {
@@ -5197,6 +5282,7 @@ int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus)
 	}
 	return result;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0060D430
 void FUN_0060D430(void)
@@ -5213,6 +5299,7 @@ namespace OwnerDraw { LRESULT CALLBACK ComboDropWindowHandler(HWND window, UINT 
 LRESULT CALLBACK FUN_0060D520(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 namespace UI { void RegisterComboDropAndNewEditClasses(void); }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060D450
 // UI::RegisterComboDropAndNewEditClasses
 void UI::RegisterComboDropAndNewEditClasses(void)
@@ -5253,6 +5340,7 @@ LRESULT CALLBACK FUN_0060D520(HWND window, UINT message, WPARAM wparam, LPARAM l
 {
 	return DefWindowProc(window, message, wparam, lparam);
 }
+#endif
 
 namespace OwnerDraw {
 void DrawBeveledBorder(Surface & surface, Rect const & rect, int offset, int color);
@@ -5269,6 +5357,7 @@ BOOL CALLBACK ODRemoveFromDict(HWND window, LPARAM lparam);
 
 HWND DAT_00AC48D0;
 
+#ifndef RA2_SDL
 inline int Get_Item_Text(HWND window, int index, wchar_t * buffer, int size)
 {
 	WNDPROC proc = NULL;
@@ -5679,12 +5768,14 @@ LRESULT CALLBACK OwnerDraw::ComboDropWindowHandler(HWND window, UINT message, WP
 	}
 	return DefWindowProcA(window, message, wparam, lparam);
 }
+#endif
 
 struct NewEditLink {
 	const char *className;
 	LONG style;
 };
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060F320
 BOOL CALLBACK FUN_0060F320(HWND edit, LPARAM lparam)
 {
@@ -5721,10 +5812,12 @@ BOOL CALLBACK FUN_0060F320(HWND edit, LPARAM lparam)
 	}
 	return TRUE;
 }
+#endif
 
 namespace OwnerDraw {
 BOOL CALLBACK SetUserData2(HWND window, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060F4B0
 // OwnerDraw::PrepareDialogChildControls
 bool __fastcall PrepareDialogChildControls(HWND dialog, int mode)
@@ -5740,6 +5833,7 @@ bool __fastcall PrepareDialogChildControls(HWND dialog, int mode)
 	SetUserData2(dialog, 0);
 	return true;
 }
+#endif
 }
 
 
@@ -5771,6 +5865,7 @@ BOOL CALLBACK SetUserData2(HWND window, LPARAM lparam)
 }
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0060F9A0
 // OwnerDraw::InitializeCtrl
 BOOL CALLBACK InitializeCtrl(HWND window, LPARAM lparam)
@@ -5876,6 +5971,7 @@ BOOL CALLBACK InitializeCtrl(HWND window, LPARAM lparam)
 	SendMessage(window, OD_SUBCLASSED, 0, 0);
 	return TRUE;
 }
+#endif
 }
 
 int DAT_00AC48D8;
@@ -5885,6 +5981,7 @@ int __fastcall PrintTextFixedLength(unsigned color, BitFont * font, Rect const &
 }
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00610360
 BOOL __fastcall ODCleanupDicts(HWND window)
 {
@@ -5908,6 +6005,7 @@ BOOL CALLBACK ODRemoveFromDict(HWND window, LPARAM lparam)
 	FUN_0053E420(window);
 	return TRUE;
 }
+#endif
 
 union ODColorBits {
 	struct {
@@ -6058,6 +6156,7 @@ bool __fastcall Is_Web_Browser_Visible(void);
 
 void __fastcall FUN_0072AA10(Rect * rect, int dx, int dy);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00610CA0
 LRESULT CALLBACK OwnerDraw::DefaultHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -6674,6 +6773,7 @@ LRESULT CALLBACK OwnerDraw::SysListViewHandler(HWND window, UINT message, WPARAM
 	}
 	return CallWindowProc(original, window, message, wparam, lparam);
 }
+#endif
 
 namespace OwnerDraw {
 void __fastcall BlendGradientRect(Rect const & rect, Surface & surface, int color, int amount);
@@ -6694,6 +6794,7 @@ ConvertClass *GetSideButtonConvert(void);
 ConvertClass *FUN_0072B050(void);
 extern RGBClass DAT_00B0FA94;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00612B70
 LRESULT CALLBACK OwnerDraw::OwnerDrawButtonHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -7165,6 +7266,7 @@ LRESULT CALLBACK OwnerDraw::SysTabHandler(HWND window, UINT message, WPARAM wpar
 	}
 	return(result);
 }
+#endif
 
 static inline int Copy_Wide_Text(wchar_t *dest, wchar_t const *source, unsigned int capacity)
 {
@@ -7173,6 +7275,7 @@ static inline int Copy_Wide_Text(wchar_t *dest, wchar_t const *source, unsigned 
 	return wcslen(dest);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00614190
 // OwnerDraw::EditHandler
 LRESULT CALLBACK OwnerDraw::EditHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -7401,10 +7504,12 @@ int __fastcall FUN_006149B0(HWND window, wchar_t *out, int size, int *cursor)
 	delete clean;
 	return wcslen(out);
 }
+#endif
 
 int DAT_00AC48C8;
 namespace OwnerDraw { wchar_t ConvertIMECharToWide(WPARAM, LPARAM); }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00614B30
 LRESULT CALLBACK OwnerDraw::NewEditHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -8326,24 +8431,28 @@ LRESULT CALLBACK OwnerDraw::AutoRadioButtonHandler(HWND window, UINT message, WP
 	OwnerDraw::DialogProcs.getValue(window, proc);
 	return CallWindowProc(proc, window, message, wparam, lparam);
 }
+#endif
 
 void ODDrawEdgeGlows(Surface & surface, Rect const & rect, BOOL raised, int count, int left_alpha, int top_alpha, int right_alpha, int bottom_alpha);
 void ODDrawArrowBitmap(Surface * surface, Rect const & rect, BOOL upward, BOOL pressed, bool dark);
 
 void __fastcall FUN_00735060(wchar_t * dest, char const * source, int limit);
 char * __fastcall FUN_007350C0(wchar_t const * text);
+#ifndef RA2_SDL
 static inline WNDPROC Find_Original_Proc(HWND &window)
 {
 	WNDPROC proc = NULL;
 	OwnerDraw::DialogProcs.getValue(window, proc);
 	return proc;
 }
+#endif
 
 static inline int Line_Height(BitFont *font)
 {
 	return font->field_1C;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00617250
 LRESULT CALLBACK OwnerDraw::ComboBoxHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -10774,6 +10883,7 @@ void __fastcall UI::GetKeyboardKeyString(unsigned short key, wchar_t *buffer)
 		swprintf(buffer, L"%hs", text);
 	}
 }
+#endif
 
 unsigned short ODRComponentMask = 0;
 unsigned short ODGComponentMask = 0;
@@ -11409,6 +11519,7 @@ int __fastcall OwnerDraw::PrintTextFixedLength(unsigned color, BitFont * font, R
 	font->SetColor(pixel);
 	return BitText::Instance->Print(font, surface, text, x, y, length, unknown) - x;
 }
+#ifndef RA2_SDL
 
 // FUNCTION: GAMEMD 0x006213A0
 void OwnerDraw::Draw_Item(LPDRAWITEMSTRUCT drawit)
@@ -11510,6 +11621,7 @@ void __fastcall OwnerDraw::CopyDimmedBackground(Rect const & rect, HWND hWnd, in
 
 	AlternateSurface->Blit_From(rect, *surface, src, false, true);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x006217E0
 void __fastcall OwnerDraw::BlendGradientRect(Rect const & rect, Surface & surface, int color, int amount)
@@ -11654,6 +11766,7 @@ ConvertClass * FUN_0072AFF0(void);
 ConvertClass * FUN_0072B010(void);
 ConvertClass * FUN_0072B030(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00621E90
 void __fastcall OwnerDraw::Paint(HWND window)
 {
@@ -11760,6 +11873,7 @@ void __fastcall OwnerDraw::Paint(HWND window)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x006223C0
 void On_WM_NCDESTROY(HWND window)
@@ -11774,6 +11888,7 @@ void On_WM_NCDESTROY(HWND window)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00622440
 int WINAPI ODUpdateWindowRect(HWND window, RECT *rect)
 {
@@ -11781,6 +11896,7 @@ int WINAPI ODUpdateWindowRect(HWND window, RECT *rect)
 	UpdateWindow(window);
 	return(1);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00622470
 BOOL CALLBACK ODAddWindowToList(HWND window, ArrayList<HWND> * list)
@@ -11821,6 +11937,7 @@ int OwnerDraw::Release_Mouse(void)
 
 void __fastcall Add_Modeless_Dialog(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00622650
 HWND __fastcall UI::BeginDialog(int resource, DLGPROC proc, int param)
 {
@@ -11898,6 +12015,7 @@ void OwnerDraw::Display_Dialog(HWND window)
 	SetForegroundWindow(window);
 	Keyboard->Clear();
 }
+#endif
 
 namespace OwnerDraw {
 BOOL CALLBACK SetUserData2(HWND window, LPARAM lparam);
@@ -11912,6 +12030,7 @@ extern const int DAT_007F5BE0;
 extern const int DAT_007F5BEC;
 namespace UI { void __fastcall RegisterWindow(HWND window, int type); }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00622820
 // UI::RegisterWindow
 void __fastcall UI::RegisterWindow(HWND window, int type)
@@ -11937,10 +12056,12 @@ void __fastcall UI::RegisterWindow(HWND window, int type)
 	FUN_0060AA50(window);
 	Center_Window_Within_Window(window);
 }
+#endif
 
 
 namespace UI { int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00622B50
 int __fastcall UI::StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -12027,6 +12148,7 @@ int __fastcall UI::StandardWndProc(HWND window, UINT message, WPARAM wparam, LPA
 	}
 	return 0;
 }
+#endif
 
 namespace UI { bool Updated(void); }
 
@@ -12045,6 +12167,7 @@ bool UI::Updated(void)
 	return false;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00623170
 int OwnerDraw::Move_Dialog(HWND window, int x, int y)
 {
@@ -12082,9 +12205,11 @@ int OwnerDraw::Move_Dialog(HWND window, int x, int y)
 
 	return(MoveWindow(window, rect2.left, rect2.top, rect2.right, rect2.bottom, FALSE));
 }
+#endif
 
 namespace UI { int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00623230
 HWND OwnerDraw::Custom_Message_Box(wchar_t const * btn1txt, wchar_t const * btn2txt, bool * cancelled)
 {
@@ -12127,6 +12252,7 @@ void OwnerDraw::Set_Custom_Message_Box_Text(HWND window, wchar_t const * text)
 	SendMessage(label, WM_USER + 178, 0, (LPARAM)text);
 	UpdateWindow(window);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00623340
 OwnerDraw::WinData::WinData(void)
@@ -12261,6 +12387,7 @@ OwnerDraw::WinData::WinData(WinData const & that)
 	Copy_Nodes(that.nodes);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00623840
 int __fastcall FUN_00623840(HWND list)
 {
@@ -12270,6 +12397,7 @@ int __fastcall FUN_00623840(HWND list)
 	}
 	return 0;
 }
+#endif
 
 int CALLBACK FUN_00623DA0(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 namespace UI { int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
@@ -12435,6 +12563,7 @@ void __fastcall FUN_00623880(
 	DAT_00AC48C8 = 0;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00623CD0
 bool __fastcall FUN_00623CD0(wchar_t const * text)
 {
@@ -12572,6 +12701,7 @@ int __fastcall FUN_00624020(HWND combo, int index, WideWstring * out)
 	delete[] buffer;
 	return result;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00624080
 OwnerDraw::DialogControl::DialogControl(void)
@@ -12634,6 +12764,7 @@ bool OwnerDraw::SimpleDialogControl::F4(void)
 
 void __fastcall Title_Screen_Restore(bool force);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006241F0
 int __fastcall Run_Dialog_Control(int resource, DLGPROC proc, OwnerDraw::DialogControl *control)
 {
@@ -12681,6 +12812,7 @@ bool __fastcall FUN_006242B0(HWND control)
 	}
 	return false;
 }
+#endif
 
 // SYNTHETIC: GAMEMD 0x00624480
 // ??_GWideWstring@@QAEPAXI@Z

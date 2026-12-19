@@ -141,13 +141,17 @@ namespace OwnerDraw {
 	void Register_Control_Classes(void);
 	bool Subclass_Dialog(HWND window, LPARAM lParam);
 
+#ifndef RA2_SDL
 	void Draw_Item(LPDRAWITEMSTRUCT drawit);
+#endif
 	void Paint(HWND window);
 
 	int Capture_Mouse(void);
 	int Release_Mouse(void);
 
+#ifndef RA2_SDL
 	HWND Begin_Dialog(int id, DLGPROC proc, LPARAM lparam);
+#endif
 	void Display_Dialog(HWND window);
 	int Move_Dialog(HWND window, int x, int y);
 

@@ -47,7 +47,9 @@ int Channel_Version(void);
 
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
 // SYNTHETIC: GAMEMD 0x005B75D0 SYMBOL
 // _$E2
@@ -93,6 +95,7 @@ ModemHost * _ModemHost;
 
 BOOL CALLBACK Modem_Host_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005B77E0
 bool ModemHost::Dialog(void)
 {
@@ -1029,6 +1032,7 @@ void ModemHost::SelectRandomMap(void)
 	IsRandomMap = true;
 	DebugString("ModemHost.SelectMultiMap(exit)\n");
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005B9F30
 void ModemHost::Send(bool force)
@@ -1053,6 +1057,7 @@ void ModemHost::Send(bool force)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BA060
 bool ModemHost::Receive(bool silent)
 {
@@ -1254,6 +1259,7 @@ void ModemHost::SendGameOptions(void)
 	sendpacket.ScenarioInfo.OfficialScenario = Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
 	NullModem.Send_Message(&sendpacket, sizeof(sendpacket), 1);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005BA970
 void ModemHost::SendAMessage(const wchar_t * message)
@@ -1274,6 +1280,7 @@ void ModemHost::SendAMessage(const wchar_t * message)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BAA80
 void ModemHost::DrawMessage(const wchar_t * name, int color, const wchar_t * message)
 {
@@ -1288,6 +1295,7 @@ void ModemHost::DrawMessage(const wchar_t * name, int color, const wchar_t * mes
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005BAB00
 void ModemHost::SignOff(void)

@@ -524,6 +524,7 @@ bool MPCooperative::vt_entry_5C(unsigned a, unsigned b, unsigned c)
 	return(result);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005C21A0
 void MPCooperative::vt_entry_78(HWND dialog)
 {
@@ -648,6 +649,7 @@ void MPCooperative::FUN_005C23B0(HWND dialog, int control)
 	SendMessage(list, 0x14e, 0, 0);
 	ShowWindow(list, SW_SHOW);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005C2500
 void MPCooperative::FUN_005C2500(HWND dialog)
@@ -1220,6 +1222,7 @@ void MPCooperative::vt_entry_A0(bool playerWon)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005C3B10
 void MPCooperative::DrawTeamDropdown(HWND list, DynamicVectorClass<MultiMission const *> *maps, MultiMission const *selected)
 {
@@ -1302,6 +1305,7 @@ void MPCooperative::DrawTeamDropdown(HWND list, DynamicVectorClass<MultiMission 
 	}
 	SendMessageA(list, 0x186, 0, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005C3EC0
 bool MPCooperative::FUN_005C3EC0(void)
@@ -1334,6 +1338,7 @@ void MPCooperative::vt_entry_9C(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005C3F80
 void MPCooperative::vt_entry_90(void)
 {
@@ -1441,6 +1446,7 @@ void MPCooperative::vt_entry_94(void)
 		PMessagePrintf(-1, StringTable::LoadString("TXT_SAVE_CAMP_AVAILABLE", NULL, "D:\\ra2mdpost\\MPCoop.cpp", 0x780));
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005C42C0
 int MPCooperative::vt_entry_98(void)

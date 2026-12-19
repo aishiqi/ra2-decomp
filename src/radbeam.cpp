@@ -90,6 +90,9 @@ void RadBeam::Update_All(void)
 		drop = count * excess;
 	drop /= active;
 	double inverse_rate = 1.0 / rate;
+#ifdef RA2_SDL
+	int i;
+#endif
 	for (i = total - 1; i >= 0; --i) {
 		RadBeam * beam = RadBeamArray[i];
 		bool finished;

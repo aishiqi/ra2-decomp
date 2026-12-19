@@ -10,7 +10,11 @@
 
 // SYNTHETIC: GAMEMD 0x00538C10 SYMBOL
 // _$E6
+#ifdef RA2_SDL
+template<> bignum bignum::Remainder{};
+#else
 bignum bignum::Remainder;
+#endif
 template<> int Int<64>::Error = 0;
 template<> bool Int<64>::Carry = false;
 template<> bool Int<64>::Borrow = false;

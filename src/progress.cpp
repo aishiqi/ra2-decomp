@@ -483,6 +483,7 @@ void ProgressScreenClass::Display_Progress(Point2D xpt)
 {
 	if (IsActive && Buffer != 0) {
 		Point2D pt;
+#ifndef RA2_SDL
 		if (Dialog != 0) {
 			RECT rect;
 			HWND item = GetDlgItem((HWND)Dialog, 0x639);
@@ -491,6 +492,7 @@ void ProgressScreenClass::Display_Progress(Point2D xpt)
 			Draw_Bar(pt, Get_Current_Progress(0), AlternateSurface, 0);
 			return;
 		}
+#endif
 		pt = xpt;
 		if (pt.X == -1 && pt.Y == -1) {
 			pt = Pos;
@@ -539,14 +541,20 @@ void ProgressScreenClass::Set_Progress_Percent(int index, double value, Point2D 
 	if (PlayerProgress[index] != prog1) {
 		int data[2];
 		Fill_Notice(data, before, Get_Current_Progress());
+#ifndef RA2_SDL
 		if (Callback != 0 && IsActive) {
 			Callback->INoticeSink_Unknown(0x11AE, (DWORD)data);
 		}
+#endif
+#ifndef RA2_SDL
 		if (Dialog != 0) {
 			SendMessage((HWND)Dialog, WM_PAINT, 0, 0);
 		} else {
+#endif
 			Display_Progress(pt);
+#ifndef RA2_SDL
 		}
+#endif
 	}
 }
 
@@ -561,17 +569,23 @@ void ProgressScreenClass::Add_Progress_Percent(int index, double value, Point2D 
 		PlayerProgress[index] = MainProgress;
 	}
 	if (PlayerProgress[index] != prog1) {
+#ifndef RA2_SDL
 		if (Dialog != 0) {
 			SendMessage((HWND)Dialog, WM_PAINT, 0, 0);
 		} else {
+#endif
 			Display_Progress(pt);
+#ifndef RA2_SDL
 		}
+#endif
 	}
 	int data[2];
 	Fill_Notice(data, before, Get_Current_Progress());
+#ifndef RA2_SDL
 	if (Callback != 0) {
 		Callback->INoticeSink_Unknown(0x11AE, (DWORD)data);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00643E60

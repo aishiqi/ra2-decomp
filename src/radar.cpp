@@ -2071,6 +2071,7 @@ static int DiplomacyKillsIDs[8] = {1049, 1050, 1051, 1052, 1053, 1054, 1055, 105
 static int DiplomacyAllianceIDs[8] = {-1, 1743, 1744, 1745, 1746, 1747, 1748, 1749};
 static int DiplomacyChatIDs[8] = {-1, 1750, 1751, 1752, 1753, 1762, 1763, 1764};
 
+#ifndef RA2_SDL
 static inline void Clear_Diplomacy_Label(HWND dialog, int id)
 {
 	HWND item = GetDlgItem(dialog, id);
@@ -2082,6 +2083,7 @@ static void Hide_Diplomacy_Control(HWND parent, int id)
 	EnableWindow(control, FALSE);
 	ShowWindow(control, SW_HIDE);
 }
+#endif
 static int Find_Diplomacy_Control(int const (&controls)[8], int id)
 {
 	for (int i = 0; i < 8; ++i) {
@@ -2100,6 +2102,7 @@ static bool Is_Diplomacy_Control(int const (&controls)[8], int id)
 	}
 	return false;
 }
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00657DA0
 BOOL CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2242,11 +2245,13 @@ BOOL CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam, LP
 	}
 	return 0;
 }
+#endif
 
 Surface * FUN_004E3560(int index);
 void FUN_00603D30(HWND window, Surface * surface);
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00658330
 void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 {
@@ -2322,6 +2327,7 @@ void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 		SendMessage(kills, 0x4B2, 0, (LPARAM)buffer);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00658640
 void RadarClass::Update_Diplomacy_Rows(HWND dialog)
@@ -2347,13 +2353,16 @@ void RadarClass::Update_Diplomacy_Rows(HWND dialog)
 
 namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
 extern bool UserInputLocked;
 #include "scenario.h"
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006586D0
 void RadarClass::FUN_006586D0(void)
 {
@@ -2381,6 +2390,7 @@ void RadarClass::FUN_006586D0(void)
 	UserInputLocked = Scen->IsInputLocked;
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00658770
 char const * RadarClass::Help_Text(int id)

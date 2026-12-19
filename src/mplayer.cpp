@@ -58,7 +58,9 @@ BOOL CALLBACK Surrender_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LP
 
 	if (rc == 0) {
 		if (message == WM_COMMAND) {
+#ifndef RA2_SDL
 			*(int *)GetWindowLong(window, DWL_USER) = LOWORD(wparam);
+#endif
 		}
 		return 0;
 	}

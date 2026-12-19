@@ -9,6 +9,9 @@
 #include "dbgprint.h"
 #include "win.h"
 #include <mmsystem.h>
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 
 #define vAUD_DRV_MAX_CHANNELS 100
@@ -75,7 +78,11 @@ struct AudioDriverChannel
 	volatile int silence_left;
 	int min_fill;
 	AudioFormat format;
+#ifndef RA2_SDL
 	LPDIRECTSOUNDBUFFER dsbuf;
+#else
+	RA2Voice * dsbuf;
+#endif
 	int buf_size;
 	int frame_bytes;
 	CB_TRANSFER * transfer;
@@ -150,8 +157,10 @@ static AudioSystemMaster _AUD_system_master = {
 	&_AUD_driver
 };
 
+#ifndef RA2_SDL
 LPDIRECTSOUND AUD_sound_object = NULL;
 LPDIRECTSOUNDBUFFER AUD_primary_buffer = NULL;
+#endif
 
 static int AUD_log_table[101] = {
 	-10000, -6644, -5644, -5059, -4644, -4322, -4059, -3837, -3644, -3474,
@@ -221,6 +230,7 @@ static int AUD_same_format(AudioFormat * f1, AudioFormat * f2)
 	return (f1->Channels == f2->Channels && f1->Rate == f2->Rate && f1->SampleWidth == f2->SampleWidth);
 }
 
+#ifndef RA2_SDL
 static int AUD_create_pcm_buffer(AUD_DRV_CHAN * ci, AudioFormat * format)
 {
 	DSBUFFERDESC desc;
@@ -314,6 +324,87 @@ retry:
 	return TRUE;
 }
 
+#else
+static int AUD_create_pcm_buffer(AUD_DRV_CHAN * ci, AudioFormat * format)
+{
+	WAVEFORMATEX pcmwf;
+
+	AudioChannelSetFormat(ci->chan, format);
+	if (ci->dsbuf) {
+		if (AUD_same_format(&ci->format, format)) {
+			ci->chan->drv_format_changed = FALSE;
+			return vNO_ERROR;
+		}
+		ci->chan->drv_format_changed = TRUE;
+	}
+	if (ci->dsbuf) {
+		RA2_Voice_Destroy(ci->dsbuf);
+		ci->dsbuf = NULL;
+	}
+	AUD_set_wave_format(&pcmwf, format);
+	ci->format = *format;
+	ci->frame_bytes = ((pcmwf.nAvgBytesPerSec * (vAUD_DRV_POLL_INTERVAL / 10)) / (TIMER_HZ / 10)) * vAUD_DRV_OVER_SAMPLE;
+	ci->frame_bytes = ((ci->frame_bytes + 1024 - 1) / 1024) * 1024;
+	DebugString("Sound frame size = %d bytes\n", ci->frame_bytes);
+	int bytes = vAUD_DRV_FRAMES * ci->frame_bytes;
+	ci->dsbuf = RA2_Voice_Create(format->Rate, format->SampleWidth << 3, format->Channels, bytes);
+	if (!ci->dsbuf) {
+		return ERROR_CODE_FAIL;
+	}
+	ci->buf_size = bytes;
+	DebugString("Sound buffer size = %d bytes\n", ci->buf_size);
+	return vNO_ERROR;
+}
+
+static unsigned AUD_get_current_frame(AUD_DRV_CHAN * ci)
+{
+	unsigned long pos = RA2_Voice_Get_Position(ci->dsbuf);
+
+	ci->write_pos = pos;
+	return pos / ci->frame_bytes;
+}
+
+static void __fastcall AUD_init_buffer(AUD_DRV_CHAN * ci)
+{
+	ci->src_left = 0;
+	ci->pcm_pos = 0;
+	ci->silence_left = ci->frame_bytes * 4;
+	RA2_Voice_Set_Position(ci->dsbuf, 0);
+	ci->frame = AUD_get_current_frame(ci);
+	ci->last_poll = AudioGetTime();
+	ci->min_fill = ci->buf_size;
+	ci->dst_pos = RA2_Voice_Get_Position(ci->dsbuf);
+	ci->write_pos = ci->dst_pos;
+	ci->dst_left = ci->buf_size - ci->dst_pos;
+	ci->service_count = 0;
+	ci->original_frame = ci->frame;
+	ci->frames_played = 0;
+	ci->original_dst_pos = ci->dst_pos;
+}
+
+static int AUD_lock_buffer(AUD_DRV_CHAN * ci, unsigned long pos, unsigned long transfer, unsigned char ** dst, unsigned long * bytes1, unsigned char ** dst2, unsigned long * bytes2)
+{
+	unsigned char * base = RA2_Voice_Buffer(ci->dsbuf);
+	unsigned long size = (unsigned long)ci->buf_size;
+
+	if (base == NULL || pos >= size) {
+		DebugString("Failed to lock buffer\n");
+		return FALSE;
+	}
+	*dst = base + pos;
+	if (pos + transfer <= size) {
+		*bytes1 = transfer;
+		*dst2 = NULL;
+		*bytes2 = 0;
+	} else {
+		*bytes1 = size - pos;
+		*dst2 = base;
+		*bytes2 = transfer - (size - pos);
+	}
+	return TRUE;
+}
+#endif
+
 static void __fastcall AUD_set_buffer_src(AUD_DRV_CHAN * ci)
 {
 	ci->next_frame_called = FALSE;
@@ -328,7 +419,11 @@ static void AUD_channel_stop(AudioChannel * chan)
 
 	ci = chan->drvData;
 	if (ci->dsbuf) {
+#ifndef RA2_SDL
 		ci->dsbuf->Stop();
+#else
+		RA2_Voice_Stop(ci->dsbuf);
+#endif
 	}
 	if (chan->drvCBSampleDone) {
 		chan->drvCBSampleDone(chan);
@@ -341,11 +436,13 @@ static int __fastcall audioLoad(AudioSystem * system)
 	int result;
 
 	InitializeCriticalSection(&thread_access);
+#ifndef RA2_SDL
 	result = DirectSoundCreate(NULL, &AUD_sound_object, NULL);
 	if (result != DS_OK) {
 		return ERROR_CODE_FAIL;
 	}
 	result = AUD_sound_object->SetCooperativeLevel(MainWindow, DSSCL_PRIORITY);
+#endif
 	system->numUnits = 1;
 	if (!thread_created) {
 		drv_ref.count = 0;
@@ -391,7 +488,11 @@ static void AUD_update_buffer(AUD_DRV_CHAN * ci)
 				ci->min_fill = dif;
 			}
 			if ((ci->pcm_pos -= dif) <= 0 || !filled) {
+#ifndef RA2_SDL
 				ci->dsbuf->Stop();
+#else
+				RA2_Voice_Stop(ci->dsbuf);
+#endif
 			}
 		}
 	}
@@ -464,7 +565,9 @@ static int __fastcall AUD_fill_buffer(AUD_DRV_CHAN * ci, int total_bytes)
 			bytes = ci->dst_left;
 		}
 		if (locked) {
+#ifndef RA2_SDL
 			ci->dsbuf->Unlock(lpos1, lbytes1, lpos2, lbytes2);
+#endif
 			locked = FALSE;
 		}
 		if (!AUD_lock_buffer(ci, ci->dst_pos, bytes, &lpos1, &lbytes1, &lpos2, &lbytes2)) {
@@ -535,7 +638,9 @@ static int __fastcall AUD_fill_buffer(AUD_DRV_CHAN * ci, int total_bytes)
 	result = TRUE;
 done:
 	if (locked) {
+#ifndef RA2_SDL
 		ci->dsbuf->Unlock(lpos1, lbytes1, lpos2, lbytes2);
+#endif
 		locked = FALSE;
 	}
 	return result;
@@ -711,10 +816,14 @@ static int __fastcall ADPCM_transfer(AUD_DRV_CHAN * ci, unsigned char * dst, int
 // FUNCTION: GAMEMD 0x00409FF0
 static void __fastcall audioUnload(AudioSystem *)
 {
+#ifndef RA2_SDL
 	if (AUD_sound_object) {
 		AUD_sound_object->Release();
 		AUD_sound_object = NULL;
 	}
+#else
+	RA2_Audio_Close();
+#endif
 	if (thread_created) {
 		if (--drv_ref.count < 0) {
 			drv_ref.count = 0;
@@ -731,6 +840,7 @@ static void __fastcall audioUnload(AudioSystem *)
 	DeleteCriticalSection(&thread_access);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0040A090
 static int __fastcall audioOpen(AudioDevice * dev)
 {
@@ -780,6 +890,32 @@ static void __fastcall audioClose(AudioDevice *)
 	}
 }
 
+#else
+static int __fastcall audioOpen(AudioDevice * dev)
+{
+	dev->maxChannels = vAUD_DRV_MAX_CHANNELS;
+	AudioServiceSetInterval(&dev->mixerUpdate, vAUD_DRV_POLL_INTERVAL);
+	AudioServiceSetMustServiceInterval(&dev->mixerUpdate, vAUD_DRV_POLL_INTERVAL * vAUD_DRV_OVER_SAMPLE * vAUD_DRV_FRAMES);
+	AudioServiceSetResetInterval(&dev->mixerUpdate, vAUD_DRV_POLL_INTERVAL * vAUD_DRV_OVER_SAMPLE * vAUD_DRV_FRAMES * 3);
+	thread.data = dev;
+	if (!RA2_Audio_Open(dev->DefaultFormat.Rate, dev->DefaultFormat.SampleWidth << 3, dev->DefaultFormat.Channels)) {
+		return ERROR_CODE_FAIL;
+	}
+	dev->frames = vAUD_DRV_FRAMES;
+	dev->over_sample = vAUD_DRV_OVER_SAMPLE;
+	dev->frame_lag = vAUD_DRV_LAG_FRAMES;
+	return vNO_ERROR;
+}
+
+static void __fastcall audioClose(AudioDevice *)
+{
+	EnterCriticalSection(&thread_access);
+	thread.data = NULL;
+	LeaveCriticalSection(&thread_access);
+	RA2_Audio_Pause(true);
+}
+#endif
+
 // FUNCTION: GAMEMD 0x0040A260
 static int __fastcall audioOpenChannel(AudioChannel * chan)
 {
@@ -813,7 +949,11 @@ static int __fastcall audioCloseChannel(AudioChannel * chan)
 			ci->transfer_data.out_size = 0;
 		}
 		if (ci->dsbuf) {
+#ifndef RA2_SDL
 			ci->dsbuf->Release();
+#else
+			RA2_Voice_Destroy(ci->dsbuf);
+#endif
 			ci->dsbuf = NULL;
 		}
 		operator delete(ci);
@@ -828,8 +968,10 @@ static int __fastcall audioStart(AudioChannel * chan)
 	AUD_DRV_CHAN * ci;
 	AudioFormat * format;
 	AudioSample * sample;
+#ifndef RA2_SDL
 	DSBUFFERDESC desc;
 	WAVEFORMATEX pcmwf;
+#endif
 
 	ci = chan->drvData;
 	sample = chan->sample;
@@ -848,10 +990,14 @@ static int __fastcall audioStart(AudioChannel * chan)
 		return ERROR_CODE_FAIL;
 	}
 	audioUpdate(chan);
+#ifndef RA2_SDL
 	if (ci->dsbuf->Play(0, 0, DSBPLAY_LOOPING) != DS_OK) {
 		DebugString("Failed to start playback\n");
 		return ERROR_CODE_FAIL;
 	}
+#else
+	RA2_Voice_Play(ci->dsbuf, true);
+#endif
 	return vNO_ERROR;
 }
 
@@ -864,6 +1010,7 @@ static int __fastcall audioStop(AudioChannel * chan)
 	return vNO_ERROR;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0040A650
 static int __fastcall audioPause(AudioChannel * chan)
 {
@@ -925,6 +1072,60 @@ static int __fastcall audioUpdate(AudioChannel * chan)
 	return vNO_ERROR;
 }
 
+#else
+static int __fastcall audioPause(AudioChannel * chan)
+{
+	AUD_DRV_CHAN * ci = chan->drvData;
+
+	if (ci->dsbuf) {
+		RA2_Voice_Stop(ci->dsbuf);
+	}
+	return vNO_ERROR;
+}
+
+static int __fastcall audioResume(AudioChannel * chan)
+{
+	AUD_DRV_CHAN * ci = chan->drvData;
+
+	if (ci->dsbuf) {
+		RA2_Voice_Play(ci->dsbuf, true);
+		return vNO_ERROR;
+	}
+	return ERROR_CODE_FAIL;
+}
+
+static int __fastcall audioCheck(AudioChannel * chan)
+{
+	AUD_DRV_CHAN * ci = chan->drvData;
+
+	return (ci->dsbuf && RA2_Voice_Is_Playing(ci->dsbuf));
+}
+
+static int __fastcall audioUpdate(AudioChannel * chan)
+{
+	AUD_DRV_CHAN * ci;
+	int vol;
+	int pitch;
+
+	ci = chan->drvData;
+	vol = AUDIO_LEVEL_APPLY(&chan->attribs.VolumeLevel, 100);
+	RA2_Voice_Set_Volume(ci->dsbuf, AUD_log_table[vol]);
+	{
+		int pos;
+
+		pos = AUDIO_LEVEL_APPLY(&chan->attribs.PanPosition, 200) - 100;
+		if (pos < 0) {
+			RA2_Voice_Set_Pan(ci->dsbuf, AUD_log_table[100 + pos]);
+		} else {
+			RA2_Voice_Set_Pan(ci->dsbuf, -AUD_log_table[100 - pos]);
+		}
+	}
+	pitch = AudioAttribsCalcPitch(&chan->attribs, ci->chan->current_format.Rate);
+	RA2_Voice_Set_Frequency(ci->dsbuf, pitch);
+	return vNO_ERROR;
+}
+#endif
+
 // FUNCTION: GAMEMD 0x0040A770
 static int __fastcall audioQueueIt(AudioChannel *)
 {
@@ -945,6 +1146,7 @@ static int __fastcall audioUnlock(AudioChannel *)
 	return vNO_ERROR;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0040A7A0
 LPDIRECTSOUND GetDirectSoundObject(void)
 {
@@ -999,6 +1201,21 @@ void AudioSetDeviceFormat(void)
 	}
 }
 
+#else
+void * GetPrimaryBuffer(void)
+{
+	return NULL;
+}
+
+void __fastcall AudioSetPrimaryFormat(int, int, int)
+{
+}
+
+void AudioSetDeviceFormat(void)
+{
+}
+#endif
+
 // FUNCTION: GAMEMD 0x0040A900
 int __fastcall AudioGetLogVolume(int volume)
 {
@@ -1012,6 +1229,7 @@ int __fastcall AudioGetLogVolume(int volume)
 	return AUD_log_table[vol];
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0040A940
 void AudioLoseFocus(void)
 {
@@ -1035,6 +1253,18 @@ void AudioRegainFocus(void)
 		}
 	}
 }
+
+#else
+void AudioLoseFocus(void)
+{
+	RA2_Audio_Pause(true);
+}
+
+void AudioRegainFocus(void)
+{
+	RA2_Audio_Pause(false);
+}
+#endif
 
 // FUNCTION: GAMEMD 0x0040A9A0
 void __fastcall AUD_service_attribs(AudioDevice * dev)

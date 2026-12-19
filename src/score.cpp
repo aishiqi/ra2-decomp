@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "rect.h"
 #include "geometry.h"
 #include "score.h"
@@ -847,8 +850,14 @@ void ScoreClass::Animate_Score_Objs(void)
 void ScoreClass::Draw(void)
 {
 	RECT r;
+#ifdef RA2_SDL
+	RA2_Window_Client_Rect(&r);
+#else
 	GetClientRect(MainWindow, &r);
+#endif
+#ifndef RA2_SDL
 	ClientToScreen(MainWindow, (LPPOINT)&r);
+#endif
 
 	Rect rect1(XPos + r.left, YPos + r.top, 640, 400);
 	Rect rect2(XPos, YPos, 640, 400);

@@ -302,7 +302,11 @@ int VoxelLibrary::Read_File(FileClass & file, int load_file_palette)
 		LayerInfos[i].ZSize = layerinfo.ZSize;
 		LayerInfos[i].NormalType = layerinfo.NormalType;
 		LayerInfos[i].Scale = layerinfo.Scale;
+#ifdef RA2_SDL
+		LayerInfos[i].Transform = (Matrix3DStruct &)(Matrix3D const &)Matrix3D(layerinfo.Transform);
+#else
 		LayerInfos[i].Transform = (Matrix3DStruct &)Matrix3D(layerinfo.Transform);
+#endif
 
 		Vector3 min;
 		min.X = layerinfo.MinBounds.X;

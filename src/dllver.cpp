@@ -10,6 +10,7 @@
 // FUNCTION: GAMEMD 0x004AECD0
 DWORD GetDllVersion(LPCTSTR lpszDllName)
 {
+#ifndef RA2_SDL
 	HINSTANCE hinstDll;
 	DWORD dwVersion = 0;
 
@@ -37,5 +38,8 @@ DWORD GetDllVersion(LPCTSTR lpszDllName)
 		}
 		FreeLibrary(hinstDll);
 	}
+#else
+	DWORD dwVersion = 0;
+#endif
 	return(dwVersion);
 }

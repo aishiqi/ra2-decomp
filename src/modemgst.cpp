@@ -45,7 +45,9 @@ int Channel_Version(void);
 
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
 // SYNTHETIC: GAMEMD 0x005B47A0 SYMBOL
 // _$E9
@@ -83,6 +85,7 @@ wchar_t * __fastcall wcstrim(wchar_t * buffer);
 
 BOOL CALLBACK Modem_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005B49B0
 bool ModemGuest::Dialog(void)
 {
@@ -213,10 +216,12 @@ BOOL CALLBACK Modem_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, 
 
 	return(rc);
 }
+#endif
 
 extern char ModemRXString[];
 void __cdecl DebugString(char const *format, ...);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005B4EE0
 void ModemGuest::InitDialog(void)
 {
@@ -605,6 +610,7 @@ void ModemGuest::AcceptOptions(void)
 	packet.Command = SERIAL_ACCEPT_OPTIONS;
 	NullModem.Send_Message(&packet, 250, 1);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005B5EF0
 void ModemGuest::Send(bool force)
@@ -948,6 +954,7 @@ void ModemGuest::SendAMessage(const wchar_t * message)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005B6EB0
 void ModemGuest::DrawMessage(const wchar_t * name, int color, const wchar_t * message)
 {
@@ -962,6 +969,7 @@ void ModemGuest::DrawMessage(const wchar_t * name, int color, const wchar_t * me
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005B6F30
 void ModemGuest::SignOff(void)
@@ -1070,6 +1078,7 @@ bool ModemGuest::StartGame(bool load_game)
 
 bool __fastcall Get_File_From_Host(char * name, int type, bool flag);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005B7360
 void ModemGuest::ReceivePreview(void)
 {
@@ -1124,3 +1133,4 @@ void ModemGuest::ReceivePreview(void)
 	delete [] preview;
 	delete [] buffer;
 }
+#endif

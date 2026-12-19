@@ -177,6 +177,7 @@ void FUN_0046D4A0(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046D650
 bool FUN_0046D650(void)
 {
@@ -240,6 +241,7 @@ bool FUN_0046D650(void)
 	}
 	return changed;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0046D810
 void FUN_0046D810(void)
@@ -312,6 +314,7 @@ int __fastcall FUN_004E41D0(int index);
 int __fastcall FUN_004E4E60(int index);
 void __fastcall FUN_004E3F70(HWND dialog, int combo, int wanted);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046DA20
 void __fastcall FUN_0046DA20(HWND dialog, int id, int value)
 {
@@ -320,6 +323,7 @@ void __fastcall FUN_0046DA20(HWND dialog, int id, int value)
 	HWND item = GetDlgItem(dialog, id);
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0046DA70
 void CampaignScoreClass::FUN_0046DA70(void)
@@ -393,6 +397,7 @@ int __cdecl Score_Compare(void const * a, void const * b)
 	return first->Score[0] > second->Score[0] ? -1 : 1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046DCC0
 void __fastcall FUN_0046DCC0(HWND dialog, bool enable)
 {
@@ -533,6 +538,7 @@ void __fastcall FUN_0046DE20(HWND dialog, int show)
 		ShowWindow(item, show);
 	}
 }
+#endif
 
 #include "netshare.h"
 #include "scheme.h"
@@ -580,6 +586,7 @@ void __fastcall Load_Random_Map_Preview(HWND dialog);
 void __fastcall FUN_0060CC00(HWND dialog);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 
+#ifndef RA2_SDL
 inline void _Set_Text(HWND dialog, int id, wchar_t const * text)
 {
 	HWND item = GetDlgItem(dialog, id);
@@ -590,6 +597,7 @@ inline void _Enable_Item(HWND dialog, int id, BOOL enable)
 {
 	EnableWindow(GetDlgItem(dialog, id), enable);
 }
+#endif
 
 inline void _Send_To_Players(NetCommandType command)
 {
@@ -618,6 +626,7 @@ inline void _Refresh_Dialog(HWND window = NULL)
 	}
 }
 
+#ifndef RA2_SDL
 inline void _Send_Message(HWND window, int printcolor, int color)
 {
 	wchar_t message[112];
@@ -930,6 +939,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return(0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0046F5E0
 int __fastcall FUN_0046F5E0(int index)
@@ -943,6 +953,7 @@ int __fastcall FUN_0046F5E0(int index)
 	return -1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046F600
 static void __fastcall FUN_0046F600(HWND dialog)
 {
@@ -1012,6 +1023,7 @@ void __fastcall FUN_0046F6D0(HWND dialog)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0046F810
 int __fastcall FUN_0046F810(int index)
@@ -1083,6 +1095,7 @@ void __fastcall FUN_0046F8F0(HWND dialog)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046FA20
 void __fastcall FUN_0046FA20(HWND dialog)
 {
@@ -1113,6 +1126,7 @@ void __fastcall FUN_0046FA20(HWND dialog)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x0046FAC0
 void __fastcall FUN_0046FAC0(HWND dialog)
@@ -1123,6 +1137,7 @@ void __fastcall FUN_0046FAC0(HWND dialog)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046FB50
 void __fastcall FUN_0046FB50(HWND dialog)
 {
@@ -1141,6 +1156,7 @@ void __fastcall FUN_0046FB50(HWND dialog)
 		}
 	}
 }
+#endif
 
 bool Net2Callback(void);
 bool WOL_Wait_Callback(void);
@@ -1170,10 +1186,13 @@ unsigned int __fastcall Compute_Name_CRC_W(wchar_t * name);
 void __cdecl PMessagePrintf(int color, wchar_t const * text, ...);
 
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0046FC00
 void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6, bool a7, int a8, wchar_t const * name)
 {
@@ -1372,6 +1391,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 	}
 	FUN_0072D350();
 }
+#endif
 
 extern MPlayerScoreType * DAT_0089DFE0[];
 int DAT_0089E008;
@@ -1399,6 +1419,7 @@ CampaignEndScoreClass::~CampaignEndScoreClass(void)
 {
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00470C40
 void __fastcall FUN_00470C40(HWND dialog, int id, int value)
 {
@@ -1407,6 +1428,7 @@ void __fastcall FUN_00470C40(HWND dialog, int id, int value)
 	HWND item = GetDlgItem(dialog, id);
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00470C90
 void __fastcall FUN_00470C90(wchar_t * buffer, int seconds)
@@ -1436,6 +1458,7 @@ void __fastcall FUN_00607FD0(HWND window);
 wchar_t DAT_0089E0A4[32];
 int DAT_0089DFC0;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00470D30
 int CALLBACK FUN_00470D30(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -1555,6 +1578,7 @@ int CALLBACK FUN_00470D30(HWND window, UINT message, WPARAM wparam, LPARAM lpara
 	}
 	return 0;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00471400
 void FUN_00471400(void)

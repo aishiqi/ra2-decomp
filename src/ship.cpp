@@ -372,14 +372,22 @@ Matrix3DStruct STDMETHODCALLTYPE ShipLocomotionClass::Draw_Matrix(int *key)
 			*key = -1;
 		}
 
+#ifdef RA2_SDL
+		m = (Matrix3DStruct &)(Matrix3D const &)(((m1 * Get_Slope_Matrix()) * BASECLASS::Draw_Matrix(key)) * m2);
+#else
 		m = (Matrix3DStruct &)(((m1 * Get_Slope_Matrix()) * BASECLASS::Draw_Matrix(key)) * m2);
+#endif
 	} else {
 		if (Is_Cache_Key(key)) {
 			*key = *key << 6;
 			*key += CurrentRamp;
 		}
 
+#ifdef RA2_SDL
+		m = (Matrix3DStruct &)(Matrix3D const &)(Get_Slope_Matrix() * BASECLASS::Draw_Matrix(key));
+#else
 		m = (Matrix3DStruct &)(Get_Slope_Matrix() * BASECLASS::Draw_Matrix(key));
+#endif
 	}
 	return(m);
 }
@@ -1140,7 +1148,11 @@ bool ShipLocomotionClass::Start_Of_Move(bool &stop_processing, bool retry, bool 
 	}
 
 	if (DirType(DIR_MIN) < (LinkedTo->PrimaryFacing.Current() - DirType(facing))) {
+#ifdef RA2_SDL
+		Do_Turn((DirStruct &)(DirType const &)DirType(facing));
+#else
 		Do_Turn((DirStruct &)DirType(facing));
+#endif
 		return true;
 	} else {
 		Cell destcell = dest.As_Cell();

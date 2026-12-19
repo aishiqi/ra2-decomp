@@ -1452,7 +1452,11 @@ void IsometricTileTypeClass::Draw_Tile(LightConvertClass * drawer, int subtile, 
 				}
 				unsigned char * runp = &_iso_run_lengths[ISO_DRAW_WIDTH-1][cell_offset];
 				for (int width = ISO_DRAW_WIDTH; width > 0; --width) {
+#ifdef RA2_SDL
+					for (int i = 0; i < ISO_DRAW_WIDTH; ++i) {
+#else
 					for (i = 0; i < ISO_DRAW_WIDTH; ++i) {
+#endif
 						int run = span_count - max(0, i - first_col) - max(0, span_count + first_col - width);
 						runp[i] = max(0, run);
 					}

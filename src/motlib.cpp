@@ -64,7 +64,9 @@ bool DAT_00ABF23A;
 DebugPage * DAT_00ABF23C;
 HWND DAT_00ABF240;
 HGDIOBJ DAT_00ABF244;
+#ifndef RA2_SDL
 TEXTMETRIC DAT_00ABF1C8;
+#endif
 extern void Mono_Window_Create(void);
 extern void Mono_Window_Show(void);
 extern void __fastcall FUN_0053E420(HWND);
@@ -92,6 +94,7 @@ void __fastcall Mono_Window_Init(HINSTANCE instance, HWND window, bool enabled)
 	}
 	DAT_00ABF23C = MonoPages[0];
 	Debug_Window_Reset_Pages();
+#ifndef RA2_SDL
 	if (MonoWindowRequested && MonoWindowAllowed) {
 		if (DAT_00ABF240 == NULL) {
 			Mono_Window_Create();
@@ -100,6 +103,7 @@ void __fastcall Mono_Window_Init(HINSTANCE instance, HWND window, bool enabled)
 		ShowWindow(DAT_00ABF240, SW_SHOWNORMAL);
 		SetFocus(MonoParent);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005BC300
@@ -111,6 +115,7 @@ void Mono_Window_Shutdown(void)
 			MonoPages[i] = NULL;
 		}
 	}
+#ifndef RA2_SDL
 	if (DAT_00ABF240 != NULL) {
 		DeleteObject(DAT_00ABF244);
 		FUN_0053E420(DAT_00ABF240);
@@ -118,6 +123,7 @@ void Mono_Window_Shutdown(void)
 		DAT_00ABF244 = NULL;
 		DAT_00ABF240 = NULL;
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005BC370
@@ -133,6 +139,7 @@ void Debug_Window_Show_Or_Defer(void)
 // FUNCTION: GAMEMD 0x005BC3C0
 void Mono_Window_Show(void)
 {
+#ifndef RA2_SDL
 	if (MonoWindowAllowed) {
 		if (DAT_00ABF240 == NULL) {
 			Mono_Window_Create();
@@ -141,16 +148,19 @@ void Mono_Window_Show(void)
 		ShowWindow(DAT_00ABF240, SW_SHOWNORMAL);
 		SetFocus(MonoParent);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005BC400
 void Mono_Window_Hide(void)
 {
 	MonoWindowRequested = false;
+#ifndef RA2_SDL
 	if (DAT_00ABF240 != NULL) {
 		DAT_00ABF23A = false;
 		ShowWindow(DAT_00ABF240, SW_HIDE);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005BC420
@@ -191,6 +201,7 @@ void Debug_Window_Reset_Pages(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BC530
 void Mono_Window_Create(void)
 {
@@ -234,6 +245,7 @@ void Mono_Window_Create(void)
 	SetFocus(MonoParent);
 	ReleaseDC(DAT_00ABF240, dc);
 }
+#endif
 
 AudioController DAT_00ABF198;
 AudioController * DAT_00ABF224;
@@ -288,6 +300,7 @@ static void Stop_Debug_Stream(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BC6E0
 BOOL CALLBACK FUN_005BC6E0(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
@@ -413,7 +426,9 @@ BOOL CALLBACK FUN_005BC6E0(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 	}
 	return FALSE;
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BCB60
 DebugPoint * DebugPoint::Cell_Origin(int col, int row)
 {
@@ -423,6 +438,7 @@ DebugPoint * DebugPoint::Cell_Origin(int col, int row)
 	*this = p;
 	return this;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005BCB90
 DebugPage::DebugPage(int index) :
@@ -680,6 +696,7 @@ char DebugPage::Translate(char c)
 	return c;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005BD3D0
 void DebugPage::Draw_Cell(HDC dc, int col, int row)
 {
@@ -699,10 +716,12 @@ void DebugPage::Draw_Cell(HDC dc, int col, int row)
 	origin.Cell_Origin(col, row);
 	TextOutA(dc, origin.X, origin.Y, &ch, 1);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005BD490
 void DebugPage::Refresh(int x, int y, int w, int h)
 {
+#ifndef RA2_SDL
 	if (DAT_00ABF23A && this == DAT_00ABF23C) {
 		HDC dc = GetDC(DAT_00ABF240);
 		SetBkMode(dc, OPAQUE);
@@ -719,6 +738,7 @@ void DebugPage::Refresh(int x, int y, int w, int h)
 			ReleaseDC(DAT_00ABF240, dc);
 		}
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005BD560

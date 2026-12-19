@@ -45,6 +45,7 @@ struct EzFont {
 
 HFONT Ez_Create_Font (HDC hdc, const char * face_name, int decipt_width, int decipt_height, int attributes);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00775690
 BOOL Get_Display_Rect(HWND window, LPRECT rect)
 {
@@ -158,6 +159,7 @@ bool WS_Destroy_Dialog(HWND window, int id)
 
 	return(true);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00775910
 BOOL WS_Has_Dialog(HWND window)
@@ -203,6 +205,7 @@ HWND WS_Next_Lower_Dialog(HWND window)
 	return(NULL);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007759E0
 int WS_Wait_Dialog(HWND window, bool (*callback)(void), bool, bool place_on_top, bool show)
 {
@@ -248,6 +251,7 @@ int WS_Wait_Dialog(HWND window, bool (*callback)(void), bool, bool place_on_top,
 
 	return(g_LastResponse);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00775B10
 HWND WS_Top_Window(void)
@@ -273,6 +277,7 @@ BOOL CALLBACK Resize_Dialog_Proc(HWND window, UINT message, WPARAM wParam, LPARA
 	return(FALSE);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00775B50
 BOOL Get_Dialog_Resolution(unsigned short template_id, BOOL (__stdcall *dialog_proc)(HWND, UINT, WPARAM, LPARAM), int, POINT &pt)
 {
@@ -352,6 +357,7 @@ BOOL CALLBACK Resize_Dialog(HWND window, LPARAM lParam)
 
 	return(TRUE);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00775D70
 // FUNCTION: GAMEMD 0x00775D90
@@ -392,6 +398,7 @@ HFONT WS_Get_Font(HDC hdc, const char * face_name, int decipt_width, int decipt_
 	return(NULL);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007760B0
 HFONT Ez_Create_Font (HDC hdc, const char * face_name, int decipt_width,
 					int decipt_height, int attributes)
@@ -443,6 +450,7 @@ HFONT Ez_Create_Font (HDC hdc, const char * face_name, int decipt_width,
 	RestoreDC (hdc, -1);
 	return(hFont);
 }
+#endif
 
 HWND g_TopWindow;
 int g_TopWindowID;

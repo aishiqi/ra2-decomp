@@ -106,6 +106,7 @@ wchar_t const * __fastcall AI_Difficulty_Name(int level)
 	return NULL;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006ACCA0
 bool __fastcall Skirmish_Has_Computer_After(int first)
 {
@@ -162,6 +163,7 @@ void __fastcall FUN_006ACD60(HWND dialog)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x006ACE80
 void __fastcall FUN_006ACE80(HWND dialog, int first)
@@ -217,6 +219,7 @@ inline int Skirmish_Spot_Limit(int count)
 	return(count);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006ACEE0
 void __fastcall Skirmish_On_WM_COMMAND(HWND window, int id, LPARAM lparam, int code)
 {
@@ -519,6 +522,7 @@ void __fastcall FUN_006ADC20(HWND dialog, int id)
 	EnableWindow(startItem, enable);
 	EnableWindow(teamItem, enable);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x006ADDF0
 void __fastcall FUN_006ADDF0(HWND dialog, int from, int to)
@@ -550,6 +554,7 @@ void __fastcall FUN_006ADDF0(HWND dialog, int from, int to)
 	FUN_006ACE80(dialog, 0);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006ADF00
 void __fastcall FUN_006ADF00(HWND dialog, int first, int count)
 {
@@ -613,6 +618,7 @@ void __fastcall FUN_006AE080(HWND dialog, int first)
 		ShowWindow(hE, SW_HIDE);
 	}
 }
+#endif
 
 class Surface;
 
@@ -623,11 +629,14 @@ void __fastcall Darken_Surface(Surface * surface, bool flag);
 
 namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006AE2C0
 bool Skirmish_Mode_Dialog(void)
 {
@@ -671,6 +680,7 @@ bool Skirmish_Mode_Dialog(void)
 	if (result == 0x617) return true;
 	return false;
 }
+#endif
 
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
@@ -689,6 +699,7 @@ wchar_t const * __fastcall FUN_004E4F30(int slot);
 wchar_t const * __fastcall Side_Name(int side);
 wchar_t const * __fastcall FUN_004E42A0(int color);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006AE3F0
 BOOL CALLBACK Skirmish_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -758,6 +769,7 @@ BOOL CALLBACK Skirmish_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPA
 	}
 	return FALSE;
 }
+#endif
 
 MultiplayerGameMode * First_Game_Mode(void);
 int Game_Mode_Total(void);
@@ -779,6 +791,7 @@ void __fastcall FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
 void __fastcall Set_Skirmish_Dialog_Text(HWND dialog);
 void FUN_0058BB30(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006AE6E0
 int __fastcall Skirmish_On_WM_INITDIALOG(HWND window, WPARAM wparam, LPARAM lparam)
 {
@@ -966,3 +979,4 @@ int __fastcall Skirmish_On_WM_INITDIALOG(HWND window, WPARAM wparam, LPARAM lpar
 	Update_Network_Dialog_Preview(window);
 	return FALSE;
 }
+#endif

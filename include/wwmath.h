@@ -40,6 +40,16 @@ WWINLINE long WWMath::Float_To_Long(float f)
 
 	return i;
 }
+#elif defined(RA2_SDL)
+#include <math.h>
+
+// Rounds in the current rounding mode as fistp does; out of range gives 80000000h.
+WWINLINE long WWMath::Float_To_Long(float f)
+{
+	float r = nearbyintf(f);
+	if (!(r >= -2147483648.0f && r < 2147483648.0f)) return (long)(int)0x80000000;
+	return (long)(int)r;
+}
 #else 
 WWINLINE long WWMath::Float_To_Long(float f)
 {

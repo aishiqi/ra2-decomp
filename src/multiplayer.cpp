@@ -182,16 +182,20 @@ static inline int Game_Mode_ID(MultiplayerGameMode const & mode)
 // FUNCTION: GAMEMD 0x005D6000
 void __fastcall Fill_Game_Mode_Combo(HWND combo, int id)
 {
+#ifndef RA2_SDL
 	FUN_00623840(combo);
+#endif
 	bool listed = Session.Type == 5;
 	for (int i = 0; i < Game_Mode_Count(); i++) {
 		MultiplayerGameMode *mode = Game_Modes()[i];
+#ifndef RA2_SDL
 		if (!listed || mode->vt_entry_40()) {
 			int item = SendMessage(combo, CB_ADDSTRING, 0, (LPARAM)Game_Mode_Name(*mode).text());
 			if (Game_Mode_ID(*mode) == id)
 				SendMessage(combo, CB_SETCURSEL, item, 0);
 			SendMessage(combo, CB_SETITEMDATA, item, (LPARAM)mode);
 		}
+#endif
 	}
 }
 
@@ -201,7 +205,9 @@ extern int DAT_008316A4;
 // FUNCTION: GAMEMD 0x005D6130
 void __fastcall Fill_Game_Mode_List(HWND list, int id)
 {
+#ifndef RA2_SDL
 	SendMessage(list, LB_RESETCONTENT, 0, 0);
+#endif
 	bool listed = Session.Type == 5;
 	for (int i = 0; i < Game_Mode_Count(); i++) {
 		MultiplayerGameMode *mode = Game_Modes()[i];
@@ -211,12 +217,14 @@ void __fastcall Fill_Game_Mode_List(HWND list, int id)
 			continue;
 		if (DAT_008316A4 == 0 && Session.Slots[0]->Slot.SpectatorFlag == -1 && !mode->vt_entry_BC())
 			continue;
+#ifndef RA2_SDL
 		if (!listed || mode->vt_entry_40()) {
 			int item = SendMessage(list, 0x4CD, 0, (LPARAM)Game_Mode_Name(*mode).text());
 			if (Game_Mode_ID(*mode) == id)
 				SendMessage(list, LB_SETCURSEL, item, 0);
 			SendMessage(list, LB_SETITEMDATA, item, (LPARAM)mode);
 		}
+#endif
 	}
 }
 
@@ -318,46 +326,58 @@ int MultiplayerGameMode::RandomAICountryIndex(void)
 // FUNCTION: GAMEMD 0x005D6450
 void MultiplayerGameMode::PopulateTeamDropdown(HWND hwnd, DynamicVectorClass<MultiplayerTeam *> * teams, MultiplayerTeam * team)
 {
+#ifndef RA2_SDL
 	FUN_00623840(hwnd);
+#endif
 	for (int i = 0; i < teams->Count(); i++) {
 		MultiplayerTeam * entry = (*teams)[i];
+#ifndef RA2_SDL
 		int item = SendMessage(hwnd, CB_ADDSTRING, 0, (LPARAM)entry);
 		if (entry == team) {
 			SendMessage(hwnd, CB_SETCURSEL, item, 0);
 		}
 		SendMessage(hwnd, CB_SETITEMDATA, item, (LPARAM)entry);
+#endif
 	}
 }
 
 // FUNCTION: GAMEMD 0x005D64C0
 void MultiplayerGameMode::DrawTeamDropdown(HWND hwnd, DynamicVectorClass<MultiMission const *> * maps, MultiMission const * map)
 {
+#ifndef RA2_SDL
 	SendMessage(hwnd, LB_RESETCONTENT, 0, 0);
+#endif
 	for (int i = 0; i < maps->Count(); i++) {
 		MultiMission const * entry = (*maps)[i];
+#ifndef RA2_SDL
 		int item = SendMessage(hwnd, 0x4CD, 0, (LPARAM)entry);
 		if (entry == map) {
 			SendMessage(hwnd, LB_SETCURSEL, item, 0);
 		}
 		SendMessage(hwnd, LB_SETITEMDATA, item, (LPARAM)entry);
+#endif
 	}
 }
 
 // FUNCTION: GAMEMD 0x005D6540
 void MultiplayerGameMode::PopulateTeamDropdownForPlayer(HWND hwnd, int index)
 {
+#ifndef RA2_SDL
 	FUN_00623840(hwnd);
+#endif
 	FUN_005D6750();
 	CreateMPTeams(&MPTeams);
 	if (index >= 0 && index < Session.Players.Count()) {
 		int slot = Session.Players[index]->Slot.SpectatorFlag;
 		for (int i = 0; i < MPTeams.Count(); i++) {
 			MultiplayerTeam * entry = MPTeams[i];
+#ifndef RA2_SDL
 			int item = SendMessage(hwnd, CB_ADDSTRING, 0, (LPARAM)entry->Title.text());
 			if (entry->Index == slot) {
 				SendMessage(hwnd, CB_SETCURSEL, item, 0);
 			}
 			SendMessage(hwnd, CB_SETITEMDATA, item, (LPARAM)entry);
+#endif
 		}
 	}
 }

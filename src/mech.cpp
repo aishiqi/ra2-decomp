@@ -308,7 +308,11 @@ void MechLocomotionClass::Movement_AI(bool continue_moving)
 							return;
 						}
 
+#ifdef RA2_SDL
+						DirStruct face = (DirStruct &)(DirType const &)::Direction(LinkedTo->Center_Coord(), head_coord);
+#else
 						DirStruct face = (DirStruct &)::Direction(LinkedTo->Center_Coord(), head_coord);
+#endif
 						Do_Turn(face);
 						return;
 					}
@@ -380,7 +384,11 @@ void MechLocomotionClass::Movement_AI(bool continue_moving)
 
 						if (!LinkedTo->IsActive) return;
 
+#ifdef RA2_SDL
+						DirStruct face = (DirStruct &)(DirType const &)::Direction(LinkedTo->Center_Coord(), HeadToCoord);
+#else
 						DirStruct face = (DirStruct &)::Direction(LinkedTo->Center_Coord(), HeadToCoord);
+#endif
 						Do_Turn(face);
 
 						if (LinkedTo->PrimaryFacing.Is_Rotating()) return;

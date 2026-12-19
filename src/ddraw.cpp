@@ -20,15 +20,19 @@
 
 bool WindowedMode;
 
+#ifndef RA2_SDL
 static PALETTEENTRY PaletteEntries[256];
 
 static LPDIRECTDRAWPALETTE	PalettePtr;
+#endif
 
 static bool CanVblankSync = true;
 
+#ifndef RA2_SDL
 LPDIRECTDRAW DirectDrawObject = NULL;
 static bool FirstPaletteSet = false;
 LPDIRECTDRAWSURFACE PaletteSurface = NULL;
+#endif
 bool SurfacesRestored = false;
 int VideoModeWidth = 0;
 int VideoModeHeight = 0;
@@ -68,6 +72,7 @@ void Set_Palette(PaletteClass const & pal, int time, void (* callback)(void))
 	Set_Palette((void*)&newpal[0]);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004A3DD0
 void Process_DD_Result(HRESULT result, int display_ok_msg)
 {
@@ -195,6 +200,7 @@ void Process_DD_Result(HRESULT result, int display_ok_msg)
 	sprintf(str, "DDRAW.DLL Error code = %08X", result);
 	MessageBox(MainWindow, str, "Direct X", MB_ICONEXCLAMATION|MB_OK);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004A3E40
 void Check_Overlapped_Blit_Capability(void)
@@ -234,6 +240,7 @@ void Check_Overlapped_Blit_Capability(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004A3FD0
 void Prep_Direct_Draw(void)
 {
@@ -565,6 +572,9 @@ int * EnumDisplayModes(DWORD minw, DWORD minh, DWORD maxw, DWORD maxh, DWORD bit
 	}
 	return(NULL);
 }
+#else
+#include "media/sdl_ddraw.inl"
+#endif
 
 // FUNCTION: GAMEMD 0x004A4AC0
 // DebugStringNoPrefix

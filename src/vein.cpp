@@ -651,6 +651,9 @@ void VeinholeMonsterClass::Build_Growth_Queue(void)
 		CellClass * cellptr = &Map[cells[last]];
 		cells.Delete_Index(last);
 
+#ifdef RA2_SDL
+		int y;
+#endif
 		for (y = FACING_FIRST; y < FACING_COUNT; y++) {
 			CellClass * adjacent = &cellptr->Adjacent_Cell((FacingType)y);
 			int index = Map_Cell_Index(adjacent->CellID);

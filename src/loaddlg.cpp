@@ -30,7 +30,9 @@
 
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -122,6 +124,7 @@ bool LoadOptionsClass::Delete(void)
 	return(Dialog());
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00558860
 void LoadOptionsClass::Load_Dialog_On_WM_COMMAND(HWND window, WPARAM wparam, LPARAM lparam, int id)
 {
@@ -527,6 +530,7 @@ bool LoadOptionsClass::Dialog(void)
 
 	return(State == (LoadDialogState)0x40F ? true : false);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005595F0
 void LoadOptionsClass::Pick_Filename(char * file_name)
@@ -547,6 +551,7 @@ void LoadOptionsClass::Clear_List(void)
 	Files.Clear();
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005596A0
 void LoadOptionsClass::Fill_List(HWND window)
 {
@@ -674,6 +679,7 @@ void LoadOptionsClass::Fill_List(HWND window)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00559C20
 bool LoadOptionsClass::Files_Present(void)

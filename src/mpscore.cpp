@@ -110,6 +110,7 @@ void __fastcall Format_Time(wchar_t * buffer, int seconds)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005C9850
 void __fastcall FUN_005C9850(HWND dialog, int id, int value)
 {
@@ -118,6 +119,7 @@ void __fastcall FUN_005C9850(HWND dialog, int id, int value)
 	HWND item = GetDlgItem(dialog, id);
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
+#endif
 
 extern HouseClass * ObserverHouse;
 #include "dbgprint.h"
@@ -229,6 +231,7 @@ static int MPScoreControls[MAX_MULTI_NAMES][5] = {
 static int DAT_0082FDFC[2] = { 0x790, 0x791 };
 static int DAT_0082FE04[8] = { 0x78f, 0x792, 0x793, 0x794, 0x795, 0x796, 0x797, 0x798 };
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005C9B10
 int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -334,6 +337,7 @@ int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lpara
 	}
 	return 0;
 }
+#endif
 
 #include "srfcache.h"
 extern char * DAT_00844B24;

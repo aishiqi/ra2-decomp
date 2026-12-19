@@ -98,6 +98,7 @@ static inline int Min_Ref(int a, int b) { return (b < a) ? b : a; }
 extern const int DAT_007F5BE4;
 extern const int WideScreenThreshold;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00640710
 void MapPreviewClass::Blit_Preview(HWND window)
 {
@@ -135,6 +136,7 @@ void MapPreviewClass::Blit_Preview(HWND window)
 		}
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00640A40
 void MapPreviewClass::DrawMap(XSurface & surface)

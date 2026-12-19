@@ -1,0 +1,528 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 ra2-decomp contributors
+// Copyright 2025 Electronic Arts Inc.; 2026 OpenTS contributors
+// Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
+
+#include "menu_dialog.h"
+
+#include "_keyboar.h"
+#include "_map.h"
+#include "_tooltip.h"
+#include "ccfile.h"
+#include "ccini.h"
+#include "event.h"
+#include "gamedlg.h"
+#include "globals.h"
+#include "goptions.h"
+#include "house.h"
+#include "keyboard.h"
+#include "loaddlg.h"
+#include "options.h"
+#include "scenario.h"
+#include "session.h"
+#include "sounddlg.h"
+#include "special.hh"
+#include "stringtable.h"
+#include "techno.h"
+#include "theme.h"
+#include "cctooltip.h"
+#include "queue.h"
+#include "language/language.h"
+#define IDC_LOAD_GAME 1310
+#define IDC_SAVE_GAME 1311
+#define IDC_DELETE_GAME 1312
+#define IDC_GAME_CONTROLS 1313
+#define IDC_ABORT_MISSION 1314
+#define IDC_GAME_SPEED_SLIDER 1321
+#define IDC_GAME_SPEED_LABEL 1649
+#define IDC_SCROLL_SPEED_LABEL 1650
+
+#include <stdio.h>
+
+extern char const * DAT_00822730[7];
+extern char const * DAT_0082274C[7];
+extern char const * DAT_00822768[3];
+extern char const * DAT_00822774[3];
+extern char const * DAT_0082A248[3];
+extern char const * DAT_0082A254[3];
+extern char const * DAT_0082A260[7];
+extern char const * DAT_00823FD4[4];
+extern bool DAT_00A8EDDC;
+extern int WestwoodOnline_Tournament;
+extern bool ScenarioActive;
+extern bool UserInputLocked;
+extern char * MissionININame;
+extern char * BriefingKey;
+extern wchar_t const * RestateText;
+extern GameOptionsClass TempOptions;
+int FUN_00407000(void);
+void Title_Screen_Restore(bool flag);
+
+static void Set_Label(RA2MenuDialog & dialog, int id, char const * name)
+{
+	if (dialog.Control(id) != NULL) {
+		dialog.Set_Text(id, StringTable::LoadString(name, NULL, __FILE__, __LINE__));
+	}
+}
+
+static void Init_Slider(RA2MenuDialog & dialog, int id, int maximum, int position)
+{
+	dialog.Slider_Set_Range(id, 0, maximum);
+	dialog.Slider_Set_Pos(id, position);
+}
+
+void __fastcall Restate_Mission(ScenarioClass * scen)
+{
+	bool started = ScenarioActive;
+	ScenarioActive = false;
+
+	CCFileClass file;
+	CCINIClass ini;
+	file.Close();
+	file.Set_Name(MissionININame);
+	if (file.Is_Available(0)) {
+		ini.Load(file, false, false);
+		char const * section = scen->ScenarioName;
+		bool found;
+		if (BriefingKey == NULL) {
+			found = ini.Is_Present(section);
+		} else {
+			found = ini.Is_Present(section, BriefingKey);
+		}
+		wchar_t const * text;
+		if (found) {
+			char buffer[256];
+			ini.Get_String(section, BriefingKey, "", buffer, sizeof(buffer));
+			text = StringTable::LoadString(buffer, NULL, __FILE__, __LINE__);
+		} else {
+			text = StringTable::LoadString("Brief:Error", NULL, __FILE__, __LINE__);
+		}
+		RestateText = text;
+
+		UserInputLocked = true;
+		Keyboard->WWKeyboardClass::Clear();
+		{
+			RA2MenuDialog dialog(0x10c);
+			if (dialog.Is_Valid()) {
+				dialog.Set_Text(0x6e7, RestateText);
+				for (;;) {
+					int id = dialog.Process();
+					if (dialog.Quit_Requested() || id == 0x423) break;
+				}
+			}
+		}
+		Keyboard->WWKeyboardClass::Clear();
+		UserInputLocked = Scen->IsInputLocked;
+		Map.GScreenClass::Flag_To_Redraw(GS_REDRAW_ALL);
+	}
+	ScenarioActive = started;
+}
+
+static void Game_Options_Init(RA2MenuDialog & dialog)
+{
+	if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
+		bool present = LoadOptionsClass().Files_Present();
+		dialog.Enable(IDC_LOAD_GAME, present);
+		dialog.Enable(IDC_DELETE_GAME, present);
+	} else if (Session.Type == GAME_INTERNET && !Session.MultiplayerObserver) {
+		Init_Slider(dialog, 0x3EF, 3, 3 - Session.LatencyFudge);
+		Init_Slider(dialog, 0x529, 6, 6 - Options.GameSpeed);
+	}
+}
+
+void Game_Options_Dialog(void)
+{
+	int rc = 0;
+	int resource;
+	if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
+		resource = 181;
+	} else if (Session.Type == GAME_INTERNET) {
+		resource = Session.MultiplayerObserver ? 3002 : 255;
+	} else {
+		resource = 3002;
+	}
+
+	static CDTimerClass<SystemTimerClass> SpeedTimer;
+	static CDTimerClass<SystemTimerClass> LatencyTimer;
+
+	{
+		RA2MenuDialog dialog(resource);
+		if (dialog.Is_Valid()) {
+			Game_Options_Init(dialog);
+			while (rc == 0) {
+				int id = dialog.Process();
+				if (dialog.Quit_Requested()) {
+					rc = IDOK;
+					break;
+				}
+				switch (id) {
+					case IDC_DELETE_GAME:
+						LoadOptionsClass().Delete();
+						Game_Options_Init(dialog);
+						break;
+
+					case IDC_SAVE_GAME:
+						if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
+							wchar_t description[512];
+							if (Session.Type == GAME_NORMAL) {
+								swprintf(description, L"%s", Scen->UINameLoaded);
+							} else {
+								swprintf(description, L"%s", Scen->Description);
+							}
+							LoadOptionsClass().Save(description);
+							Game_Options_Init(dialog);
+						} else {
+							OutList.Add(EventClass(PlayerPtr->HeapID, EventClass::SAVEGAME));
+							rc = IDC_SAVE_GAME;
+						}
+						break;
+
+					case IDC_LOAD_GAME:
+						if (LoadOptionsClass().Load()) {
+							rc = IDC_LOAD_GAME;
+						}
+						break;
+
+					case IDC_BRIEFING:
+						rc = IDC_BRIEFING;
+						break;
+
+					case IDC_RESUME_MISSION:
+					case 0x686:
+						if (Session.Type == GAME_INTERNET && !Session.MultiplayerObserver) {
+							if (dialog.Control(IDC_CTRLWOL_CONNECTION) != NULL) {
+								int fudge = 3 - dialog.Slider_Get_Pos(IDC_CTRLWOL_CONNECTION);
+								if (fudge != Session.LatencyFudge && !LatencyTimer) {
+									CDTimerClass<SystemTimerClass> fresh(900);
+									LatencyTimer = fresh;
+									OutList.Add(EventClass(PlayerPtr->HeapID, EventClass::LATENCYFUDGE, fudge));
+								}
+							}
+							if (dialog.Control(IDC_GAME_SPEED_SLIDER) != NULL) {
+								int speed = 6 - dialog.Slider_Get_Pos(IDC_GAME_SPEED_SLIDER);
+								if (Options.GameSpeed != speed && !SpeedTimer) {
+									CDTimerClass<SystemTimerClass> fresh(900);
+									SpeedTimer = fresh;
+									OutList.Add(EventClass(PlayerPtr->HeapID, EventClass::GAMESPEED, speed));
+								}
+							}
+						}
+						rc = IDOK;
+						break;
+
+					case IDC_ABORT_MISSION:
+						if (Session.Type == GAME_INTERNET) {
+							SpecialDialog = SDLG_SURRENDER;
+							if (!WestwoodOnline_Tournament) {
+								SpecialDialog = SDLG_ABORT;
+							}
+						} else {
+							SpecialDialog = SDLG_ABORT;
+						}
+						rc = IDCANCEL;
+						break;
+
+					case IDC_GAME_CONTROLS:
+						SpecialDialog = SDLG_SETTINGS;
+						rc = IDOK;
+						break;
+
+					case IDC_GAME_SPEED_SLIDER:
+						Set_Label(dialog, IDC_GAME_SPEED_LABEL, DAT_00822730[dialog.Slider_Get_Pos(id)]);
+						break;
+
+					case IDC_CTRLWOL_CONNECTION:
+						Set_Label(dialog, IDC_SCROLL_SPEED_LABEL, DAT_00823FD4[dialog.Slider_Get_Pos(id)]);
+						break;
+				}
+			}
+		}
+	}
+
+	if (rc == IDC_BRIEFING) {
+		Restate_Mission(Scen);
+	}
+
+	Map.Flag_To_Redraw(GS_REDRAW_ALL);
+}
+
+int Abort_Dialog(void)
+{
+	int rc = 0;
+	int leave = 2;
+	int restart = 0;
+
+	RA2MenuDialog dialog(182);
+	if (!dialog.Is_Valid()) {
+		return rc;
+	}
+
+	dialog.Set_Text(0x6C9, StringTable::LoadString("GUI:Leave", NULL, __FILE__, __LINE__));
+	if (Session.Type == GAME_NORMAL) {
+		dialog.Set_Text(0x712, StringTable::LoadString("GUI:Restart", NULL, __FILE__, __LINE__));
+		restart = 5;
+	} else if (Session.Type == GAME_SKIRMISH) {
+		dialog.Show(0x712, false);
+	} else if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+		int humans = 0;
+		for (int i = 0; i < Houses.Count(); i++) {
+			if (Houses[i]->IsHuman && !Houses[i]->IsDefeated) {
+				humans++;
+			}
+		}
+		if (humans >= 2 && !PlayerPtr->IsDefeated) {
+			leave = 3;
+			dialog.Set_Text(0x712, StringTable::LoadString("GUI:Observe", NULL, __FILE__, __LINE__));
+			restart = 4;
+		} else {
+			dialog.Show(0x712, false);
+		}
+	}
+
+	while (rc == 0) {
+		int id = dialog.Process();
+		if (dialog.Quit_Requested()) {
+			rc = IDOK;
+			break;
+		}
+		switch (id) {
+			case 1:
+			case 0x686:
+				rc = 1;
+				break;
+			case 0x6C9:
+				rc = leave;
+				break;
+			case 0x712:
+				rc = restart;
+				break;
+		}
+	}
+	return rc;
+}
+
+void GameControlsClass::Dialog(void)
+{
+	int res = -1;
+
+	RA2MenuDialog dialog(GameActive == true ? 3003 : 245);
+	if (!dialog.Is_Valid()) {
+		return;
+	}
+
+	if ((Session.Type == GAME_NORMAL && !DAT_00A8EDDC) || Session.MultiplayerObserver) {
+		dialog.Show(0x529, false);
+		dialog.Show(0x714, false);
+		dialog.Show(0x671, false);
+	} else {
+		Init_Slider(dialog, 0x529, 6, 6 - Options.GameSpeed);
+	}
+	Init_Slider(dialog, 0x52A, 6, 6 - Options.ScrollRate);
+	Init_Slider(dialog, 0x52B, 2, Options.DetailLevel);
+	dialog.Set_Check(0x601, Options.ActionLines != false);
+	dialog.Set_Check(0x604, Options.ShowHidden != false);
+	dialog.Set_Check(0x602, Options.ToolTips != false);
+	if (GameActive == true) {
+		dialog.Enable(0x52D, FUN_00407000() != 0);
+	} else {
+		Init_Slider(dialog, 0x50F, 2, Options.Difficulty);
+	}
+
+	while (res == -1) {
+		int id = dialog.Process();
+		if (dialog.Quit_Requested()) {
+			res = 2;
+			break;
+		}
+		switch (id) {
+			case 0x52C:
+				if (GameActive == true) {
+					SpecialDialog = SDLG_KEYBOARD;
+					res = 1;
+				}
+				break;
+			case 0x52D:
+				if (GameActive == true) {
+					SpecialDialog = SDLG_SOUND;
+					res = 1;
+				}
+				break;
+			case 0x686:
+				res = 1;
+				break;
+			case 0x529:
+				Set_Label(dialog, 0x671, DAT_00822730[dialog.Slider_Get_Pos(id)]);
+				break;
+			case 0x52A:
+				Set_Label(dialog, 0x672, DAT_0082274C[dialog.Slider_Get_Pos(id)]);
+				break;
+			case 0x52B:
+				Set_Label(dialog, 0x673, DAT_00822768[dialog.Slider_Get_Pos(id)]);
+				break;
+			case 0x50F:
+				if (GameActive == false) {
+					Set_Label(dialog, 0x670, DAT_00822774[dialog.Slider_Get_Pos(id)]);
+				}
+				break;
+		}
+	}
+
+	if (res == 1) {
+		if (dialog.Control(0x529) != NULL && dialog.Control(0x529)->IsVisible) {
+			int gamespeed = 6 - dialog.Slider_Get_Pos(0x529);
+			if (Options.GameSpeed != gamespeed) {
+				if (GameActive == true && Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH) {
+					OutList.Add(EventClass(PlayerPtr->HeapID, EventClass::GAMESPEED, gamespeed));
+				} else {
+					Options.GameSpeed = gamespeed;
+				}
+			}
+		}
+		if (dialog.Control(0x52A) != NULL) {
+			Options.ScrollRate = 6 - dialog.Slider_Get_Pos(0x52A);
+		}
+		if (dialog.Control(0x52B) != NULL) {
+			int detail = dialog.Slider_Get_Pos(0x52B);
+			if (Options.DetailLevel != detail) {
+				Options.DetailLevel = detail;
+				Map.Reinit_Cell_Drawers();
+			}
+		}
+		if (dialog.Control(0x601) != NULL) {
+			Options.ActionLines = dialog.Is_Checked(0x601);
+			TechnoClass::Set_Action_Lines(Options.ActionLines);
+		}
+		if (dialog.Control(0x604) != NULL) {
+			Options.ShowHidden = dialog.Is_Checked(0x604);
+		}
+		if (dialog.Control(0x602) != NULL) {
+			Options.ToolTips = dialog.Is_Checked(0x602);
+			if (ToolTips != NULL && GameActive == true) {
+				ToolTips->Activate(Options.ToolTips);
+			}
+		}
+		if (GameActive == false && dialog.Control(0x50F) != NULL) {
+			Options.Difficulty = dialog.Slider_Get_Pos(0x50F);
+		}
+		Options.Save_Settings();
+	}
+}
+
+static void Apply_Main_Options(RA2MenuDialog & dialog)
+{
+	if (dialog.Control(0x52B) != NULL) {
+		int v = dialog.Slider_Get_Pos(0x52B) ? 2 : 0;
+		if (Options.DetailLevel != v) {
+			Options.DetailLevel = v;
+			Map.Reinit_Cell_Drawers();
+		}
+	}
+	if (dialog.Control(0x50F) != NULL) {
+		Options.Difficulty = dialog.Slider_Get_Pos(0x50F);
+	}
+	if (dialog.Control(0x601) != NULL) {
+		Options.ActionLines = dialog.Is_Checked(0x601);
+		TechnoClass::Set_Action_Lines(Options.ActionLines);
+	}
+	if (dialog.Control(0x604) != NULL) {
+		Options.ShowHidden = dialog.Is_Checked(0x604);
+	}
+	if (dialog.Control(0x602) != NULL) {
+		Options.ToolTips = dialog.Is_Checked(0x602);
+	}
+	if (dialog.Control(0x52A) != NULL) {
+		Options.ScrollRate = 6 - dialog.Slider_Get_Pos(0x52A);
+	}
+	if (dialog.Control(0x52F) != NULL) {
+		Options.Set_Score_Volume(dialog.Slider_Get_Pos(0x52F) * 0.1, false);
+		if (Options.ScoreVolume == 0.0f) {
+			Theme.Queue_Song(Theme.What_Is_Playing());
+			Theme.Stop(false);
+		}
+	}
+	if (dialog.Control(0x532) != NULL) {
+		Options.Set_Sound_Volume(dialog.Slider_Get_Pos(0x532) * 0.1, false);
+	}
+	if (dialog.Control(0x536) != NULL) {
+		Options.Set_Voice_Volume(dialog.Slider_Get_Pos(0x536) * 0.1, false);
+	}
+}
+
+void Main_Options_Dialog(void)
+{
+	bool old_game_active = GameActive;
+	GameActive = false;
+
+	for (;;) {
+		TempOptions = Options;
+		int rc = -1;
+		{
+			RA2MenuDialog dialog(0xD5);
+			if (!dialog.Is_Valid()) {
+				break;
+			}
+
+			Init_Slider(dialog, 0x52B, 1, Options.DetailLevel != 0);
+			wchar_t mode[64];
+			swprintf(mode, L"%d x %d x 16", Options.ScreenWidth, Options.ScreenHeight);
+			dialog.List_Add(0x6ED, mode, 0);
+			dialog.List_Set_Sel(0x6ED, 0);
+			Init_Slider(dialog, 0x50F, 2, Options.Difficulty);
+			dialog.Set_Check(0x601, Options.ActionLines != false);
+			dialog.Set_Check(0x604, Options.ShowHidden != false);
+			dialog.Set_Check(0x602, Options.ToolTips != false);
+			Init_Slider(dialog, 0x52A, 6, 6 - Options.ScrollRate);
+			bool available = FUN_00407000() != 0;
+			Init_Slider(dialog, 0x52F, 10, (int)(Options.ScoreVolume * 10.0 + 0.5));
+			dialog.Enable(0x52F, available);
+			Init_Slider(dialog, 0x532, 10, (int)(Options.SoundVolume * 10.0 + 0.5));
+			dialog.Enable(0x532, available);
+			Init_Slider(dialog, 0x536, 10, (int)(Options.VoiceVolume * 10.0 + 0.5));
+			dialog.Enable(0x536, available);
+
+			while (rc < 0) {
+				int id = dialog.Process();
+				if (dialog.Quit_Requested()) break;
+				switch (id) {
+					case 0x5CD:
+					case 0x5CE:
+						rc = id;
+						break;
+					case 0x686:
+						rc = 0x5CB;
+						break;
+					case 0x52B:
+						Set_Label(dialog, 0x673, DAT_0082A248[dialog.Slider_Get_Pos(id) ? 2 : 0]);
+						break;
+					case 0x50F:
+						Set_Label(dialog, 0x670, DAT_0082A254[dialog.Slider_Get_Pos(id)]);
+						break;
+					case 0x52A:
+						Set_Label(dialog, 0x672, DAT_0082A260[dialog.Slider_Get_Pos(id)]);
+						break;
+					case 0x52F:
+						Options.Set_Score_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+						break;
+					case 0x532:
+						Options.Set_Sound_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+						break;
+					case 0x536:
+						Options.Set_Voice_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+						break;
+				}
+			}
+			Apply_Main_Options(dialog);
+		}
+
+		if (rc == 0x5CE) {
+			Options.Hotkey_Dialog();
+			continue;
+		}
+		if (rc == 0x5CD) {
+			continue;
+		}
+		break;
+	}
+	Options.Save_Settings();
+	GameActive = old_game_active;
+}

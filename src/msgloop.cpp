@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "msgloop.h"
 #include "_tooltip.h"
 #include "cctooltip.h"
@@ -60,6 +63,7 @@ void Windows_Message_Handler(void)
 		}
 
 		bool processed = false;
+#ifndef RA2_SDL
 		for (int index = 0; index < _ModelessDialogs.Count(); index++) {
 			if (IsDialogMessage(_ModelessDialogs[index], &msg)) {
 				processed = true;
@@ -74,6 +78,7 @@ void Windows_Message_Handler(void)
 				break;
 			}
 		}
+#endif
 		if (processed) continue;
 
 		if (Message_Intercept_Handler != NULL) {
@@ -81,8 +86,12 @@ void Windows_Message_Handler(void)
 		}
 		if (processed) continue;
 
+#ifdef RA2_SDL
+		RA2_Dispatch_Message(&msg);
+#else
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
+#endif
 	}
 }
 
@@ -104,7 +113,11 @@ HWND Get_Modeless_Dialog_From_Name(const char *name)
 	static char _wname[100];
 
 	for (int i = 0; i < _ModelessDialogs.Count(); i++) {
+#ifdef RA2_SDL
+		_wname[0] = '\0';
+#else
 		GetWindowText(_ModelessDialogs[i], _wname, sizeof(_wname) - 1);
+#endif
 		if (!strcmp(_wname, name)) {
 			return(_ModelessDialogs[i]);
 		}

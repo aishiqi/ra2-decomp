@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "vqa.h"
 #include "_keyboar.h"
 #include "ccfile.h"
@@ -80,8 +83,12 @@ bool VQA_Message_Handler(void)
 	MessageLoopCount++;
 	if (Peek_Windows_Message(&msg, NULL, 0, 0, 0)) {
 		if (Get_Windows_Message(&msg, NULL, 0, 0)) {
+#ifdef RA2_SDL
+			RA2_Dispatch_Message(&msg);
+#else
 			TranslateMessage(&msg);
 			DispatchMessage(&msg);
+#endif
 		} else {
 			return(false);
 		}

@@ -41,6 +41,9 @@
 #include <commctrl.h>
 #include <math.h>
 #include "geometry.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 HINSTANCE ProgramInstance;
 
@@ -142,12 +145,18 @@ void Focus_Restore(void)
 		}
 	}
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
+#ifndef RA2_SDL
 	InvalidateRect(MainWindow, 0, 0);
+#else
+	RA2_Post_Message(MainWindow, WM_PAINT, 0, 0);
+#endif
 	Pause_Ingame_Movie(false);
+#ifndef RA2_SDL
 	if (WS_Top_Window()) {
 		SetActiveWindow(WS_Top_Window());
 		SetFocus(WS_Top_Window());
 	}
+#endif
 }
 
 namespace Game { bool __fastcall IsMoviePlaying(void); void __fastcall BlitMovie(void); }
@@ -171,7 +180,11 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 	if (PacketTransport) {
 		if (message == (UINT) PacketTransport->Protocol_Event_Message(INVALID_SOCKET) || message == 0x475) {
 			if (PacketTransport->Message_Handler(hwnd, message, wParam, lParam)) {
+#ifndef RA2_SDL
 				return(DefWindowProc(hwnd, message, wParam, lParam));
+#else
+				return(RA2_Def_Window_Proc(hwnd, message, wParam, lParam));
+#endif
 			} else {
 				return(0);
 			}
@@ -180,9 +193,11 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 
 	Map.Message_Handler(hwnd, message, wParam, lParam);
 
+#ifndef RA2_SDL
 	if (MainWindow) {
 		GetMenu(MainWindow);
 	}
+#endif
 
 	if (OwnerDraw::ServiceIMEMessage(hwnd, message, wParam, lParam)) {
 		DebugString("Default\n");
@@ -200,11 +215,15 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 						if (ScenarioActive == true) {
 							Update_Visible_Surface(MouseCursor->Is_Captured(), CompositeSurface);
 							Map.Blit_Sidebar(true);
+#ifndef RA2_SDL
 							ValidateRect(hwnd, NULL);
+#endif
 							break;
 						} else if (Game::IsMoviePlaying()) {
 							Game::BlitMovie();
+#ifndef RA2_SDL
 							ValidateRect(hwnd, NULL);
+#endif
 							break;
 						} else if (!Is_Web_Browser_Visible()) {
 							Update_Visible_Surface(MouseCursor->Is_Captured(), HiddenSurface);
@@ -212,7 +231,9 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 					}
 				}
 			}
+#ifndef RA2_SDL
 			ValidateRect(hwnd, NULL);
+#endif
 			break;
 
 		case WM_ERASEBKGND:
@@ -319,7 +340,11 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 		return(0);
 	}
 
+#ifndef RA2_SDL
 	return(DefWindowProc(hwnd, message, wParam, lParam));
+#else
+	return(RA2_Def_Window_Proc(hwnd, message, wParam, lParam));
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00777AB0
@@ -395,6 +420,7 @@ namespace OwnerDraw {
 	void UpdateIMECompositionString(void);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00777C30
 void Create_Main_Window(HINSTANCE instance, int command_show, int width, int height)
 {
@@ -429,7 +455,9 @@ void Create_Main_Window(HINSTANCE instance, int command_show, int width, int hei
 	}
 
 	Game::hIMC = ImmGetContext(MainWindow);
+#ifndef RA2_SDL
 	ImmAssociateContext(MainWindow, NULL);
+#endif
 
 	ShowWindow(MainWindow, SW_NORMAL);
 	ShowCommand = command_show;
@@ -441,6 +469,21 @@ void Create_Main_Window(HINSTANCE instance, int command_show, int width, int hei
 	SetCursor(LoadCursor(ProgramInstance, MAKEINTRESOURCE(104)));
 }
 
+#else
+static LRESULT CALLBACK SDL_Windows_Procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	return(Windows_Procedure(hwnd, message, (UINT)wParam, (LONG)lParam));
+}
+
+void Create_Main_Window(HINSTANCE instance, int command_show, int width, int height)
+{
+	RA2_Window_Set_Procedure(SDL_Windows_Procedure);
+	MainWindow = RA2_Window_Create("Yuri's Revenge", width, height, WindowedMode);
+	Game::hIMC = NULL;
+	ShowCommand = command_show;
+}
+#endif
+
 // FUNCTION: GAMEMD 0x00777E00
 void OwnerDraw::CancelIMEComposition(void)
 {
@@ -450,7 +493,9 @@ void OwnerDraw::CancelIMEComposition(void)
 	IMEComposing = 0;
 	IMEResultString[0] = 0;
 	if (Game::hIMC) {
+#ifndef RA2_SDL
 		ImmNotifyIME(Game::hIMC, 0x15, 4, 0);
+#endif
 	}
 }
 
@@ -468,7 +513,11 @@ struct IMECandidateList {
 void __fastcall IME_Get_Candidate_Text(HIMC context, unsigned int index, char * buffer, int length)
 {
 	if (context) {
+#ifndef RA2_SDL
 		unsigned int size = ImmGetCandidateListA(context, index, NULL, 0);
+#else
+		unsigned int size = 0;
+#endif
 		if (size) {
 			IMECandidateList * list = (IMECandidateList *)malloc(size);
 			if (list) {
@@ -490,7 +539,11 @@ void OwnerDraw::UpdateIMECompositionString(void)
 	IMECompositionCursorPos = 0;
 	if (Game::hIMC) {
 		char buffer[513];
+#ifndef RA2_SDL
 		int size = ImmGetCompositionStringA(Game::hIMC, 8, buffer, 512);
+#else
+		int size = 0;
+#endif
 		if (size > 0) {
 			buffer[size] = 0;
 			int wide = MultiByteToWideChar(0, 0, buffer, -1, IMECompositionString, 256);
@@ -499,7 +552,11 @@ void OwnerDraw::UpdateIMECompositionString(void)
 			if (wide < 0) {
 				length = 0;
 			} else {
+#ifndef RA2_SDL
 				IMECompositionCursorPos = ImmGetCompositionStringA(Game::hIMC, 0x80, NULL, 0) & 0xFFFF;
+#else
+				IMECompositionCursorPos = 0;
+#endif
 				length = wcslen(IMECompositionString);
 			}
 			int cursor = _mbsnccnt((unsigned char *)buffer, IMECompositionCursorPos);
@@ -520,7 +577,11 @@ void __fastcall IME_Send_Result(HWND window)
 {
 	if (Game::hIMC) {
 		char buffer[513];
+#ifndef RA2_SDL
 		int size = ImmGetCompositionStringA(Game::hIMC, 0x800, buffer, 512);
+#else
+		int size = 0;
+#endif
 		if (size > 0) {
 			buffer[size] = 0;
 			wchar_t wide[257];
@@ -530,7 +591,11 @@ void __fastcall IME_Send_Result(HWND window)
 			}
 			wide[count] = 0;
 			for (int i = 0; i < count; i++) {
+#ifndef RA2_SDL
 				SendMessage(window, 0x4D9, wide[i], wide[i]);
+#else
+				RA2_Send_Message(window, 0x4D9, wide[i], wide[i]);
+#endif
 			}
 		}
 	}
@@ -542,31 +607,51 @@ int __fastcall OwnerDraw::ServiceIMEMessage(HWND hwnd, UINT message, WPARAM wPar
 	switch (message) {
 		case 0x10F:
 			UpdateIMECompositionString();
+#ifndef RA2_SDL
 			IMEResult = DefWindowProc(hwnd, 0x10F, wParam, lParam);
+#else
+			IMEResult = RA2_Def_Window_Proc(hwnd, 0x10F, wParam, lParam);
+#endif
 			return(1);
 
 		case 0x10E:
 			UpdateIMECompositionString();
 			IMEComposing = 0;
+#ifndef RA2_SDL
 			IMEResult = DefWindowProc(hwnd, 0x10E, wParam, lParam);
+#else
+			IMEResult = RA2_Def_Window_Proc(hwnd, 0x10E, wParam, lParam);
+#endif
 			return(1);
 
 		case 0x10D:
 			UpdateIMECompositionString();
 			IMEResultString[0] = 0;
 			IMEComposing = 1;
+#ifndef RA2_SDL
 			IMEResult = DefWindowProc(hwnd, 0x10D, wParam, lParam);
+#else
+			IMEResult = RA2_Def_Window_Proc(hwnd, 0x10D, wParam, lParam);
+#endif
 			return(1);
 
 		case 0x281:
+#ifndef RA2_SDL
 			IMEResult = DefWindowProc(hwnd, 0x281, wParam, lParam);
+#else
+			IMEResult = RA2_Def_Window_Proc(hwnd, 0x281, wParam, lParam);
+#endif
 			return(1);
 
 		case 0x282:
 		case 0x285:
 		case 0x290:
 		case 0x291:
+#ifndef RA2_SDL
 			IMEResult = DefWindowProc(hwnd, message, wParam, lParam);
+#else
+			IMEResult = RA2_Def_Window_Proc(hwnd, message, wParam, lParam);
+#endif
 			return(1);
 	}
 	return(0);
@@ -591,7 +676,9 @@ int OwnerDraw::GetIMEResult(void)
 void IME_Close(void)
 {
 	if (Game::hIMC) {
+#ifndef RA2_SDL
 		ImmSetOpenStatus(Game::hIMC, 0);
+#endif
 	}
 }
 
@@ -599,7 +686,9 @@ void IME_Close(void)
 void IME_Close_Alt(void)
 {
 	if (Game::hIMC) {
+#ifndef RA2_SDL
 		ImmSetOpenStatus(Game::hIMC, 1);
+#endif
 	}
 }
 
@@ -612,14 +701,18 @@ void FUN_00778170(void)
 void FUN_00778180(void)
 {
 	if (Game::hIMC) {
+#ifndef RA2_SDL
 		ImmAssociateContext(MainWindow, Game::hIMC);
+#endif
 	}
 }
 
 // FUNCTION: GAMEMD 0x007781A0
 void FUN_007781A0(void)
 {
+#ifndef RA2_SDL
 	ImmAssociateContext(MainWindow, NULL);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x007781B0

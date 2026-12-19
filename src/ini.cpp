@@ -23,6 +23,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(RA2_SDL) && !defined(_CONTROL)
+#define _CONTROL 0x20
+#endif
 
 // SYNTHETIC: GAMEMD 0x005256D0 SYMBOL
 // _$E7

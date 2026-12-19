@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 extern int WestwoodOnline_GameID;
 #include "audattr.h"
@@ -983,7 +986,11 @@ void Post_Load_Game(void)
 	IonStormClass::Apply_Secondary_Effect();
 	AnimClass::Post_Load_Game();
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
+#ifdef RA2_SDL
+	RA2_Video_Mark_Dirty();
+#else
 	InvalidateRect(MainWindow, NULL, FALSE);
+#endif
 	FUN_00734210();
 	((TechnoClass *)NULL)->ClearSidebarTabObject();
 	Reset_Radar_Event_Cells();

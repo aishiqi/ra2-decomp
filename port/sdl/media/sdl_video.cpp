@@ -1,0 +1,887 @@
+// SPDX-License-Identifier: MIT
+// The game window, the presentation of its RGB565 primary surface, its message queue and the
+// keyboard and mouse state, on SDL2.
+
+#include "ra2_sdl.h"
+#include "media/sdl_media.h"
+#include <string.h>
+#include <deque>
+
+namespace {
+
+struct HWND__ MainWindowObject;
+
+SDL_Window * Window = NULL;
+SDL_Renderer * Renderer = NULL;
+SDL_Texture * Texture = NULL;
+int TextureWidth = 0;
+int TextureHeight = 0;
+bool Windowed = true;
+
+int ModeWidth = 800;
+int ModeHeight = 600;
+
+void * volatile PrimaryPixels = NULL;
+int PrimaryWidth = 0;
+int PrimaryHeight = 0;
+int PrimaryPitch = 0;
+SDL_atomic_t Dirty;
+Uint32 LastPresent = 0;
+
+unsigned char Palette[768];
+
+RA2_WNDPROC Procedure = NULL;
+SDL_mutex * QueueLock = NULL;
+std::deque<MSG> Queue;
+SDL_threadID MainThreadID = 0;
+bool Pumping = false;
+bool MouseConfined = false;
+SDL_Rect ConfineRect;
+
+void Ensure_Queue(void)
+{
+	if (QueueLock == NULL) {
+		QueueLock = SDL_CreateMutex();
+	}
+}
+
+bool On_Main_Thread(void)
+{
+	return MainThreadID != 0 && SDL_ThreadID() == MainThreadID;
+}
+
+void Socket_Notify(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+	RA2_Post_Message(window, message, wparam, lparam);
+}
+
+void Window_To_Logical(int wx, int wy, int * x, int * y)
+{
+	if (Renderer != NULL) {
+		float lx, ly;
+		SDL_RenderWindowToLogical(Renderer, wx, wy, &lx, &ly);
+		wx = (int)lx;
+		wy = (int)ly;
+	}
+	if (wx < 0) wx = 0;
+	if (wy < 0) wy = 0;
+	if (wx >= ModeWidth) wx = ModeWidth - 1;
+	if (wy >= ModeHeight) wy = ModeHeight - 1;
+	*x = wx;
+	*y = wy;
+}
+
+/*
+** Virtual-key numbers by SDL scancode, as a US keyboard reports them.
+*/
+int Scancode_To_VK(SDL_Scancode sc, bool * extended)
+{
+	*extended = false;
+	if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'A' + (sc - SDL_SCANCODE_A);
+	if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + (sc - SDL_SCANCODE_1);
+	if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F12) return VK_F1 + (sc - SDL_SCANCODE_F1);
+	if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_9) return VK_NUMPAD1 + (sc - SDL_SCANCODE_KP_1);
+	switch (sc) {
+		case SDL_SCANCODE_0: return '0';
+		case SDL_SCANCODE_RETURN: return VK_RETURN;
+		case SDL_SCANCODE_ESCAPE: return VK_ESCAPE;
+		case SDL_SCANCODE_BACKSPACE: return VK_BACK;
+		case SDL_SCANCODE_TAB: return VK_TAB;
+		case SDL_SCANCODE_SPACE: return VK_SPACE;
+		case SDL_SCANCODE_MINUS: return VK_OEM_MINUS;
+		case SDL_SCANCODE_EQUALS: return VK_OEM_PLUS;
+		case SDL_SCANCODE_LEFTBRACKET: return VK_OEM_4;
+		case SDL_SCANCODE_RIGHTBRACKET: return VK_OEM_6;
+		case SDL_SCANCODE_BACKSLASH: return VK_OEM_5;
+		case SDL_SCANCODE_SEMICOLON: return VK_OEM_1;
+		case SDL_SCANCODE_APOSTROPHE: return VK_OEM_7;
+		case SDL_SCANCODE_GRAVE: return VK_OEM_3;
+		case SDL_SCANCODE_COMMA: return VK_OEM_COMMA;
+		case SDL_SCANCODE_PERIOD: return VK_OEM_PERIOD;
+		case SDL_SCANCODE_SLASH: return VK_OEM_2;
+		case SDL_SCANCODE_CAPSLOCK: return VK_CAPITAL;
+		case SDL_SCANCODE_PRINTSCREEN: *extended = true; return VK_SNAPSHOT;
+		case SDL_SCANCODE_SCROLLLOCK: return VK_SCROLL;
+		case SDL_SCANCODE_PAUSE: return VK_PAUSE;
+		case SDL_SCANCODE_INSERT: *extended = true; return VK_INSERT;
+		case SDL_SCANCODE_HOME: *extended = true; return VK_HOME;
+		case SDL_SCANCODE_PAGEUP: *extended = true; return VK_PRIOR;
+		case SDL_SCANCODE_DELETE: *extended = true; return VK_DELETE;
+		case SDL_SCANCODE_END: *extended = true; return VK_END;
+		case SDL_SCANCODE_PAGEDOWN: *extended = true; return VK_NEXT;
+		case SDL_SCANCODE_RIGHT: *extended = true; return VK_RIGHT;
+		case SDL_SCANCODE_LEFT: *extended = true; return VK_LEFT;
+		case SDL_SCANCODE_DOWN: *extended = true; return VK_DOWN;
+		case SDL_SCANCODE_UP: *extended = true; return VK_UP;
+		case SDL_SCANCODE_NUMLOCKCLEAR: *extended = true; return VK_NUMLOCK;
+		case SDL_SCANCODE_KP_DIVIDE: *extended = true; return VK_DIVIDE;
+		case SDL_SCANCODE_KP_MULTIPLY: return VK_MULTIPLY;
+		case SDL_SCANCODE_KP_MINUS: return VK_SUBTRACT;
+		case SDL_SCANCODE_KP_PLUS: return VK_ADD;
+		case SDL_SCANCODE_KP_ENTER: *extended = true; return VK_RETURN;
+		case SDL_SCANCODE_KP_0: return VK_NUMPAD0;
+		case SDL_SCANCODE_KP_PERIOD: return VK_DECIMAL;
+		case SDL_SCANCODE_APPLICATION: *extended = true; return VK_APPS;
+		case SDL_SCANCODE_LCTRL: return VK_CONTROL;
+		case SDL_SCANCODE_RCTRL: *extended = true; return VK_CONTROL;
+		case SDL_SCANCODE_LSHIFT: return VK_SHIFT;
+		case SDL_SCANCODE_RSHIFT: return VK_SHIFT;
+		case SDL_SCANCODE_LALT: return VK_MENU;
+		case SDL_SCANCODE_RALT: *extended = true; return VK_MENU;
+		case SDL_SCANCODE_LGUI: *extended = true; return VK_LWIN;
+		case SDL_SCANCODE_RGUI: *extended = true; return VK_RWIN;
+		default: return 0;
+	}
+}
+
+/*
+** Scancodes that hold a virtual key down, for the key-state queries.
+*/
+bool VK_Down(int vk, Uint8 const * keys)
+{
+	switch (vk) {
+		case VK_SHIFT: return keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT];
+		case VK_CONTROL: return keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL];
+		case VK_MENU: return keys[SDL_SCANCODE_LALT] || keys[SDL_SCANCODE_RALT];
+		case VK_LSHIFT: return keys[SDL_SCANCODE_LSHIFT] != 0;
+		case VK_RSHIFT: return keys[SDL_SCANCODE_RSHIFT] != 0;
+		case VK_LCONTROL: return keys[SDL_SCANCODE_LCTRL] != 0;
+		case VK_RCONTROL: return keys[SDL_SCANCODE_RCTRL] != 0;
+		case VK_LMENU: return keys[SDL_SCANCODE_LALT] != 0;
+		case VK_RMENU: return keys[SDL_SCANCODE_RALT] != 0;
+		case VK_RETURN: return keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_KP_ENTER];
+	}
+	for (int sc = 0; sc < SDL_NUM_SCANCODES; sc++) {
+		if (keys[sc]) {
+			bool extended;
+			if (Scancode_To_VK((SDL_Scancode)sc, &extended) == vk) return true;
+		}
+	}
+	return false;
+}
+
+/*
+** Set-1 scan codes of the keys, as the keyboard driver reports them in a key message.
+*/
+int VK_Scan(int vk)
+{
+	static char const _letters[] = "\x1E\x30\x2E\x20\x12\x21\x22\x23\x17\x24\x25\x26\x32\x31\x18\x19\x10\x13\x1F\x14\x16\x2F\x11\x2D\x15\x2C";
+	if (vk >= 'A' && vk <= 'Z') return (unsigned char)_letters[vk - 'A'];
+	if (vk >= '1' && vk <= '9') return 0x02 + (vk - '1');
+	if (vk >= VK_F1 && vk <= VK_F10) return 0x3B + (vk - VK_F1);
+	switch (vk) {
+		case '0': return 0x0B;
+		case VK_ESCAPE: return 0x01;
+		case VK_OEM_MINUS: return 0x0C;
+		case VK_OEM_PLUS: return 0x0D;
+		case VK_BACK: return 0x0E;
+		case VK_TAB: return 0x0F;
+		case VK_OEM_4: return 0x1A;
+		case VK_OEM_6: return 0x1B;
+		case VK_RETURN: return 0x1C;
+		case VK_CONTROL: return 0x1D;
+		case VK_OEM_1: return 0x27;
+		case VK_OEM_7: return 0x28;
+		case VK_OEM_3: return 0x29;
+		case VK_SHIFT: return 0x2A;
+		case VK_OEM_5: return 0x2B;
+		case VK_OEM_COMMA: return 0x33;
+		case VK_OEM_PERIOD: return 0x34;
+		case VK_OEM_2: return 0x35;
+		case VK_MULTIPLY: return 0x37;
+		case VK_MENU: return 0x38;
+		case VK_SPACE: return 0x39;
+		case VK_CAPITAL: return 0x3A;
+		case VK_NUMLOCK: return 0x45;
+		case VK_SCROLL: return 0x46;
+		case VK_HOME: case VK_NUMPAD7: return 0x47;
+		case VK_UP: case VK_NUMPAD8: return 0x48;
+		case VK_PRIOR: case VK_NUMPAD9: return 0x49;
+		case VK_SUBTRACT: return 0x4A;
+		case VK_LEFT: case VK_NUMPAD4: return 0x4B;
+		case VK_NUMPAD5: return 0x4C;
+		case VK_RIGHT: case VK_NUMPAD6: return 0x4D;
+		case VK_ADD: return 0x4E;
+		case VK_END: case VK_NUMPAD1: return 0x4F;
+		case VK_DOWN: case VK_NUMPAD2: return 0x50;
+		case VK_NEXT: case VK_NUMPAD3: return 0x51;
+		case VK_INSERT: case VK_NUMPAD0: return 0x52;
+		case VK_DELETE: case VK_DECIMAL: return 0x53;
+		case VK_F11: return 0x57;
+		case VK_F12: return 0x58;
+	}
+	return 0;
+}
+
+WPARAM Mouse_Key_Flags(void)
+{
+	Uint32 buttons = SDL_GetMouseState(NULL, NULL);
+	SDL_Keymod mod = SDL_GetModState();
+	WPARAM flags = 0;
+	if (buttons & SDL_BUTTON_LMASK) flags |= MK_LBUTTON;
+	if (buttons & SDL_BUTTON_RMASK) flags |= MK_RBUTTON;
+	if (buttons & SDL_BUTTON_MMASK) flags |= MK_MBUTTON;
+	if (mod & KMOD_SHIFT) flags |= MK_SHIFT;
+	if (mod & KMOD_CTRL) flags |= MK_CONTROL;
+	return flags;
+}
+
+void Post_Key(SDL_KeyboardEvent const & key, bool down)
+{
+	bool extended;
+	int vk = Scancode_To_VK(key.keysym.scancode, &extended);
+	if (vk == 0) return;
+
+	bool alt = (key.keysym.mod & KMOD_ALT) != 0 || vk == VK_MENU || vk == VK_F10;
+	LPARAM lparam = 1 | (VK_Scan(vk) << 16) | (extended ? (1 << 24) : 0);
+	if (key.keysym.mod & KMOD_ALT) lparam |= 1 << 29;
+	if (down && key.repeat) lparam |= 1 << 30;
+	if (!down) lparam |= 3u << 30;
+	lparam = (LPARAM)(LONG)(DWORD)lparam;
+
+	UINT message = down ? (alt ? WM_SYSKEYDOWN : WM_KEYDOWN) : (alt ? WM_SYSKEYUP : WM_KEYUP);
+	RA2_Post_Message(&MainWindowObject, message, vk, lparam);
+
+	/*
+	** The control characters a key produces, which text input never reports.
+	*/
+	if (down) {
+		int ch = 0;
+		if (vk == VK_RETURN) ch = '\r';
+		else if (vk == VK_BACK) ch = '\b';
+		else if (vk == VK_TAB) ch = '\t';
+		else if (vk == VK_ESCAPE) ch = 0x1B;
+		else if ((key.keysym.mod & KMOD_CTRL) && !(key.keysym.mod & KMOD_ALT) && vk >= 'A' && vk <= 'Z') ch = vk - 'A' + 1;
+		if (ch != 0) {
+			RA2_Post_Message(&MainWindowObject, alt ? WM_SYSCHAR : WM_CHAR, ch, lparam);
+		}
+	}
+}
+
+void Post_Text(char const * utf8)
+{
+	unsigned char const * s = (unsigned char const *)utf8;
+	while (*s) {
+		unsigned cp;
+		int len;
+		if (*s < 0x80) { cp = *s; len = 1; }
+		else if ((*s & 0xE0) == 0xC0) { cp = *s & 0x1F; len = 2; }
+		else if ((*s & 0xF0) == 0xE0) { cp = *s & 0x0F; len = 3; }
+		else { cp = *s & 0x07; len = 4; }
+		for (int i = 1; i < len; i++) {
+			if ((s[i] & 0xC0) != 0x80) { len = i; break; }
+			cp = (cp << 6) | (s[i] & 0x3F);
+		}
+		s += len;
+		if (cp >= 0x20 && cp < 0x100 && cp != 0x7F) {
+			RA2_Post_Message(&MainWindowObject, WM_CHAR, cp, 1);
+		}
+	}
+}
+
+void Post_Mouse_Button(SDL_MouseButtonEvent const & button, bool down)
+{
+	UINT message;
+	switch (button.button) {
+		case SDL_BUTTON_LEFT: message = down ? WM_LBUTTONDOWN : WM_LBUTTONUP; break;
+		case SDL_BUTTON_RIGHT: message = down ? WM_RBUTTONDOWN : WM_RBUTTONUP; break;
+		case SDL_BUTTON_MIDDLE: message = down ? WM_MBUTTONDOWN : WM_MBUTTONUP; break;
+		default: return;
+	}
+	int x, y;
+	Window_To_Logical(button.x, button.y, &x, &y);
+	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
+}
+
+void Post_Activation(bool active)
+{
+	RA2_Post_Message(&MainWindowObject, WM_ACTIVATE, active ? WA_ACTIVE : WA_INACTIVE, 0);
+	RA2_Post_Message(&MainWindowObject, WM_ACTIVATEAPP, active ? 1 : 0, 0);
+}
+
+void Translate_Event(SDL_Event const & event)
+{
+	switch (event.type) {
+		case SDL_QUIT:
+			RA2_Post_Message(&MainWindowObject, WM_SYSCOMMAND, SC_CLOSE, 0);
+			break;
+
+		case SDL_KEYDOWN:
+			Post_Key(event.key, true);
+			break;
+
+		case SDL_KEYUP:
+			Post_Key(event.key, false);
+			break;
+
+		case SDL_TEXTINPUT:
+			Post_Text(event.text.text);
+			break;
+
+		case SDL_MOUSEMOTION: {
+			int x, y;
+			Window_To_Logical(event.motion.x, event.motion.y, &x, &y);
+			RA2_Post_Message(&MainWindowObject, WM_MOUSEMOVE, Mouse_Key_Flags(), MAKELONG(x, y));
+			break;
+		}
+
+		case SDL_MOUSEBUTTONDOWN:
+			Post_Mouse_Button(event.button, true);
+			break;
+
+		case SDL_MOUSEBUTTONUP:
+			Post_Mouse_Button(event.button, false);
+			break;
+
+		case SDL_MOUSEWHEEL: {
+			int delta = event.wheel.y;
+			if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) delta = -delta;
+			if (delta != 0) {
+				POINT pt;
+				RA2_Get_Cursor_Pos(&pt);
+				WPARAM wparam = (WPARAM)(DWORD)MAKELONG(Mouse_Key_Flags(), (WORD)(short)(delta * WHEEL_DELTA));
+				RA2_Post_Message(&MainWindowObject, WM_MOUSEWHEEL, wparam, MAKELONG(pt.x, pt.y));
+			}
+			break;
+		}
+
+		case SDL_WINDOWEVENT:
+			switch (event.window.event) {
+				case SDL_WINDOWEVENT_FOCUS_GAINED:
+					Post_Activation(true);
+					break;
+				case SDL_WINDOWEVENT_FOCUS_LOST:
+					Post_Activation(false);
+					break;
+				case SDL_WINDOWEVENT_EXPOSED:
+					SDL_AtomicSet(&Dirty, 1);
+					RA2_Post_Message(&MainWindowObject, WM_PAINT, 0, 0);
+					break;
+				case SDL_WINDOWEVENT_MOVED:
+					RA2_Post_Message(&MainWindowObject, WM_MOVE, 0, 0);
+					break;
+				case SDL_WINDOWEVENT_MINIMIZED:
+					RA2_Post_Message(&MainWindowObject, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+					break;
+				case SDL_WINDOWEVENT_RESTORED:
+					RA2_Post_Message(&MainWindowObject, WM_SYSCOMMAND, SC_RESTORE, 0);
+					break;
+				case SDL_WINDOWEVENT_CLOSE:
+					RA2_Post_Message(&MainWindowObject, WM_SYSCOMMAND, SC_CLOSE, 0);
+					break;
+			}
+			break;
+	}
+}
+
+bool Message_Matches(MSG const & msg, HWND window, UINT filter_min, UINT filter_max)
+{
+	if (window != NULL && msg.hwnd != window) return false;
+	if (filter_min == 0 && filter_max == 0) return true;
+	return msg.message >= filter_min && msg.message <= filter_max;
+}
+
+void Update_Confinement(void)
+{
+	if (Window == NULL) return;
+	if (MouseConfined) {
+		SDL_SetWindowMouseRect(Window, &ConfineRect);
+	} else {
+		SDL_SetWindowMouseRect(Window, NULL);
+	}
+}
+
+}
+
+/*
+** Window.
+*/
+HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
+{
+	if (MainThreadID == 0) MainThreadID = SDL_ThreadID();
+	Ensure_Queue();
+	if (!SDL_WasInit(SDL_INIT_VIDEO)) {
+		SDL_InitSubSystem(SDL_INIT_VIDEO);
+	}
+	if (width > 0 && height > 0) {
+		ModeWidth = width;
+		ModeHeight = height;
+	}
+	Windowed = windowed;
+
+	Uint32 flags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
+	if (!windowed) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+	Window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ModeWidth, ModeHeight, flags);
+	if (Window == NULL) return NULL;
+	Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_ACCELERATED);
+	if (Renderer == NULL) Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_SOFTWARE);
+	if (Renderer != NULL) {
+		SDL_RenderSetLogicalSize(Renderer, ModeWidth, ModeHeight);
+		SDL_SetRenderDrawColor(Renderer, 0, 0, 0, 255);
+		SDL_RenderClear(Renderer);
+		SDL_RenderPresent(Renderer);
+	}
+	SDL_ShowCursor(SDL_DISABLE);
+	SDL_StartTextInput();
+
+	RA2_Set_Socket_Notify(Socket_Notify);
+
+	if (Procedure != NULL) {
+		Procedure(&MainWindowObject, WM_CREATE, 0, 0);
+	}
+	SDL_RaiseWindow(Window);
+	Post_Activation(true);
+	RA2_Post_Message(&MainWindowObject, WM_PAINT, 0, 0);
+	return &MainWindowObject;
+}
+
+void RA2_Window_Destroy(HWND window)
+{
+	if (window != &MainWindowObject || Window == NULL) return;
+	if (Procedure != NULL) {
+		Procedure(&MainWindowObject, WM_DESTROY, 0, 0);
+	}
+	if (Texture != NULL) SDL_DestroyTexture(Texture);
+	if (Renderer != NULL) SDL_DestroyRenderer(Renderer);
+	SDL_DestroyWindow(Window);
+	Texture = NULL;
+	Renderer = NULL;
+	Window = NULL;
+	TextureWidth = TextureHeight = 0;
+}
+
+HWND RA2_Window_Handle(void)
+{
+	return Window != NULL ? &MainWindowObject : NULL;
+}
+
+void RA2_Window_Set_Title(char const * title)
+{
+	if (Window != NULL) SDL_SetWindowTitle(Window, title);
+}
+
+void RA2_Window_Show_Cursor(bool show)
+{
+	SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
+}
+
+void RA2_Window_Client_Rect(RECT * rect)
+{
+	rect->left = 0;
+	rect->top = 0;
+	rect->right = ModeWidth;
+	rect->bottom = ModeHeight;
+}
+
+void RA2_Window_Raise(void)
+{
+	if (Window != NULL) {
+		SDL_RestoreWindow(Window);
+		SDL_RaiseWindow(Window);
+	}
+}
+
+/*
+** Presentation.
+*/
+bool RA2_Video_Set_Mode(int width, int height, int bits_per_pixel)
+{
+	if (width <= 0 || height <= 0) return false;
+	if (bits_per_pixel != 8 && bits_per_pixel != 16) return false;
+	ModeWidth = width;
+	ModeHeight = height;
+	if (Window != NULL) {
+		if (Windowed) SDL_SetWindowSize(Window, width, height);
+		if (Renderer != NULL) SDL_RenderSetLogicalSize(Renderer, width, height);
+	}
+	Update_Confinement();
+	return true;
+}
+
+void RA2_Video_Reset_Mode(void)
+{
+}
+
+void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch)
+{
+	PrimaryPixels = pixels;
+	PrimaryWidth = width;
+	PrimaryHeight = height;
+	PrimaryPitch = pitch;
+	SDL_AtomicSet(&Dirty, 1);
+}
+
+void RA2_Video_Mark_Dirty(void)
+{
+	SDL_AtomicSet(&Dirty, 1);
+	if (On_Main_Thread() && !Pumping && SDL_GetTicks() - LastPresent >= 4) {
+		RA2_Video_Present();
+	}
+}
+
+void RA2_Video_Present(void)
+{
+	if (Renderer == NULL || !On_Main_Thread()) return;
+	SDL_AtomicSet(&Dirty, 0);
+	LastPresent = SDL_GetTicks();
+
+	SDL_RenderClear(Renderer);
+	void * pixels = PrimaryPixels;
+	if (pixels != NULL && PrimaryWidth > 0 && PrimaryHeight > 0) {
+		if (Texture == NULL || TextureWidth != PrimaryWidth || TextureHeight != PrimaryHeight) {
+			if (Texture != NULL) SDL_DestroyTexture(Texture);
+			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, PrimaryWidth, PrimaryHeight);
+			TextureWidth = PrimaryWidth;
+			TextureHeight = PrimaryHeight;
+			SDL_RenderSetLogicalSize(Renderer, PrimaryWidth, PrimaryHeight);
+		}
+		if (Texture != NULL) {
+			SDL_UpdateTexture(Texture, NULL, pixels, PrimaryPitch);
+			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
+		}
+	}
+	SDL_RenderPresent(Renderer);
+}
+
+void RA2_Video_Present_If_Dirty(void)
+{
+	if (SDL_AtomicGet(&Dirty) && SDL_GetTicks() - LastPresent >= 8) {
+		RA2_Video_Present();
+	}
+}
+
+void RA2_Video_Set_Palette(unsigned char const * palette)
+{
+	memcpy(Palette, palette, sizeof(Palette));
+}
+
+/*
+** Message queue.
+*/
+void RA2_Window_Set_Procedure(RA2_WNDPROC proc)
+{
+	Procedure = proc;
+}
+
+void RA2_Post_Message(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+	Ensure_Queue();
+	MSG msg;
+	msg.hwnd = window;
+	msg.message = message;
+	msg.wParam = wparam;
+	msg.lParam = lparam;
+	msg.time = SDL_GetTicks();
+	POINT pt = { 0, 0 };
+	if (Window != NULL && On_Main_Thread()) RA2_Get_Cursor_Pos(&pt);
+	msg.pt = pt;
+	SDL_LockMutex(QueueLock);
+	Queue.push_back(msg);
+	SDL_UnlockMutex(QueueLock);
+}
+
+void RA2_Post_Quit_Message(int code)
+{
+	RA2_Post_Message(NULL, WM_QUIT, (WPARAM)code, 0);
+}
+
+void RA2_Pump_Events(void)
+{
+	if (!On_Main_Thread() || Pumping) return;
+	Pumping = true;
+	if (SDL_WasInit(SDL_INIT_VIDEO)) {
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			Translate_Event(event);
+		}
+	}
+	RA2_Poll_Sockets();
+	RA2_Video_Present_If_Dirty();
+	Pumping = false;
+}
+
+bool RA2_Peek_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max, bool remove)
+{
+	Ensure_Queue();
+	RA2_Pump_Events();
+	bool found = false;
+	SDL_LockMutex(QueueLock);
+	for (std::deque<MSG>::iterator it = Queue.begin(); it != Queue.end(); ++it) {
+		if (Message_Matches(*it, window, filter_min, filter_max)) {
+			*msg = *it;
+			if (remove) Queue.erase(it);
+			found = true;
+			break;
+		}
+	}
+	SDL_UnlockMutex(QueueLock);
+	return found;
+}
+
+bool RA2_Get_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max)
+{
+	while (!RA2_Peek_Message(msg, window, filter_min, filter_max, true)) {
+		SDL_Delay(1);
+	}
+	return msg->message != WM_QUIT;
+}
+
+LRESULT RA2_Dispatch_Message(MSG const * msg)
+{
+	if (msg->hwnd == &MainWindowObject && Procedure != NULL) {
+		return Procedure(msg->hwnd, msg->message, msg->wParam, msg->lParam);
+	}
+	return 0;
+}
+
+LRESULT RA2_Send_Message(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+	if (window == &MainWindowObject && Procedure != NULL) {
+		return Procedure(window, message, wparam, lparam);
+	}
+	return 0;
+}
+
+LRESULT RA2_Def_Window_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+	switch (message) {
+		case WM_SYSCOMMAND:
+			if ((wparam & 0xFFF0) == SC_CLOSE) {
+				return RA2_Send_Message(window, WM_CLOSE, 0, 0);
+			}
+			if ((wparam & 0xFFF0) == SC_MINIMIZE && Window != NULL) {
+				SDL_MinimizeWindow(Window);
+			}
+			if ((wparam & 0xFFF0) == SC_RESTORE && Window != NULL) {
+				SDL_RestoreWindow(Window);
+			}
+			return 0;
+
+		case WM_CLOSE:
+			RA2_Window_Destroy(window);
+			return 0;
+
+		case WM_ERASEBKGND:
+			return 1;
+
+		case WM_NCHITTEST:
+			return 1;
+
+		case WM_MOUSEACTIVATE:
+			return 1;
+	}
+	return 0;
+}
+
+/*
+** Input state.
+*/
+short RA2_Get_Async_Key_State(int vk)
+{
+	if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON) {
+		Uint32 buttons = SDL_GetMouseState(NULL, NULL);
+		Uint32 mask = vk == VK_LBUTTON ? SDL_BUTTON_LMASK : (vk == VK_RBUTTON ? SDL_BUTTON_RMASK : SDL_BUTTON_MMASK);
+		return (buttons & mask) ? (short)0x8000 : 0;
+	}
+	Uint8 const * keys = SDL_GetKeyboardState(NULL);
+	return VK_Down(vk, keys) ? (short)0x8000 : 0;
+}
+
+short RA2_Get_Key_State(int vk)
+{
+	short state = RA2_Get_Async_Key_State(vk);
+	SDL_Keymod mod = SDL_GetModState();
+	if ((vk == VK_CAPITAL && (mod & KMOD_CAPS)) || (vk == VK_NUMLOCK && (mod & KMOD_NUM)) || (vk == VK_SCROLL && (mod & KMOD_SCROLL))) {
+		state |= 1;
+	}
+	return state;
+}
+
+bool RA2_Get_Cursor_Pos(POINT * point)
+{
+	int wx = 0, wy = 0;
+	SDL_GetMouseState(&wx, &wy);
+	int x, y;
+	Window_To_Logical(wx, wy, &x, &y);
+	point->x = x;
+	point->y = y;
+	return true;
+}
+
+void RA2_Set_Cursor_Pos(int x, int y)
+{
+	if (Window == NULL || !On_Main_Thread()) return;
+	int wx = x, wy = y;
+	if (Renderer != NULL) {
+		SDL_RenderLogicalToWindow(Renderer, (float)x, (float)y, &wx, &wy);
+	}
+	SDL_WarpMouseInWindow(Window, wx, wy);
+}
+
+void RA2_Confine_Cursor(RECT const * rect)
+{
+	if (rect == NULL) {
+		MouseConfined = false;
+	} else {
+		int x0 = rect->left, y0 = rect->top, x1 = rect->right, y1 = rect->bottom;
+		if (Renderer != NULL) {
+			SDL_RenderLogicalToWindow(Renderer, (float)rect->left, (float)rect->top, &x0, &y0);
+			SDL_RenderLogicalToWindow(Renderer, (float)rect->right, (float)rect->bottom, &x1, &y1);
+		}
+		ConfineRect.x = x0;
+		ConfineRect.y = y0;
+		ConfineRect.w = x1 - x0;
+		ConfineRect.h = y1 - y0;
+		MouseConfined = ConfineRect.w > 0 && ConfineRect.h > 0;
+	}
+	if (On_Main_Thread()) Update_Confinement();
+}
+
+void RA2_Capture_Mouse(bool capture)
+{
+	if (On_Main_Thread()) SDL_CaptureMouse(capture ? SDL_TRUE : SDL_FALSE);
+}
+
+/*
+** The character a key produces on a US keyboard under the given key state, as ToAscii reports.
+*/
+int RA2_VK_To_Ascii(int vk, int, unsigned char const * key_state, unsigned short * out)
+{
+	static char const _digits_shifted[] = ")!@#$%^&*(";
+	bool shift = key_state != NULL && (key_state[VK_SHIFT] & 0x80);
+	bool ctrl = key_state != NULL && (key_state[VK_CONTROL] & 0x80);
+	bool alt = key_state != NULL && (key_state[VK_MENU] & 0x80);
+	bool caps = key_state != NULL && (key_state[VK_CAPITAL] & 0x01);
+	int ch = 0;
+
+	if (vk >= 'A' && vk <= 'Z') {
+		if (ctrl && !alt) ch = vk - 'A' + 1;
+		else ch = (shift != caps) ? vk : vk - 'A' + 'a';
+	} else if (vk >= '0' && vk <= '9') {
+		ch = shift ? _digits_shifted[vk - '0'] : vk;
+	} else if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+		ch = '0' + (vk - VK_NUMPAD0);
+	} else {
+		switch (vk) {
+			case VK_SPACE: ch = ' '; break;
+			case VK_RETURN: ch = '\r'; break;
+			case VK_BACK: ch = '\b'; break;
+			case VK_TAB: ch = '\t'; break;
+			case VK_ESCAPE: ch = 0x1B; break;
+			case VK_MULTIPLY: ch = '*'; break;
+			case VK_ADD: ch = '+'; break;
+			case VK_SUBTRACT: ch = '-'; break;
+			case VK_DECIMAL: ch = '.'; break;
+			case VK_DIVIDE: ch = '/'; break;
+			case VK_OEM_1: ch = shift ? ':' : ';'; break;
+			case VK_OEM_PLUS: ch = shift ? '+' : '='; break;
+			case VK_OEM_COMMA: ch = shift ? '<' : ','; break;
+			case VK_OEM_MINUS: ch = shift ? '_' : '-'; break;
+			case VK_OEM_PERIOD: ch = shift ? '>' : '.'; break;
+			case VK_OEM_2: ch = shift ? '?' : '/'; break;
+			case VK_OEM_3: ch = shift ? '~' : '`'; break;
+			case VK_OEM_4: ch = shift ? '{' : '['; break;
+			case VK_OEM_5: ch = shift ? '|' : '\\'; break;
+			case VK_OEM_6: ch = shift ? '}' : ']'; break;
+			case VK_OEM_7: ch = shift ? '"' : '\''; break;
+		}
+	}
+	if (ch == 0) return 0;
+	if (out != NULL) out[0] = (unsigned short)ch;
+	return 1;
+}
+
+int RA2_VK_To_Scan(int vk)
+{
+	return VK_Scan(vk);
+}
+
+bool RA2_Mouse_Buttons_Swapped(void)
+{
+	return false;
+}
+
+int RA2_Screen_Width(void)
+{
+	SDL_DisplayMode mode;
+	if (SDL_GetDesktopDisplayMode(0, &mode) == 0) return mode.w;
+	return ModeWidth;
+}
+
+int RA2_Screen_Height(void)
+{
+	SDL_DisplayMode mode;
+	if (SDL_GetDesktopDisplayMode(0, &mode) == 0) return mode.h;
+	return ModeHeight;
+}
+
+int RA2_Message_Box(HWND, char const * text, char const * caption, unsigned flags)
+{
+	SDL_MessageBoxButtonData buttons[3];
+	int count = 0;
+	int default_result = IDOK;
+	switch (flags & 0xF) {
+		case MB_OKCANCEL:
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IDOK, "OK" };
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDCANCEL, "Cancel" };
+			default_result = IDCANCEL;
+			break;
+		case MB_YESNO:
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IDYES, "Yes" };
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDNO, "No" };
+			default_result = IDNO;
+			break;
+		case MB_YESNOCANCEL:
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IDYES, "Yes" };
+			buttons[count++] = { 0, IDNO, "No" };
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDCANCEL, "Cancel" };
+			default_result = IDCANCEL;
+			break;
+		case MB_RETRYCANCEL:
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IDRETRY, "Retry" };
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDCANCEL, "Cancel" };
+			default_result = IDCANCEL;
+			break;
+		default:
+			buttons[count++] = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDOK, "OK" };
+			break;
+	}
+
+	Uint32 kind = SDL_MESSAGEBOX_INFORMATION;
+	if ((flags & 0xF0) == MB_ICONERROR) kind = SDL_MESSAGEBOX_ERROR;
+	else if ((flags & 0xF0) == MB_ICONWARNING) kind = SDL_MESSAGEBOX_WARNING;
+
+	SDL_MessageBoxData data;
+	data.flags = kind;
+	data.window = Window;
+	data.title = caption != NULL ? caption : "";
+	data.message = text != NULL ? text : "";
+	data.numbuttons = count;
+	data.buttons = buttons;
+	data.colorScheme = NULL;
+
+	if (Window != NULL) RA2_Confine_Cursor(NULL);
+	SDL_ShowCursor(SDL_ENABLE);
+	int result = default_result;
+	if (SDL_ShowMessageBox(&data, &result) != 0) result = default_result;
+	SDL_ShowCursor(SDL_DISABLE);
+	return result;
+}
+
+int RA2_Message_Box_Wide(HWND window, wchar_t const * text, wchar_t const * caption, unsigned flags)
+{
+	static wchar_t const _empty[1] = { 0 };
+	if (text == NULL) text = _empty;
+	if (caption == NULL) caption = _empty;
+	size_t tlen = 0, clen = 0;
+	while (text[tlen]) tlen++;
+	while (caption[clen]) clen++;
+	char * t = SDL_iconv_string("UTF-8", "UTF-16LE", (char const *)text, (tlen + 1) * 2);
+	char * c = SDL_iconv_string("UTF-8", "UTF-16LE", (char const *)caption, (clen + 1) * 2);
+	int result = RA2_Message_Box(window, t, c, flags);
+	SDL_free(t);
+	SDL_free(c);
+	return result;
+}

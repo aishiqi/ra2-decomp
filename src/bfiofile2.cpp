@@ -19,6 +19,9 @@
 #include "rawfile.h"
 #include "mixfile.h"
 #include "goptions.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 extern "C" {
 __declspec(dllimport) BinkInfo * __stdcall BinkOpen(void const *, unsigned int);
@@ -40,8 +43,10 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(BinkInfo *, void *, int, un
 #include "dbgprint.h"
 extern int MessageLoopCount;
 int FUN_00407000(void);
+#ifndef RA2_SDL
 struct IDirectSound;
 IDirectSound * GetDirectSoundObject(void);
+#endif
 float BinkVolume;
 
 int __fastcall Peek_Windows_Message(MSG * msg, HWND window, unsigned int filter_min, unsigned int filter_max, unsigned int remove);
@@ -98,9 +103,11 @@ bool BinkHandle::Open(char const * name)
 {
 	Close();
 	StartFrame = 0;
+#ifndef RA2_SDL
 	if (FUN_00407000()) {
 		BinkSetSoundSystem(BinkOpenDirectSound, (unsigned int)GetDirectSoundObject());
 	}
+#endif
 	bool exists = (RawFileClass(name).Is_Available(0) == 1);
 	if (exists) {
 		Bink = BinkOpen(name, 0);
@@ -132,13 +139,21 @@ bool BinkHandle::Open(char const * name)
 		} else {
 			DrawSurface = VisibleSurface;
 			RECT rc;
+#ifndef RA2_SDL
 			GetClientRect(MainWindow, &rc);
+#else
+			RA2_Window_Client_Rect(&rc);
+#endif
 			draw.X = (rc.right - rc.left - draw.Width) / 2;
 			draw.Y = (rc.bottom - rc.top - draw.Height) / 2;
 		}
 	}
 	DestRect = Intersect(DrawSurface->Get_Rect(), draw);
+#ifndef RA2_SDL
 	CopyFlags = BinkDDSurfaceType(((DSurface *)VisibleSurface)->Get_DD_Surface());
+#else
+	CopyFlags = BinkDDSurfaceType(((DSurface *)VisibleSurface)->Get_Pixels());
+#endif
 	return true;
 }
 
@@ -218,8 +233,12 @@ void BinkHandle::FUN_00432C70(void)
 			if (!Get_Windows_Message(&msg, 0, 0, 0)) {
 				break;
 			}
+#ifndef RA2_SDL
 			TranslateMessage(&msg);
 			DispatchMessage(&msg);
+#else
+			RA2_Dispatch_Message(&msg);
+#endif
 			continue;
 		}
 		if (!Playing) {
@@ -227,15 +246,23 @@ void BinkHandle::FUN_00432C70(void)
 		}
 		if (DrawSurface == VisibleSurface) {
 			RECT rc;
+#ifndef RA2_SDL
 			GetClientRect(MainWindow, &rc);
 			ClientToScreen(MainWindow, (POINT *)&rc);
+#else
+			RA2_Window_Client_Rect(&rc);
+#endif
 			int px = DestRect.X + rc.left;
 			int py = DestRect.Y + rc.top;
 			Draw_Frame(DrawSurface, px, py);
 		} else if (Draw_Frame(DrawSurface, DestRect.X, DestRect.Y)) {
 			RECT rc;
+#ifndef RA2_SDL
 			GetClientRect(MainWindow, &rc);
 			ClientToScreen(MainWindow, (POINT *)&rc);
+#else
+			RA2_Window_Client_Rect(&rc);
+#endif
 			Rect dest = DestRect;
 			dest.X += rc.left;
 			dest.Y += rc.top;
@@ -269,8 +296,12 @@ bool BinkHandle::Draw_Frame(Surface * surface, int x, int y)
 		BinkPause(Bink, 0);
 		if (DrawSurface == VisibleSurface) {
 			RECT rc;
+#ifndef RA2_SDL
 			GetClientRect(MainWindow, &rc);
 			ClientToScreen(MainWindow, (POINT *)&rc);
+#else
+			RA2_Window_Client_Rect(&rc);
+#endif
 			int px = DestRect.X + rc.left;
 			int py = DestRect.Y + rc.top;
 			Copy_Frame(DrawSurface, px, py, true);
@@ -332,8 +363,12 @@ void BinkHandle::Redraw(void)
 {
 	if (DrawSurface == VisibleSurface) {
 		RECT rc;
+#ifndef RA2_SDL
 		GetClientRect(MainWindow, &rc);
 		ClientToScreen(MainWindow, (POINT *)&rc);
+#else
+		RA2_Window_Client_Rect(&rc);
+#endif
 		int x = DestRect.X + rc.left;
 		int y = DestRect.Y + rc.top;
 		Redraw_Frame(DrawSurface, x, y);

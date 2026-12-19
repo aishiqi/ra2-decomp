@@ -84,6 +84,7 @@ static bool Any_Locked(void)
 
 void Dump_Exception_Info(EXCEPTION_POINTERS * e_info);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004C83E0
 int CALLBACK Exception_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -175,6 +176,7 @@ int Exception_Dialog(void)
 
 	return(retval);
 }
+#endif
 
 
 #include "getcpu.h"
@@ -183,6 +185,7 @@ int Exception_Dialog(void)
 
 const char * Get_CPU_Type_Name(void);
 
+#ifndef RA2_SDL
 typedef BOOL  (WINAPI *SymCleanupType) (HANDLE hProcess);
 typedef BOOL  (WINAPI *SymGetSymFromAddrType) (HANDLE hProcess, DWORD Address, LPDWORD Displacement, PIMAGEHLP_SYMBOL Symbol);
 typedef BOOL  (WINAPI *SymInitializeType) (HANDLE hProcess, LPSTR UserSearchPath, BOOL fInvadeProcess);
@@ -223,7 +226,9 @@ static void Add_Txt(char const *txt)
 		lstrcat(ExceptionText, txt);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004C85E0
 void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 {
@@ -500,8 +505,10 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 
 	Add_Txt("\r\n\r\n");
 }
+#endif
 
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004C8FE0
 int Exception_Handler(int exception_code, EXCEPTION_POINTERS *e_info)
 {
@@ -547,6 +554,7 @@ int Exception_Handler(int exception_code, EXCEPTION_POINTERS *e_info)
 
 	return(EXCEPTION_EXECUTE_HANDLER);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004C9150
 extern "C" int __cdecl _purecall(void)

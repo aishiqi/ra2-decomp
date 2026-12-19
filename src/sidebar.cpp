@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "ftimer.h"
 #include "rect.h"
 #include "geometry.h"
@@ -986,12 +989,18 @@ void SidebarClass::Blit_Sidebar(bool complete)
 	if (IsSidebarActive && GameActive && ScenarioActive) {
 
 		RECT crect;
+#ifndef RA2_SDL
 		GetClientRect(MainWindow, &crect);
+#else
+		RA2_Window_Client_Rect(&crect);
+#endif
 
 		POINT scrnpt;
 		scrnpt.x = crect.left;
 		scrnpt.y = crect.top;
+#ifndef RA2_SDL
 		ClientToScreen(MainWindow, &scrnpt);
+#endif
 
 		if (!IsToBlitSidebar && !complete) {
 			IsToBlitSidebar = false;

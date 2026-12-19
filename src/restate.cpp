@@ -58,7 +58,9 @@ wchar_t const * RestateText;
 namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool __fastcall Updated(void);
 }
@@ -66,6 +68,7 @@ namespace UI {
 #include "_map.h"
 extern int CALLBACK Restate_Mission_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0065F520
 void __fastcall Restate_Mission(ScenarioClass * scen)
 {
@@ -143,3 +146,4 @@ int CALLBACK Restate_Mission_Dialog_Proc(HWND window, UINT message, WPARAM wpara
 	}
 	return 0;
 }
+#endif

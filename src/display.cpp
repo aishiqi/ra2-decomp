@@ -175,6 +175,9 @@ DisplayClass::DisplayClass(void) :
 }
 
 #include "filesystem.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 extern Rect __fastcall Get_Title_Screen_Area(void);
 
 // FUNCTION: GAMEMD 0x004A8850
@@ -2804,7 +2807,9 @@ char const * DisplayClass::Help_Text(int id)
 void DisplayClass::Reposition_Sidebar(void)
 {
 	if (UnusedWindow) {
+#ifndef RA2_SDL
 		CloseWindow(UnusedWindow);
+#endif
 		UnusedWindow = 0;
 	}
 }
@@ -2812,7 +2817,11 @@ void DisplayClass::Reposition_Sidebar(void)
 // FUNCTION: GAMEMD 0x004AE6D0
 LRESULT DisplayClass::Windows_Message_Proc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
 {
+#ifndef RA2_SDL
 	return(DefWindowProc(hWnd, Msg, wParam, lParam));
+#else
+	return(RA2_Def_Window_Proc(hWnd, Msg, wParam, lParam));
+#endif
 }
 
 // FUNCTION: GAMEMD 0x004AE6F0

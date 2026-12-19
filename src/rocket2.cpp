@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "geometry.h"
 #include "rect.h"
 #include "vector.h"
@@ -264,7 +267,11 @@ bool OwnerTalkClass::Start_Router(unsigned char * ip)
 	} else {
 		RouterProcess = process.hProcess;
 		DebugString("hRouterProcess = %d\n", process.hProcess);
+#ifdef RA2_SDL
+		RA2_Window_Raise();
+#else
 		SetFocus(MainWindow);
+#endif
 		timer = 1800;
 		result = 0;
 		while (timer) {

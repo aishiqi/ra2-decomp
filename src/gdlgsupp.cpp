@@ -122,6 +122,7 @@ int __fastcall FUN_004E3440(int side)
 	return -1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E34A0
 void __fastcall Set_Player_Ping(HWND dialog, int side, int flag)
 {
@@ -131,6 +132,7 @@ void __fastcall Set_Player_Ping(HWND dialog, int side, int flag)
 		FUN_00603D30(item, surface);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004E3560
 Surface * __fastcall FUN_004E3560(int index)
@@ -164,6 +166,7 @@ Surface * __fastcall FUN_004E3560(int index)
 	return result;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E3690
 void __fastcall FUN_004E3690(HWND dialog, int side)
 {
@@ -180,6 +183,7 @@ void __fastcall FUN_004E3690(HWND dialog, int side)
 	}
 	FUN_00603D30(item, FUN_004E3560(selection));
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004E37D0
 int __fastcall FUN_004E37D0(int side)
@@ -227,6 +231,7 @@ wchar_t const * __fastcall Side_Name(int side)
 	return NULL;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E3A00
 void __fastcall FUN_004E3A00(HWND dialog, int id)
 {
@@ -266,10 +271,12 @@ void __fastcall Fill_Observer_Combo(HWND dialog, int id)
 		ShowWindow(item, SW_SHOW);
 	}
 }
+#endif
 
 extern NodeNameType * LobbyObserverEntry;
 NodeNameType * __fastcall FUN_005E9B20(HWND dialog, int slot, int arg);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E3B90
 void __fastcall Fill_Side_Combos(HWND dialog)
 {
@@ -287,6 +294,7 @@ void __fastcall Fill_Side_Combos(HWND dialog)
 		}
 	}
 }
+#endif
 
 
 // FUNCTION: GAMEMD 0x004E3CE0
@@ -301,6 +309,7 @@ void __fastcall Select_Player_Side(HWND dialog, int side)
 	FUN_004E3F70(dialog, FUN_004E37D0(side), wanted);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E3F70
 void __fastcall FUN_004E3F70(HWND dialog, int combo, int wanted)
 {
@@ -335,6 +344,7 @@ int __fastcall FUN_004E4170(HWND dialog, int combo, int selection)
 	}
 	return selection;
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004E41D0
 int __fastcall FUN_004E41D0(int side)
@@ -418,6 +428,7 @@ bool __fastcall FUN_004E4580(int index)
 	return DAT_008B4038[index].Owner != -1;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E45A0
 void __fastcall FUN_004E45A0(HWND dialog, int id)
 {
@@ -467,7 +478,9 @@ void __fastcall FUN_004E4770(HWND dialog, int id)
 		ShowWindow(item, SW_SHOW);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E4820
 void __fastcall FUN_004E4820(HWND dialog)
 {
@@ -480,6 +493,7 @@ void __fastcall FUN_004E4820(HWND dialog)
 		}
 	}
 }
+#endif
 
 void __fastcall FUN_004E49A0(HWND dialog, int id, int wanted);
 
@@ -499,6 +513,7 @@ void __fastcall Select_Player_Color(HWND dialog, int side)
 	FUN_004E49A0(dialog, id, wanted);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E49A0
 void __fastcall FUN_004E49A0(HWND dialog, int id, int wanted)
 {
@@ -549,6 +564,7 @@ int __fastcall FUN_004E4E20(HWND dialog, int id, int index)
 	}
 	return SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004E4E60
 int __fastcall FUN_004E4E60(int slot)
@@ -647,6 +663,7 @@ bool __fastcall FUN_004E50A0(int slot)
 	return DAT_008B3F30[slot].Owner != -1;
 }
 
+#ifndef RA2_SDL
 static inline int Add_Item(HWND item, char const *name, int data)
 {
 	int index = SendMessage(item, 0x4c2, 0, (LPARAM)name);
@@ -699,7 +716,9 @@ void __fastcall FUN_004E5260(HWND dialog, int id)
 		ShowWindow(item, SW_SHOW);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E5310
 void __fastcall FUN_004E5310(HWND dialog)
 {
@@ -712,6 +731,7 @@ void __fastcall FUN_004E5310(HWND dialog)
 		}
 	}
 }
+#endif
 
 void __fastcall Select_Start_Combo(HWND dialog, int id, int wanted);
 
@@ -728,6 +748,7 @@ void __fastcall FUN_004E53D0(HWND dialog, int slot)
 	Select_Start_Combo(dialog, id, wanted);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E5480
 void __fastcall Select_Start_Combo(HWND dialog, int id, int wanted)
 {
@@ -778,6 +799,7 @@ int __fastcall FUN_004E5900(HWND dialog, int id, int index)
 	}
 	return SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x004E5940
 int __fastcall FUN_004E5940(int slot)
@@ -841,6 +863,7 @@ bool __fastcall FUN_004E5B40(int slot)
 MultiplayerGameMode * Get_Current_Game_Mode(void);
 bool __fastcall FUN_0077D970(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E5B60
 void __fastcall FUN_004E5B60(HWND dialog, int id)
 {
@@ -892,7 +915,9 @@ void __fastcall FUN_004E5CB0(HWND dialog, int id)
 		ShowWindow(item, SW_SHOW);
 	}
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E5D60
 void __fastcall FUN_004E5D60(HWND dialog)
 {
@@ -905,6 +930,7 @@ void __fastcall FUN_004E5D60(HWND dialog)
 		}
 	}
 }
+#endif
 
 void __fastcall FUN_004E5ED0(HWND dialog, int id, int wanted);
 
@@ -921,6 +947,7 @@ void __fastcall FUN_004E5E20(HWND dialog, int slot)
 	FUN_004E5ED0(dialog, id, wanted);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004E5ED0
 void __fastcall FUN_004E5ED0(HWND dialog, int id, int wanted)
 {
@@ -956,3 +983,4 @@ int __fastcall FUN_004E6030(HWND dialog, int id, int index)
 	}
 	return SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);
 }
+#endif

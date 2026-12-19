@@ -654,6 +654,7 @@ void PlayerProfile::AddDisconnects(int delta)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0077A8D0
 void __fastcall FUN_0077A8D0(HWND dialog, bool clearBadge)
 {
@@ -677,10 +678,12 @@ void __fastcall FUN_0077A8D0(HWND dialog, bool clearBadge)
 	item = GetDlgItem(dialog, 0x6f5);
 	SendMessageA(item, 0x4b2, 0, (LPARAM)unknown.text());
 }
+#endif
 
 WideWstring __fastcall Wstring_To_Wide(Wstring const & text);
 WideWstring __fastcall WideWstring_FromInt(int value);
 
+#ifndef RA2_SDL
 static inline void Profile_Text(HWND dialog, int id, WideWstring const & text)
 {
 	HWND item = GetDlgItem(dialog, id);
@@ -824,6 +827,7 @@ update_done:
 		delete [] text;
 	}
 }
+#endif
 
 // SYNTHETIC: GAMEMD 0x0077B030
 // ??_GPlayerProfile@@UAEPAXI@Z

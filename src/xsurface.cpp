@@ -494,6 +494,17 @@ bool XSurface::Fill_Rect(Rect const & fillrect, int color)
 }
 
 #pragma warning(disable: 4035)
+#ifdef RA2_SDL
+static void *surface_quick_fill(void *buf, int count, int color)
+{
+	unsigned char * dst = (unsigned char *)buf;
+	for (int i = 0; i < count; i++) {
+		memcpy(dst, &color, 4);
+		dst += 4;
+	}
+	return(dst);
+}
+#else
 static void *surface_quick_fill(void *buf, int count, int color)
 {
 	_asm {
@@ -513,6 +524,7 @@ static void *surface_quick_fill(void *buf, int count, int color)
 		pop edi
 	}
 }
+#endif
 #pragma warning(default: 4035)
 
 // FUNCTION: GAMEMD 0x007BB050

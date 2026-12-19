@@ -35,7 +35,9 @@ extern char const * DAT_00822768[];
 extern char const * DAT_00822774[];
 
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int id, DLGPROC proc, int extra);
+#endif
 	void __fastcall EndDialog(HWND window);
 }
 
@@ -44,6 +46,7 @@ extern bool DAT_00A8EDDC;
 extern int FUN_00407000(void);
 extern BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x004E1AF0 SYMBOL
 // _$E2
 
@@ -345,6 +348,7 @@ void __fastcall Game_Controls_Dialog_On_COMMAND(HWND window, int id, int unused,
 			break;
 	}
 }
+#endif
 
 char const * DAT_00822730[7] = {
 	"TXT_SLOWEST", "TXT_SLOWER", "TXT_SLOW", "TXT_MEDIUM", "TXT_FAST", "TXT_FASTER", "TXT_FASTEST"

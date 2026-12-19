@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "scroll.h"
 #include "_keyboar.h"
 #include "_map.h"
@@ -482,7 +485,11 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 				if (!Planning_Left_Press(point) && IsMouseDown == false) {
 					Map.Mouse_Left_Up(cell, shadow, object, What_Action(cell, object, true));
 					Map.Mouse_Left_Press(point);
+#ifdef RA2_SDL
+					RA2_Capture_Mouse(true);
+#else
 					SetCapture(MainWindow);
+#endif
 					IsMouseDown = true;
 				}
 			}
@@ -498,7 +505,11 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 				Resolve_Point(point, cell, coord, object, fog, shadow);
 				Map.Mouse_Left_Release(coord, cell, object, What_Action(cell, object, false));
 				IsMouseDown = false;
+#ifdef RA2_SDL
+				RA2_Capture_Mouse(false);
+#else
 				ReleaseCapture();
+#endif
 			}
 			break;
 		}
@@ -512,7 +523,11 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 			if (IsMouseDown == false) {
 				if (Resolve_Point(point, cell, coord, object, fog, shadow)) {
 					Map.Mouse_Right_Press(point);
+#ifdef RA2_SDL
+					RA2_Capture_Mouse(true);
+#else
 					SetCapture(MainWindow);
+#endif
 					IsMouseDown = true;
 				}
 			}
@@ -530,7 +545,11 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 				Map.Mouse_Right_Release(point);
 				BASECLASS::Abort_Drag_Select();
 				IsMouseDown = false;
+#ifdef RA2_SDL
+				RA2_Capture_Mouse(false);
+#else
 				ReleaseCapture();
+#endif
 			}
 			break;
 		}
@@ -555,8 +574,14 @@ void ScrollClass::Scroll_Coast(Point2D const & point)
 	}
 
 	if (!IsDragOperation) {
+#ifdef RA2_SDL
+		// The Windows default drag threshold is 4 pixels on each axis.
+		if (abs(point.X - RightPressPoint.X) > 4 * 2
+		||	abs(point.Y - RightPressPoint.Y) > 4 * 2) {
+#else
 		if (abs(point.X - RightPressPoint.X) > GetSystemMetrics(SM_CXDRAG) * 2
 		||	abs(point.Y - RightPressPoint.Y) > GetSystemMetrics(SM_CYDRAG) * 2) {
+#endif
 			IsDragOperation = true;
 		}
 	}
@@ -644,8 +669,14 @@ void ScrollClass::Scroll_Coast(Point2D const & point)
 						POINT pt;
 						pt.x = 0;
 						pt.y = 0;
+#ifndef RA2_SDL
 						ClientToScreen(MainWindow, &pt);
+#endif
+#ifdef RA2_SDL
+						RA2_Set_Cursor_Pos(RightPressPoint.X + pt.x + TacticalRect.X, RightPressPoint.Y + pt.y + TacticalRect.Y);
+#else
 						SetCursorPos(RightPressPoint.X + pt.x + TacticalRect.X, RightPressPoint.Y + pt.y + TacticalRect.Y);
+#endif
 					}
 					break;
 
@@ -658,8 +689,14 @@ void ScrollClass::Scroll_Coast(Point2D const & point)
 						POINT pt;
 						pt.x = 0;
 						pt.y = 0;
+#ifndef RA2_SDL
 						ClientToScreen(MainWindow, &pt);
+#endif
+#ifdef RA2_SDL
+						RA2_Set_Cursor_Pos(RightPressPoint.X + pt.x + TacticalRect.X, RightPressPoint.Y + pt.y + TacticalRect.Y);
+#else
 						SetCursorPos(RightPressPoint.X + pt.x + TacticalRect.X, RightPressPoint.Y + pt.y + TacticalRect.Y);
+#endif
 					}
 					break;
 			}
@@ -744,10 +781,14 @@ void ScrollClass::Abort_Drag_Select(void)
 {
 	BASECLASS::Abort_Drag_Select();
 	IsMouseDown = false;
+#ifdef RA2_SDL
+	RA2_Capture_Mouse(false);
+#else
 	HWND hwnd = GetCapture();
 	if (hwnd == MainWindow) {
 		ReleaseCapture();
 	}
+#endif
 }
 
 // SYNTHETIC: GAMEMD 0x006938F0

@@ -71,6 +71,9 @@
 #include <io.h>
 #include <share.h>
 #include "geometry.h"
+#ifdef RA2_SDL
+#include "ra2_sdl.h"
+#endif
 
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
@@ -241,7 +244,9 @@ void Ingame_Menu_Dialog(void)
 			}
 		}
 
+#ifndef RA2_SDL
 		UpdateWindow(MainWindow);
+#endif
 		if (Scen->IsInputLocked) {
 			MouseCursor->Hide_Mouse();
 		}
@@ -261,9 +266,14 @@ void Main_Game(int argc, char * argv[])
 		if (ret < 0) {
 			char text[0x1400];
 			char caption[0x800];
+#ifndef RA2_SDL
 			MSGBOXPARAMS params;
+#endif
 			WideCharToMultiByte(0, 0, StringTable::LoadString("TXT_INITGAME_FAILED", NULL, "D:\\ra2mdpost\\Conquer.CPP", 0x236), -1, text, sizeof(text), 0, 0);
 			WideCharToMultiByte(0, 0, StringTable::LoadString("TXT_SHORT_TITLE", NULL, "D:\\ra2mdpost\\Conquer.CPP", 0x237), -1, caption, sizeof(caption), 0, 0);
+#ifdef RA2_SDL
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, caption, text, NULL);
+#else
 			params.cbSize = sizeof(MSGBOXPARAMS);
 			params.hwndOwner = MainWindow;
 			params.hInstance = ProgramInstance;
@@ -275,16 +285,23 @@ void Main_Game(int argc, char * argv[])
 			params.lpfnMsgBoxCallback = NULL;
 			params.dwLanguageId = MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT);
 			MessageBoxIndirect(&params);
+#endif
 		}
 		return;
 	}
 
+#ifdef RA2_SDL
+	ExceptionReturnStack = (unsigned int)(uintptr_t)&ret;
+	ExceptionReturnFrame = (unsigned int)(uintptr_t)__builtin_frame_address(0);
+	ExceptionReturnAddress = (unsigned int)(uintptr_t)&&ret_addr;
+#else
 	__asm {
 		mov ExceptionReturnStack, esp
 		mov ExceptionReturnFrame, ebp
 		lea eax, ret_addr
 		mov ExceptionReturnAddress, eax
 	}
+#endif
 
 ret_addr:
 	DebugString("ExceptionReturnStack = %08X\n", ExceptionReturnStack);

@@ -14,6 +14,9 @@
 #include "dbgprint.h"
 #include "gametime.h"
 #include "vqaplayp.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 int AudioGetLogVolume(int volume);
 #ifndef DSBCAPS_GETCURRENTPOSITION2
@@ -23,7 +26,9 @@ int AudioGetLogVolume(int volume);
 // SYNTHETIC: GAMEMD 0x00411680 SYMBOL
 // _$E2
 
+#ifndef RA2_SDL
 LPDIRECTSOUND GetDirectSoundObject(void);
+#endif
 int FUN_00407000(void);
 
 
@@ -43,7 +48,11 @@ long __cdecl Play_Audio_Handler(VQAHandleP *vqap);
 long __cdecl Pause_Audio_Handler(VQAHandleP *vqap);
 long __cdecl Resume_Audio_Handler(VQAHandleP *vqap);
 long __cdecl Load_Audio_Handler(VQAHandleP *vqap, void *buffer, long nbytes);
+#ifndef RA2_SDL
 void CALLBACK AudioCallback(UINT uTimerID, UINT, DWORD dwUser, DWORD, DWORD);
+#else
+void CALLBACK AudioCallback(UINT uTimerID, UINT, DWORD_PTR dwUser, DWORD_PTR, DWORD_PTR);
+#endif
 
 inline unsigned long Get_Playback_Position(VQAHandle *vqa, Ahandle *audio, VQAConfig *config)
 {
@@ -64,8 +73,13 @@ inline unsigned long Get_Playback_Position(VQAHandle *vqa, Ahandle *audio, VQACo
 
 	totalbytes = config->HMIBufSize * m;
 
+#ifndef RA2_SDL
 	if (audio->SecondaryBufferPtr &&
 		audio->SecondaryBufferPtr->GetCurrentPosition (&play_cursor, &write_cursor) == S_OK) {
+#else
+	if (audio->SecondaryBufferPtr) {
+		play_cursor = RA2_Voice_Get_Position(audio->SecondaryBufferPtr);
+#endif
 		if (l) {
 			totalbytes += play_cursor;
 		} else {
@@ -108,6 +122,7 @@ inline BOOL Move_HMI_Audio_Block_To_Direct_Sound_Buffer(VQAHandleP *vqap)
 
 	next_fill_pos = audio->EndLastAudioChunk;
 
+#ifndef RA2_SDL
 	return_code= audio->SecondaryBufferPtr->Lock ((DWORD)next_fill_pos,
 																	(DWORD)config->HMIBufSize,
 																	&play_buffer_ptr1,
@@ -117,6 +132,24 @@ inline BOOL Move_HMI_Audio_Block_To_Direct_Sound_Buffer(VQAHandleP *vqap)
 																	0 );
 
 	if (return_code!=DS_OK) return(FALSE);
+#else
+	{
+		unsigned char * base = RA2_Voice_Buffer(audio->SecondaryBufferPtr);
+		DWORD size = (DWORD)RA2_Voice_Size(audio->SecondaryBufferPtr);
+		DWORD length = (DWORD)config->HMIBufSize;
+		if (base == NULL || next_fill_pos >= size) return(FALSE);
+		play_buffer_ptr1 = base + next_fill_pos;
+		if (next_fill_pos + length <= size) {
+			lock_length1 = length;
+			play_buffer_ptr2 = NULL;
+			lock_length2 = 0;
+		} else {
+			lock_length1 = size - next_fill_pos;
+			play_buffer_ptr2 = base;
+			lock_length2 = length - lock_length1;
+		}
+	}
+#endif
 
 	int index = audio->AudioBufReadIndex;
 
@@ -134,10 +167,12 @@ inline BOOL Move_HMI_Audio_Block_To_Direct_Sound_Buffer(VQAHandleP *vqap)
 		memcpy(play_buffer_ptr1, audio->AudioBuf[index], audio->AudioBufSize[index]);
 	}
 
+#ifndef RA2_SDL
 	audio->SecondaryBufferPtr->Unlock(play_buffer_ptr1,
 												lock_length1,
 												play_buffer_ptr2,
 												lock_length2);
+#endif
 
 	audio->LastChunkPosition = next_fill_pos;
 	audio->EndLastAudioChunk = next_fill_pos + audio->AudioBufSize[index];
@@ -236,8 +271,10 @@ long __cdecl Stream_Audio_Handler(VQAHandle *vqa, long action, void *buffer, lon
 // FUNCTION: GAMEMD 0x00411B20
 long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, long b)
 {
+#ifndef RA2_SDL
 	DSCAPS dscaps;
 	LPDIRECTSOUND sound = GetDirectSoundObject();
+#endif
 
 	DebugString("Opening VQ audio handler\n");
 	DebugString("Current thread ID is %08x\n", GetCurrentThreadId());
@@ -277,6 +314,7 @@ long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, lon
 			}
 		}
 
+#ifndef RA2_SDL
 		memset(&dscaps, 0, sizeof(dscaps));
 		dscaps.dwSize = sizeof(DSCAPS);
 
@@ -287,6 +325,9 @@ long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, lon
 		} else {
 			config->LatencyAdjustment = 0;
 		}
+#else
+		config->LatencyAdjustment = 0;
+#endif
 
 		handle->Channels = params->Channels;
 		handle->BitsPerSample = params->BitsPerSample;
@@ -297,7 +338,11 @@ long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, lon
 		DebugString("Calling timeBeginPeriod\n");
 		if (timeBeginPeriod(1000/VQA_TIMETICKS) != TIMERR_NOCANDO) {
 			DebugString("Creating VQ audio timer thread\n");
+#ifndef RA2_SDL
 			handle->TimerHandle = timeSetEvent ( 1000/VQA_TIMETICKS , 1 , AudioCallback , (DWORD)vqap , TIME_PERIODIC);
+#else
+			handle->TimerHandle = timeSetEvent ( 1000/VQA_TIMETICKS , 1 , AudioCallback , (DWORD_PTR)vqap , TIME_PERIODIC);
+#endif
 			DebugString("VQ audio handler opened OK\n");
 			if (handle->TimerHandle != 0) {
 				return(VQAERR_NONE);
@@ -339,6 +384,7 @@ long __cdecl Close_Audio_Handler(VQAHandleP *vqap)
 	return(VQAERR_NONE);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00411DF0
 long __cdecl Start_Audio_Handler(VQAHandleP *vqap)
 {
@@ -394,12 +440,66 @@ long __cdecl Start_Audio_Handler(VQAHandleP *vqap)
 	return(return_code == DS_OK ? VQAERR_NONE : VQAERR_AUDIO);
 }
 
+#else
+long __cdecl Start_Audio_Handler(VQAHandleP *vqap)
+{
+	VQAConfig *config = &vqap->Config;
+	Ahandle *audio = &_handles[vqap->AudioHandleIndex];
+
+	if (audio->Flags & AHANDLEF_IS_PAUSED) {
+		return(Play_Audio_Handler(vqap));
+	}
+
+	EnterCriticalSection(&audio->CriticalSection);
+
+	if (audio->SecondaryBufferPtr != NULL){
+		RA2_Voice_Destroy(audio->SecondaryBufferPtr);
+		audio->SecondaryBufferPtr = NULL;
+	}
+
+	audio->SecondaryBufferSize = config->HMIBufSize*2;
+
+	memset (&audio->DsBuffFormat , 0 , sizeof(WAVEFORMATEX));
+	audio->DsBuffFormat.wFormatTag		= WAVE_FORMAT_PCM;
+	audio->DsBuffFormat.nSamplesPerSec	= audio->SampleRate;
+	audio->DsBuffFormat.nChannels			= audio->Channels;
+	audio->DsBuffFormat.wBitsPerSample	= audio->BitsPerSample;
+	audio->DsBuffFormat.nBlockAlign		= (short) ((audio->DsBuffFormat.wBitsPerSample/8) * audio->DsBuffFormat.nChannels);
+	audio->DsBuffFormat.nAvgBytesPerSec	= audio->DsBuffFormat.nSamplesPerSec * audio->DsBuffFormat.nBlockAlign;
+
+	audio->SecondaryBufferPtr = RA2_Voice_Create(audio->SampleRate, audio->BitsPerSample, audio->Channels, audio->SecondaryBufferSize);
+
+	if (audio->SecondaryBufferPtr == NULL) {
+		LeaveCriticalSection(&audio->CriticalSection);
+		return(VQAERR_AUDIO);
+	}
+
+	_AHandleCallbackFunc1((VQAHandle *)vqap);
+	_AHandleCallbackFunc1((VQAHandle *)vqap);
+	audio->AudioBufWriteIndex = 0;
+	audio->EndLastAudioChunk = 0;
+	audio->ChunksMovedToAudioBuffer = 0;
+	RA2_Voice_Set_Position(audio->SecondaryBufferPtr, 0);
+	audio->Volume = (int)(Options.VoiceVolume * 255.0f);
+
+	RA2_Voice_Set_Volume(audio->SecondaryBufferPtr, AudioGetLogVolume(audio->Volume & 255));
+
+	RA2_Voice_Play(audio->SecondaryBufferPtr, true);
+	LeaveCriticalSection(&audio->CriticalSection);
+	return(VQAERR_NONE);
+}
+#endif
+
 inline void Update_Volume(Ahandle *audio)
 {
 	if (audio != NULL && audio->SecondaryBufferPtr != NULL) {
 		if ((double)audio->Volume != Options.VoiceVolume * 256.0f) {
 			audio->Volume = (int)(Options.VoiceVolume * 255.0f);
+#ifndef RA2_SDL
 			audio->SecondaryBufferPtr->SetVolume(AudioGetLogVolume(audio->Volume & 255));
+#else
+			RA2_Voice_Set_Volume(audio->SecondaryBufferPtr, AudioGetLogVolume(audio->Volume & 255));
+#endif
 		}
 	}
 }
@@ -440,7 +540,11 @@ long __cdecl Pause_Audio_Handler(VQAHandleP *vqap)
 	EnterCriticalSection(&handle->CriticalSection);
 
 	if (handle->Used == true && handle->SecondaryBufferPtr != NULL) {
+#ifndef RA2_SDL
 		handle->SecondaryBufferPtr->Stop();
+#else
+		RA2_Voice_Stop(handle->SecondaryBufferPtr);
+#endif
 	}
 	handle->Flags |= AHANDLEF_IS_PAUSED;
 
@@ -461,7 +565,12 @@ long __cdecl Play_Audio_Handler(VQAHandleP *vqap)
 
 	EnterCriticalSection(&handle->CriticalSection);
 
+#ifndef RA2_SDL
 	rc = handle->SecondaryBufferPtr->Play(0, 0, DSBPLAY_LOOPING);
+#else
+	RA2_Voice_Play(handle->SecondaryBufferPtr, true);
+	rc = S_OK;
+#endif
 	if (rc == S_OK) {
 		handle->PauseAdjust = Simple_Timer_Callback_Audio_Handler(NULL) - handle->LastTimerTick;
 		DebugString("Ahandle: PauseAdjust %ld\n", handle->PauseAdjust);
@@ -482,8 +591,12 @@ long __cdecl Stop_Audio_Handler(VQAHandleP *vqap)
 
 	if (handle->SecondaryBufferPtr != NULL) {
 		EnterCriticalSection(&handle->CriticalSection);
+#ifndef RA2_SDL
 		handle->SecondaryBufferPtr->Stop();
 		handle->SecondaryBufferPtr->Release();
+#else
+		RA2_Voice_Destroy(handle->SecondaryBufferPtr);
+#endif
 		handle->SecondaryBufferPtr = NULL;
 		handle->AudioBufReadIndex = 0;
 		handle->AudioBufWriteIndex = 0;
@@ -496,6 +609,7 @@ long __cdecl Stop_Audio_Handler(VQAHandleP *vqap)
 	return(VQAERR_NONE);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004123A0
 void CALLBACK AudioCallback ( UINT uTimerID, UINT, DWORD dwUser, DWORD, DWORD )
 {
@@ -575,6 +689,67 @@ void CALLBACK AudioCallback ( UINT uTimerID, UINT, DWORD dwUser, DWORD, DWORD )
 	InterlockedDecrement(&audio->SuspendAudioCallback);
 }
 
+#else
+void CALLBACK AudioCallback ( UINT uTimerID, UINT, DWORD_PTR dwUser, DWORD_PTR, DWORD_PTR )
+{
+	Ahandle  	*audio;
+	DWORD			play_cursor;
+
+	VQAHandle *vqa = (VQAHandle *)dwUser;
+	VQAHandleP *vqap = (VQAHandleP *)dwUser;
+
+	audio = &_handles[vqap->AudioHandleIndex];
+
+	if (InterlockedIncrement(&audio->SuspendAudioCallback) != TRUE || (audio->Flags & AHANDLEF_IS_PAUSED)) {
+		InterlockedDecrement(&audio->SuspendAudioCallback);
+		return;
+	}
+
+	EnterCriticalSection(&audio->CriticalSection);
+
+	if (!audio->SecondaryBufferPtr || audio->TimerHandle != uTimerID)  {
+		LeaveCriticalSection(&audio->CriticalSection);
+		InterlockedDecrement(&audio->SuspendAudioCallback);
+		return;
+	}
+
+	if (!RA2_Voice_Is_Playing(audio->SecondaryBufferPtr)) {
+		LeaveCriticalSection(&audio->CriticalSection);
+		InterlockedDecrement(&audio->SuspendAudioCallback);
+		return;
+	}
+
+	play_cursor = RA2_Voice_Get_Position(audio->SecondaryBufferPtr);
+
+	bool write_more = false;
+
+	if (play_cursor < audio->EndLastAudioChunk){
+		write_more = true;
+	}else{
+		if ((play_cursor >= audio->SecondaryBufferSize / 2) && audio->EndLastAudioChunk==0){
+			write_more = true;
+		}
+	}
+
+	if (write_more == true) {
+		_AHandleCallbackFunc2((VQAHandle *)vqa, audio->AudioBuf[audio->AudioBufWriteIndex]);
+		audio->ChunksMovedToAudioBuffer++;
+		int index = audio->AudioBufWriteIndex + 1;
+		if (index >= Ahandle::MAX_BUFFERS) {
+			index = 0;
+		}
+		audio->AudioBufInUse[audio->AudioBufWriteIndex] = FALSE;
+		_AHandleCallbackFunc1((VQAHandle *)vqa);
+
+		if (audio->AudioBufInUse[index]) {
+			audio->AudioBufWriteIndex = index;
+		}
+	}
+	LeaveCriticalSection(&audio->CriticalSection);
+	InterlockedDecrement(&audio->SuspendAudioCallback);
+}
+#endif
+
 // FUNCTION: GAMEMD 0x00412540
 unsigned long __cdecl Simple_Timer_Callback_Audio_Handler(VQAHandle *vqa)
 {
@@ -589,7 +764,11 @@ void Pause_All_Audio_Handler(void)
 		if (handle->Used == true && handle->SecondaryBufferPtr != NULL) {
 			EnterCriticalSection(&handle->CriticalSection);
 
+#ifndef RA2_SDL
 			handle->SecondaryBufferPtr->Stop();
+#else
+			RA2_Voice_Stop(handle->SecondaryBufferPtr);
+#endif
 			handle->Flags |= AHANDLEF_IS_PAUSED;
 
 			LeaveCriticalSection(&handle->CriticalSection);
@@ -605,7 +784,11 @@ void Resume_All_Audio_Handler(void)
 		if (handle->Used == true && handle->SecondaryBufferPtr != NULL) {
 			EnterCriticalSection(&handle->CriticalSection);
 
+#ifndef RA2_SDL
 			handle->SecondaryBufferPtr->Play(0, 0, DSBPLAY_LOOPING);
+#else
+			RA2_Voice_Play(handle->SecondaryBufferPtr, true);
+#endif
 			handle->Flags &= ~AHANDLEF_IS_PAUSED;
 
 			LeaveCriticalSection(&handle->CriticalSection);

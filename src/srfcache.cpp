@@ -40,7 +40,7 @@ void SurfaceCacheConvertPalette(unsigned char *pal)
 }
 
 static unsigned int SurfaceCache_Wstring_Hash(Wstring & string);
-#ifdef RA2_MODERN_MSVC
+#if defined(RA2_MODERN_MSVC) || defined(RA2_SDL)
 template<> char Dictionary<Wstring, SurfaceCacheEntry>::remove(Wstring &key);
 #endif
 

@@ -6,7 +6,9 @@
 #define DIRECTDRAW_VERSION 0x0300
 #include "always.h"
 #include "_surface.h"
+#ifndef RA2_SDL
 #include <d3d.h>
+#endif
 #include "rect.h"
 #include "geometry.h"
 #include "dsurface.h"
@@ -16,16 +18,25 @@
 #include "misc.h"
 #include "swap.h"
 #include <math.h>
+#ifdef RA2_SDL
+#include <stdlib.h>
+#include "media/sdl_media.h"
+#endif
 
+#ifndef RA2_SDL
 LPDIRECTDRAWCLIPPER DSurface::Clipper;
+#endif
 
 // SYNTHETIC: GAMEMD 0x004BA390 SYMBOL
 // _$E2
 
+#ifndef RA2_SDL
 extern LPDIRECTDRAW DirectDrawObject;
+#endif
 namespace Game { bool bDirect3DIsUseable; }
 extern bool WindowedMode;
 extern bool GameInFocus;
+#ifndef RA2_SDL
 namespace DirectDrawWrap { extern bool DoSmth; extern LPDIRECTDRAW lpDD; }
 LPDIRECTDRAW2 DAT_008A0E00;
 LPDIRECT3D2 DAT_008A0DF4;
@@ -35,6 +46,9 @@ LPDIRECT3DVIEWPORT2 DAT_008A0DFC;
 EXTERN_C const GUID IID_IDirectDraw2;
 EXTERN_C const GUID IID_IDirect3D2;
 EXTERN_C const GUID IID_IDirect3DHALDevice;
+#else
+namespace DirectDrawWrap { extern bool DoSmth; }
+#endif
 
 #include "texture3d.h"
 
@@ -91,6 +105,7 @@ extern int const DAT_007E85C4 = 7;
 extern int const DAT_007E85C8 = 7;
 extern int const DAT_007E85CC = 7;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004BA5A0
 DSurface::DSurface(int width, int height, unsigned char system_memory, bool device_3d) :
 	BASECLASS(width, height),
@@ -523,6 +538,9 @@ bool DSurface::Fill_Rect(Rect const & cliprect, Rect const & fillrect, int color
 	HRESULT result = SurfacePtr->Blt(&rect, NULL, NULL, DDBLT_WAIT|DDBLT_COLORFILL, &fx);
 	return(result == DD_OK);
 }
+#else
+#include "media/sdl_dsurface.inl"
+#endif
 
 // FUNCTION: GAMEMD 0x004BB830
 bool DSurface::Fill_Rect_Trans(Rect const & xcliprect, const RGBClass & color, unsigned int opacity)
@@ -2929,6 +2947,7 @@ bool DSurface::Draw_Masked_Line(Point2D const & startpoint, Point2D const & endp
 	return(false);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004C1440
 int FUN_004C1440(void)
 {
@@ -3127,6 +3146,9 @@ void FUN_004C19B0(void)
 		DAT_008A0E00 = NULL;
 	}
 }
+#else
+#include "media/sdl_direct3d.inl"
+#endif
 
 // FUNCTION: GAMEMD 0x004C1A90
 // DSurface::Blit_From
@@ -3143,7 +3165,9 @@ void FUN_004C19B0(void)
 int DSurface::PrimaryColorMode = -1;
 bool DSurface::AllowHWFill = true;
 bool DSurface::AllowStretchBlits;
+#ifndef RA2_SDL
 DDPIXELFORMAT DSurface::PixelFormat;
+#endif
 
 
 bool DSurface::OverlappedVideoBlits = true;

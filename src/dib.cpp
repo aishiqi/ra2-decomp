@@ -10,6 +10,7 @@
 // SYNTHETIC: GAMEMD 0x004A6820 SYMBOL
 // _$E2
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004A6840
 DIB8Class::DIB8Class(HWND hwnd,int width,int height,PaletteClass & pal):
 	IsZombie(false),
@@ -86,6 +87,31 @@ DIB8Class::~DIB8Class(void)
 	if (Handle) DeleteObject(Handle);
 	if (Surface) delete Surface;
 }
+
+#else
+DIB8Class::DIB8Class(HWND, int width, int height, PaletteClass &):
+	IsZombie(false),
+	Info(NULL),
+	Handle(0),
+	Pixels(NULL),
+	Width(width),
+	Height(height),
+	PixelBase(NULL),
+	Pitch(NULL),
+	Surface(NULL)
+{
+	Pitch = (Width + 3) & 0xfffffffC;
+	Pixels = new unsigned char [Pitch * Height];
+	PixelBase = Pixels;
+	Surface = new BSurface(Pitch, Height, 1, Pixels);
+}
+
+DIB8Class::~DIB8Class(void)
+{
+	if (Surface) delete Surface;
+	if (Pixels) delete [] Pixels;
+}
+#endif
 
 // FUNCTION: GAMEMD 0x004A6A20
 void DIB8Class::Clear(unsigned char color)

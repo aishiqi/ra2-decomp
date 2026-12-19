@@ -105,8 +105,13 @@ class LoadOptionsClass
 
 		enum LoadDialogState {
 			STATE_PENDING	= -1,
+#ifndef RA2_SDL
 			STATE_OK		= IDOK,
 			STATE_CLOSE		= IDCANCEL
+#else
+			STATE_OK		= 1,
+			STATE_CLOSE		= 2
+#endif
 		};
 		LoadDialogState State;
 

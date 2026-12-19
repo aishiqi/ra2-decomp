@@ -53,8 +53,11 @@ class PhoneEntryEdit
 };
 BOOL CALLBACK Phone_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 BOOL CALLBACK Edit_Phone_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x00630980 SYMBOL
 // _$E9
 // SYNTHETIC: GAMEMD 0x006309A0 SYMBOL
@@ -626,6 +629,7 @@ void PhoneEntryEdit::Init(void)
 		Button_SetCheck(handle, custom == false);
 	}
 }
+#endif
 
 // FUNCTION: GAMEMD 0x00631C10
 int __cdecl Phone_Compare(const void *p1, const void *p2)

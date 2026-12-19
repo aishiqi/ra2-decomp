@@ -24,6 +24,9 @@
 #include "geometry.h"
 #include <cstdio>
 #include <math.h>
+#if defined(RA2_SDL) && !defined(_CONTROL)
+#define _CONTROL 0x20
+#endif
 
 // SYNTHETIC: GAMEMD 0x005D37C0 SYMBOL
 // _$E2

@@ -1809,6 +1809,58 @@ class BlitTranslucentWriteAlpha : public Blitter {
 		T const * TranslateTable;
 };
 
+#ifdef RA2_SDL
+
+// Copies the nonzero pixels of the span; the count runs as an unsigned register does.
+template <>
+inline void BlitTrans<unsigned char>::BlitForward(void * dest, void const * source, int len, int z_min, void *z_buff, void *a_buff, int alpha_level, int warp_offset) const
+{
+	unsigned char const * src = (unsigned char const *)source;
+	unsigned char * dst = (unsigned char *)dest;
+	for (unsigned int count = (unsigned int)len + 1; --count != 0; src++, dst++) {
+		if (*src != 0) *dst = *src;
+	}
+}
+
+template <>
+inline void BlitTransXlat<unsigned short>::BlitForward(void * dest, void const * source, int len, int z_min, void *z_buff, void *a_buff, int alpha_level, int warp_offset) const
+{
+	unsigned char const * src = (unsigned char const *)source;
+	unsigned short * dst = (unsigned short *)dest;
+	for (unsigned int count = (unsigned int)len + 1; --count != 0; src++, dst++) {
+		if (*src != 0) *dst = TranslateTable[*src];
+	}
+}
+
+// Draws one pixel fewer than the length, as the original's count test comes first.
+template <>
+inline void BlitTransRemapXlat<unsigned short>::BlitForward(void * dest, void const * source, int len, int z_min, void *z_buff, void *a_buff, int alpha_level, int warp_offset) const
+{
+	unsigned char const * src = (unsigned char const *)source;
+	unsigned short * dst = (unsigned short *)dest;
+	for (unsigned int count = (unsigned int)len; --count != 0; src++, dst++) {
+		if (*src != 0) *dst = TranslateTable[RemapTable[*src]];
+	}
+}
+
+// Blends at least one pixel, as the original tests the count after the first.
+template <>
+inline void BlitTransLucent50<unsigned short>::BlitForward(void * dest, void const * source, int length, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset) const
+{
+	unsigned char const * src = (unsigned char const *)source;
+	unsigned short * dst = (unsigned short *)dest;
+	unsigned int mask = Mask;
+	do {
+		unsigned int color = *src++;
+		if (color != 0) {
+			*dst = (unsigned short)(((TranslateTable[color] >> 1) & mask) + ((*dst >> 1) & mask));
+		}
+		dst++;
+	} while (--length > 0);
+}
+
+#else
+
 #if defined(_MSC_VER)
 
 #pragma optimize("", off)
@@ -1964,3 +2016,5 @@ again:
 #endif
 
 #pragma optimize("", on)
+
+#endif

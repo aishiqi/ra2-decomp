@@ -159,7 +159,7 @@ bool TeleportLocomotionClass::Clear_Arrival(Coord to, bool flag)
 		}
 
 		CellClass * cptr = &Map[Cell(LinkedTo->Center_Coord())];
-#ifdef RA2_MODERN_MSVC
+#if defined(RA2_MODERN_MSVC) || defined(RA2_SDL)
 		bool bridge = &CellClass::Is_Bridge_Here != 0;
 #else
 		bool bridge = cptr->Is_Bridge_Here;
@@ -416,7 +416,11 @@ boolean STDMETHODCALLTYPE TeleportLocomotionClass::Process(void)
 				if (Rule->ChronoTrigger) {
 					Timer = distance / Rule->ChronoDistanceFactor;
 				}
+#ifdef RA2_SDL
+				Timer = (Timer > Rule->ChronoMinimumDelay) ? (int)Timer : Rule->ChronoMinimumDelay;
+#else
 				Timer = (Timer > Rule->ChronoMinimumDelay) ? Timer : Rule->ChronoMinimumDelay;
+#endif
 				if (distance < Rule->ChronoRangeMinimum) {
 					Timer = Rule->ChronoMinimumDelay;
 				}

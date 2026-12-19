@@ -165,7 +165,9 @@ extern Wstring g_NickName;
 extern unsigned char DAT_00A8F900;
 extern char DAT_00B77CE8[];
 extern int DAT_00B75F5C;
+#ifndef RA2_SDL
 extern LPDIRECTDRAW DirectDrawObject;
+#endif
 #include "dbgprint.h"
 rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name);
 
@@ -552,6 +554,7 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 		}
 
 		field_player_video_memory[3] = digit;
+#ifndef RA2_SDL
 		if (statsid == house && DirectDrawObject != NULL) {
 			DDCAPS video_capabilities;
 			video_capabilities.dwSize = sizeof(video_capabilities);
@@ -564,6 +567,9 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 		} else {
 			stats.Add_Field(field_player_video_memory, -1);
 		}
+#else
+		stats.Add_Field(field_player_video_memory, -1);
+#endif
 	}
 
 	packet = stats.Create_Comms_Packet(packet_size);

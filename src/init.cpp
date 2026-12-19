@@ -51,6 +51,10 @@
 #include "dialog.h"
 #include "draw.h"
 #include "dsaudio.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#include "menu/menu_api.h"
+#endif
 #include "dsurface.h"
 #include "egos.h"
 #include "empulse.h"
@@ -177,6 +181,7 @@
 extern int VideoModeWidth;
 extern int VideoModeHeight;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052B9B0
 void __fastcall FUN_0052B9B0(HWND dialog)
 {
@@ -193,6 +198,11 @@ void __fastcall FUN_0052B9B0(HWND dialog)
 		}
 	}
 }
+#else
+void __fastcall FUN_0052B9B0(HWND)
+{
+}
+#endif
 
 void __cdecl DebugString(char const * format, ...);
 extern unsigned char DAT_00A8E960;
@@ -521,7 +531,11 @@ bool Init_Rules(void)
 	if (Rules.Count() == 1) {
 		RuleINI = Rules[0];
 	} else {
+#ifndef RA2_SDL
 		int rules_choice = DialogBoxParam(ProgramInstance, MAKEINTRESOURCE(147), MainWindow, (DLGPROC)Rules_Choice_Dialog_Proc, (LPARAM)&Rules);
+#else
+		int rules_choice = 0;
+#endif
 		if (rules_choice == -1) {
 			rules_choice = 0;
 		}
@@ -574,6 +588,7 @@ bool Init_Rules(void)
 	return true;
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052D430
 BOOL CALLBACK Rules_Choice_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -623,7 +638,14 @@ BOOL CALLBACK Rules_Choice_Dialog_Proc(HWND window, UINT message, WPARAM wparam,
 
 	return(0);
 }
+#else
+BOOL CALLBACK Rules_Choice_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052D5B0
 BOOL CALLBACK Pick_Protocol_Dialog(HWND window, UINT message, WPARAM wparam, LPARAM           )
 {
@@ -646,6 +668,12 @@ BOOL CALLBACK Pick_Protocol_Dialog(HWND window, UINT message, WPARAM wparam, LPA
 	}
 	return(FALSE);
 }
+#else
+BOOL CALLBACK Pick_Protocol_Dialog(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 // FUNCTION: GAMEMD 0x0052D610
 void FUN_0052D610(void)
@@ -666,6 +694,7 @@ namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052D640
 BOOL CALLBACK Single_Player_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -718,7 +747,14 @@ BOOL CALLBACK Single_Player_Dialog_Proc(HWND window, UINT message, WPARAM wparam
 	}
 	return(0);
 }
+#else
+BOOL CALLBACK Single_Player_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052D790
 BOOL CALLBACK FUN_0052D790(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -760,9 +796,16 @@ BOOL CALLBACK FUN_0052D790(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	}
 	return(0);
 }
+#else
+BOOL CALLBACK FUN_0052D790(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 extern int DAT_00825C80;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052D870
 BOOL CALLBACK Movie_List_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -820,6 +863,12 @@ BOOL CALLBACK Movie_List_Dialog_Proc(HWND window, UINT message, WPARAM wparam, L
 	}
 	return(0);
 }
+#else
+BOOL CALLBACK Movie_List_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 struct CampaignPick {
 	int Choice;
@@ -889,6 +938,9 @@ static void Cheat_Disable(void)
 
 static CampaignType Choose_Campaign(void)
 {
+#ifdef RA2_SDL
+	return((CampaignType)RA2Menu_Choose_Campaign());
+#endif
 	CampaignPick pick;
 	pick.Done = false;
 	pick.Choice = -1;
@@ -906,7 +958,9 @@ static CampaignType Choose_Campaign(void)
 	DAT_00A8F7A8 = 0;
 	HWND dialog = UI::BeginDialog(0x94, Campaign_Choice_Dialog_Proc, 0);
 	if (dialog != NULL) {
+#ifndef RA2_SDL
 		SetWindowLong(dialog, DWL_USER, (LONG)&pick);
+#endif
 		Center_Window_Within_Window(dialog, MainWindow);
 		OwnerDraw::Display_Dialog(dialog);
 		while (!pick.Done && UI::Updated() != true) {
@@ -1469,6 +1523,7 @@ restart:
 	return(true);
 }
 
+#ifndef RA2_SDL
 static inline HWND Child_At(HWND window, LPARAM lparam)
 {
 	POINT pt = { LOWORD(lparam), HIWORD(lparam) };
@@ -1478,7 +1533,9 @@ static inline HWND Child_At(HWND window, LPARAM lparam)
 	pt.y -= rect.top;
 	return ChildWindowFromPointEx(window, pt, CWP_SKIPINVISIBLE);
 }
+#endif
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0052EC00
 BOOL CALLBACK Campaign_Choice_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -1701,6 +1758,12 @@ BOOL CALLBACK Campaign_Choice_Dialog_Proc(HWND window, UINT message, WPARAM wpar
 	}
 	return(0);
 }
+#else
+BOOL CALLBACK Campaign_Choice_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 extern CCINIClass RA2MDINI;
 
@@ -2406,7 +2469,11 @@ void FUN_005312A0(void)
 	}
 
 	RECT client;
+#ifndef RA2_SDL
 	GetClientRect(MainWindow, &client);
+#else
+	RA2_Window_Client_Rect(&client);
+#endif
 	Rect bounds(0, 0, client.right - client.left, client.bottom - client.top);
 	if (shp != NULL) {
 		Point2D pt((bounds.Width - shp->Get_Width()) / 2, (bounds.Height - shp->Get_Height()) / 2);
@@ -2515,6 +2582,7 @@ char DAT_00A8F420[128];
 char DAT_00A8F520[128];
 char DAT_00A8F394[128];
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00531A00
 BOOL CALLBACK Version_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2576,6 +2644,12 @@ BOOL CALLBACK Version_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPAR
 	}
 	return(FALSE);
 }
+#else
+BOOL CALLBACK Version_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 
 namespace UI {
@@ -2589,9 +2663,15 @@ void Version_Dialog(void)
 	HWND dialog;
 	int res = 0;
 
+#ifdef RA2_SDL
+	RA2Menu_Version_Dialog();
+	return;
+#endif
 	dialog = UI::BeginDialog(0xD4, (DLGPROC)Version_Dialog_Proc, 0);
 	if (dialog != NULL) {
+#ifndef RA2_SDL
 		SetWindowLong(dialog, DWL_USER, (LONG)&res);
+#endif
 		OwnerDraw::Display_Dialog(dialog);
 
 		while (res == 0) {
@@ -2646,12 +2726,19 @@ int Main_Menu(unsigned int timeout)
 
 	CD::Set_Required_Disk(DISK_ANY);
 
+#ifdef RA2_SDL
+	return(RA2Menu_Main_Menu(Cheat_Key_Process));
+#endif
 	dialog = UI::BeginDialog(0xE2, (DLGPROC)Main_Menu_Dialog_Proc, 0);
 	if (dialog != NULL) {
+#ifndef RA2_SDL
 		SetWindowLong(dialog, DWL_USER, (LONG)&retval);
+#endif
 		Center_Window_Within_Window(dialog, MainWindow);
 		OwnerDraw::Display_Dialog(dialog);
+#ifndef RA2_SDL
 		SetFocus(MainWindow);
+#endif
 
 		FUN_0052B9B0(dialog);
 
@@ -2681,10 +2768,13 @@ int Main_Menu(unsigned int timeout)
 		retval = 7;
 	}
 
+#ifndef RA2_SDL
 	SetFocus(MainWindow);
+#endif
 	return(retval);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00531F60
 BOOL CALLBACK Main_Menu_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2722,6 +2812,12 @@ BOOL CALLBACK Main_Menu_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LP
 	}
 	return(FALSE);
 }
+#else
+BOOL CALLBACK Main_Menu_Dialog_Proc(HWND, UINT, WPARAM, LPARAM)
+{
+	return(FALSE);
+}
+#endif
 
 // FUNCTION: GAMEMD 0x00532100
 void Title_Screen_Restore(bool force)
@@ -4049,13 +4145,22 @@ class ScreenCaptureCommandClass : public CommandClass
 		{
 			RECT win_rect;
 			
+#ifndef RA2_SDL
 			if (GetClientRect(MainWindow, &win_rect)) {
+#else
+			RA2_Window_Client_Rect(&win_rect);
+			{
+#endif
 			
 				POINT upper_left;
 				upper_left.x = win_rect.left;
 				upper_left.y = win_rect.top;
 			
+#ifndef RA2_SDL
 				if (!ClientToScreen(MainWindow, &upper_left)) {
+#else
+				if (false) {
+#endif
 					return;
 				}
 			
@@ -4063,7 +4168,11 @@ class ScreenCaptureCommandClass : public CommandClass
 				lower_right.x = win_rect.right;
 				lower_right.y = win_rect.bottom;
 			
+#ifndef RA2_SDL
 				if (!ClientToScreen(MainWindow, &lower_right)) {
+#else
+				if (false) {
+#endif
 					return;
 				}
 			
@@ -4927,7 +5036,9 @@ ThemeType Fetch_Main_Menu_Theme(void)
 	return(Theme.From_Name("INTRO"));
 }
 
+#ifndef RA2_SDL
 extern IDirectDraw * DirectDrawObject;
+#endif
 extern int DAT_00825C8C;
 int FUN_004E6190(void);
 int Get_RDTSC_CPU_Speed(void);
@@ -4991,6 +5102,7 @@ int Get_Performance_Profile(void)
 
 		unsigned int vram = 4;
 		vram_rating = 5;
+#ifndef RA2_SDL
 		if (DirectDrawObject != NULL) {
 			DDCAPS_DX3 caps;
 			caps.dwSize = 0x13C;
@@ -5002,6 +5114,9 @@ int Get_Performance_Profile(void)
 				vram = (total + 0xFFFFF) >> 20;
 			}
 		}
+#else
+		vram = (GetVideoMemory() + 0xFFFFF) >> 20;
+#endif
 		if (vram >= 32) {
 			vram_rating = 10;
 		} else if (vram >= 16) {

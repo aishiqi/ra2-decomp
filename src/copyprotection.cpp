@@ -19,6 +19,7 @@ static const UINT LauncherMessageID = 0xBEEF;
 
 bool __fastcall CheckVersion(void);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x0049F5C0
 // CopyProtection::IsLauncherRunning
 bool IsLauncherRunning(void)
@@ -85,6 +86,29 @@ void __fastcall DispatchLauncherMessage(MSG *msg)
 	}
 }
 
+#else
+bool IsLauncherRunning(void)
+{
+	DebugString("COPYPROTECTION - Checking if launcher is running\n");
+	DebugString("result was %d\n", true);
+	return true;
+}
+
+bool NotifyLauncher(void)
+{
+	static char _message[] = "UIDATA,3DDATA,MAPS";
+
+	DebugString("COPYPROTECTION - Notify launcher\n");
+	LauncherMessage = _message;
+	DebugString("Launcher notified.\n");
+	return true;
+}
+
+void __fastcall DispatchLauncherMessage(MSG *)
+{
+}
+#endif
+
 // FUNCTION: GAMEMD 0x0049F7A0
 // CopyProtection::CheckProtectedData
 bool CheckProtectedData(void)
@@ -103,7 +127,9 @@ void ShutDown(void)
 {
 	DebugString("COPYPROTECTION - Shutdown\n");
 	if (LauncherMessage) {
+#ifndef RA2_SDL
 		UnmapViewOfFile(LauncherMessage);
+#endif
 		LauncherMessage = NULL;
 	}
 	HKEY key;

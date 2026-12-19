@@ -376,7 +376,11 @@ void TeamClass::AI(void)
 		TeamMissionClass mission = Script->Get_Current_Mission();
 
 		#define INVOKE(e) case TMISSION_ ## e: TMission_ ## e (&mission, is_next); break;
+#ifdef RA2_SDL
+		#define INVOKE_YR(n, e) case n: TMission_ ## e (&mission, is_next); break;
+#else
 		#define INVOKE_YR(n, e) case (TeamMissionType)n: TMission_ ## e (&mission, is_next); break;
+#endif
 
 		switch (mission.Mission) {
 			INVOKE(UNLOAD_TRUCK);
@@ -2033,7 +2037,11 @@ void TeamClass::TMission_FORCE_FACING(TeamMissionClass * mission, bool)
 			is_complete = false;
 		} else {
 			if (unit->PrimaryFacing.Current() != mission->Data.Facing) {
+#ifdef RA2_SDL
+				unit->Locomotion->Do_Turn((DirStruct &)(DirType const &)DirType(mission->Data.Facing));
+#else
 				unit->Locomotion->Do_Turn((DirStruct &)DirType(mission->Data.Facing));
+#endif
 			}
 		}
 		unit = unit->Member;

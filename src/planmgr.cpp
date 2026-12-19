@@ -3176,7 +3176,9 @@ int __fastcall FUN_0063CF10(TechnoClass * techno)
 }
 
 
+#ifndef RA2_SDL
 extern "C" __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
+#endif
 bool DAT_00836880[16] = {
 	true, true, true, true, false, false, false, false, true, true, true, true, false, false, false, false,
 };

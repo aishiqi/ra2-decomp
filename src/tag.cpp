@@ -279,7 +279,11 @@ void TagClass::Set_Position(Cell cell)
 }
 
 // FUNCTION: GAMEMD 0x006E5570
+#ifdef RA2_SDL
+void TagClass::Init(int)
+#else
 void TagClass::Init(void)
+#endif
 {
 	while (Tags.Count() > 0) {
 		delete Tags[0];

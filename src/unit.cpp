@@ -813,7 +813,11 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 		case RADIO_BACKUP_NOW:
 			BASECLASS::Receive_Message(from, message, param);
 			if (!IsRotating && PrimaryFacing.Current() != DIR_E) {
+#ifdef RA2_SDL
+				Locomotion->Do_Turn((DirStruct &)(DirType const &)DirType(DIR_E));
+#else
 				Locomotion->Do_Turn((DirStruct &)DirType(DIR_E));
+#endif
 			} else {
 				if (!Locomotion->Is_Moving()) {
 					TechnoClass * whom = FUN_0065AD30(0);
@@ -1402,7 +1406,11 @@ bool UnitClass::Try_To_Deploy(void)
 				Dir256 dfacing = Class->DeploysInto->Deploy_Facing();
 				if (PrimaryFacing.Current().As_Dir256() != dfacing) {
 					if (!Locomotion->Is_Moving_Now()) {
+#ifdef RA2_SDL
+						Locomotion->Do_Turn((DirStruct &)(DirType const &)DirType(dfacing));
+#else
 						Locomotion->Do_Turn((DirStruct &)DirType(dfacing));
+#endif
 					}
 					Transmit_Message(RADIO_OVER_OUT);
 					IsDeploying = true;
@@ -2523,7 +2531,11 @@ int UnitClass::Do_MISSION_UNLOAD(void)
 					if (passengers == 1) NonPassengerCount = 0;
 					else NonPassengerCount = 1;
 				}
+#ifdef RA2_SDL
+				Locomotion->Do_Turn((DirStruct &)(DirType const &)DirType(facing));
+#else
 				Locomotion->Do_Turn((DirStruct &)DirType(facing));
+#endif
 				Status = MANEUVERING;
 				return(1);
 			}
@@ -2652,7 +2664,11 @@ int UnitClass::Do_MISSION_UNLOAD(void)
 		return(1);
 	}
 	if (PrimaryFacing.Current().As_Dir256() != DIR_E) {
+#ifdef RA2_SDL
+		if (!IsRotating) Locomotion->Do_Turn((DirStruct &)(DirType const &)DirType(DIR_E));
+#else
 		if (!IsRotating) Locomotion->Do_Turn((DirStruct &)DirType(DIR_E));
+#endif
 		return(5);
 	}
 	if (!IsDumping) {

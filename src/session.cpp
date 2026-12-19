@@ -2015,6 +2015,10 @@ void SessionClass::FUN_0069BD60(void)
 
 	memset(used, 0, sizeof(used));
 
+#ifdef RA2_SDL
+	int i;
+#endif
+#line 3436 "D:\\ra2mdpost\\Session.CPP"
 	for (i = 0; i < ordered.Count(); i++) {
 		if (!used[i]) {
 			IPXAddressClass address = ordered[i]->Address;

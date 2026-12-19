@@ -34,7 +34,9 @@
 #include <stddef.h>
 #include "stringtable.h"
 
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
 // SYNTHETIC: GAMEMD 0x005FA0D0 SYMBOL
 // _$E2
@@ -485,6 +487,7 @@ namespace UI {
 bool __fastcall Command_Allows_Modified_Key(CommandClass const * command, int key);
 bool __fastcall Command_Allows_Key(int key);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005FB320
 BOOL CALLBACK Hotkey_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -719,6 +722,7 @@ bool OptionsClass::Hotkey_Dialog(void)
 	}
 	return(true);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005FBF70
 int OptionsClass::Get_Scroll_Method(void) const
@@ -754,6 +758,7 @@ all_done:
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005FC000
 void OptionsClass::Fill_Movie_List(HWND list)
 {
@@ -788,6 +793,7 @@ void OptionsClass::Fill_Movie_List(HWND list)
 		}
 	}
 }
+#endif
 
 // TEMPLATE: GAMEMD 0x005FC120
 // ?Binary_Search@@YIPAUNodeElement@?$IndexClass@HPBVCommandClass@@@@PAU12@HABU12@@Z

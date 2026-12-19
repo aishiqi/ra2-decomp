@@ -22,10 +22,12 @@ class DSurface : public XSurface
 
 		DSurface(int width, int height, unsigned char system_memory = false, bool device_3d = false);
 
+#ifndef RA2_SDL
 		DSurface(LPDIRECTDRAWSURFACE surfaceptr);
 
 		HDC GetDC(void);
 		int ReleaseDC(HDC hdc);
+#endif
 
 		static DSurface * Create_Primary(DSurface ** backsurface1=NULL);
 
@@ -59,7 +61,12 @@ class DSurface : public XSurface
 
 		virtual bool Can_Blit(void) const;
 
+#ifndef RA2_SDL
 		LPDIRECTDRAWSURFACE Get_DD_Surface(void) { return(SurfacePtr); }
+#else
+		void * Get_Pixels(void) const { return(SurfacePtr); }
+		bool Is_Primary(void) const { return(IsPrimary); }
+#endif
 
 		static Rect ViewBounds;
 		static DSurface * Composite;
@@ -105,12 +112,17 @@ class DSurface : public XSurface
 
 		mutable bool IsVideoRam;
 
+#ifndef RA2_SDL
 		LPDIRECTDRAWSURFACE SurfacePtr;
 		DDSURFACEDESC * Description;
 
 		static LPDIRECTDRAWCLIPPER Clipper;
 
 		static DDPIXELFORMAT PixelFormat;
+#else
+		void * SurfacePtr;
+		int Pitch;
+#endif
 
 	public:
 

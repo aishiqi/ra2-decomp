@@ -23,11 +23,14 @@ bool DAT_00B0B800 = false;
 extern int FUN_00407000(void);
 
 namespace UI {
+#ifndef RA2_SDL
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
+#endif
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006B6230
 void SoundControlsClass::Dialog(void)
 {
@@ -229,3 +232,4 @@ BOOL CALLBACK SoundControlsClass::Sound_Option_Dialog_Func(HWND window, UINT mes
 
 	return(rc);
 }
+#endif

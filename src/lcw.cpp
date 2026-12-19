@@ -106,6 +106,121 @@ int LCW_Comp(void const * source, void * dest, int datasize)
 	end_of_data = end_of_data;
 #endif
 
+#ifdef RA2_SDL
+	unsigned char * a_end = (unsigned char *)source + datasize;
+	unsigned char * a_src = (unsigned char *)source;
+	unsigned char * a_dst = (unsigned char *)dest;
+	unsigned char * a_scan;
+	unsigned char * a_lenoff;
+	unsigned char * a_ndest;
+	unsigned char * a_match = NULL;
+	unsigned char * a_save;
+	unsigned int a_count;
+	unsigned int a_left;
+	unsigned char a_val;
+	int a_inlen = 1;
+
+	a_lenoff = a_dst;
+	*a_dst++ = 0x81;
+	*a_dst++ = *a_src++;
+
+lcw_loopstart:
+	a_ndest = a_dst;
+	a_scan = (unsigned char *)source;
+	a_count = 1;
+
+lcw_searchloop:
+	a_val = *a_src;
+	if (a_val == a_src[64]) {
+		unsigned char * p = a_src;
+		for (a_left = (unsigned int)(a_end - p); a_left != 0;) {
+			a_left--;
+			if (*p++ != a_val) break;
+		}
+		p--;
+		unsigned int run = (unsigned int)(p - a_src);
+		if (run >= 65) {
+			a_inlen = 0;
+			a_src = p;
+			a_ndest[0] = 0xFE;
+			a_ndest[1] = (unsigned char)run;
+			a_ndest[2] = (unsigned char)(run >> 8);
+			a_ndest[3] = a_val;
+			a_ndest += 4;
+			goto lcw_searchloop;
+		}
+	}
+
+lcw_oploop:
+	a_left = (unsigned int)(a_src - a_scan);
+	if (a_left == 0) goto lcw_searchdone;
+	{
+		bool found = false;
+		while (a_left != 0) {
+			a_left--;
+			if (*a_scan++ == a_val) {
+				found = true;
+				break;
+			}
+		}
+		if (!found) goto lcw_searchdone;
+	}
+	if (a_src[(int)a_count - 1] != a_scan[(int)a_count - 2]) goto lcw_oploop;
+	{
+		unsigned char * p = a_src;
+		unsigned char * q = a_scan - 1;
+		bool equal = true;
+		a_save = a_scan;
+		for (a_left = (unsigned int)(a_end - a_src); a_left != 0;) {
+			a_left--;
+			equal = (*p++ == *q++);
+			if (!equal) break;
+		}
+		if (equal) q++;
+		unsigned int length = (unsigned int)(q - a_save);
+		if (length < a_count) goto lcw_searchloop;
+		a_count = length;
+		a_match = a_save - 1;
+		goto lcw_searchloop;
+	}
+
+lcw_searchdone:
+	a_dst = a_ndest;
+	if (a_count <= 2) {
+		if (a_inlen == 0 || *a_lenoff == 0xBF) {
+			a_lenoff = a_dst;
+			*a_dst++ = 0x80;
+		}
+		(*a_lenoff)++;
+		*a_dst++ = *a_src++;
+		a_inlen = 1;
+	} else {
+		unsigned int offset = (unsigned int)(a_src - a_match);
+		if (a_count <= 10 && offset <= 0xFFF) {
+			a_dst[0] = (unsigned char)((unsigned char)(offset >> 8) + (unsigned char)(((unsigned char)a_count - 3) << 4));
+			a_dst[1] = (unsigned char)offset;
+		} else {
+			if (a_count <= 64) {
+				*a_dst++ = (unsigned char)(((unsigned char)a_count - 3) | 0xC0);
+			} else {
+				a_dst[0] = 0xFF;
+				a_dst[1] = (unsigned char)a_count;
+				a_dst[2] = (unsigned char)(a_count >> 8);
+				a_dst += 3;
+			}
+			offset = (unsigned int)(a_match - (unsigned char *)source);
+			a_dst[0] = (unsigned char)offset;
+			a_dst[1] = (unsigned char)(offset >> 8);
+		}
+		a_dst += 2;
+		a_src += a_count;
+		a_inlen = 0;
+	}
+	if (a_src < a_end) goto lcw_loopstart;
+
+	*a_dst++ = 0x80;
+	retval = (int)(a_dst - (unsigned char *)dest);
+#else
 	__asm {
 		cld
 		mov	edi,[dest]
@@ -307,6 +422,8 @@ outofhere:
 		sub	eax,[a1stdest]
 		mov	[retval],eax
 	}
+
+#endif
 
 	return(retval);
 }

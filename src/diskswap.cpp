@@ -13,6 +13,9 @@
 #include "timer.h"
 #include "win.h"
 #include <stdio.h>
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 // FUNCTION: GAMEMD 0x004A80D0
 DiskID DiskSwap::Get_Disk_ID(int cd_drive, int timeout)
@@ -154,7 +157,11 @@ bool DiskSwap::Swap(DiskID disk)
 	char str[256];
 
 	sprintf(str, "Please insert disk %d", disk);
+#ifdef RA2_SDL
+	if (RA2_Message_Box(NULL, str, "Hey!", MB_OKCANCEL) == IDOK) {
+#else
 	if (MessageBox(NULL, str, "Hey!", MB_OKCANCEL) == IDOK) {
+#endif
 		return(true);
 	}
 	return(false);

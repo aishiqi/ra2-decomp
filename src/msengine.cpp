@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "msengine.h"
 #include "_surface.h"
 #include "_xmouse.h"
@@ -244,8 +247,14 @@ void MSEngine::Blit_All(Surface * surface)
 
 	if (RectCount > 0) {
 
+#ifdef RA2_SDL
+		RA2_Window_Client_Rect((LPRECT)&client_rect);
+#else
 		GetClientRect(MainWindow, (LPRECT)&client_rect);
+#endif
+#ifndef RA2_SDL
 		ClientToScreen(MainWindow, (LPPOINT)&client_rect.left);
+#endif
 
 		if (MouseCursor) {
 			MouseCursor->Draw_Mouse(surface);
@@ -273,8 +282,14 @@ void MSEngine::Blit_Rect(Surface * surface, Rect const & rect)
 
 	if (rect.Is_Valid()) {
 
+#ifdef RA2_SDL
+		RA2_Window_Client_Rect((LPRECT)&client_rect);
+#else
 		GetClientRect(MainWindow, (LPRECT)&client_rect);
+#endif
+#ifndef RA2_SDL
 		ClientToScreen(MainWindow, (LPPOINT)&client_rect.left);
+#endif
 
 		if (MouseCursor) {
 			MouseCursor->Draw_Mouse(surface);

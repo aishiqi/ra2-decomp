@@ -1091,7 +1091,11 @@ Matrix3DStruct STDMETHODCALLTYPE JumpjetLocomotionClass::Draw_Matrix(int * key)
 		m2.Rotate_X(LinkedTo->AngleRotatedSideways);
 		m2.Rotate_Y(LinkedTo->AngleRotatedForwards);
 
+#ifdef RA2_SDL
+		return((Matrix3DStruct &)(Matrix3D const &)((m1 * BASECLASS::Draw_Matrix(key)) * m2));
+#else
 		return((Matrix3DStruct &)((m1 * BASECLASS::Draw_Matrix(key)) * m2));
+#endif
 	}
 
 	return(BASECLASS::Draw_Matrix(key));

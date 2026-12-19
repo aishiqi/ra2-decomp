@@ -386,7 +386,11 @@ void WalkLocomotionClass::Movement_AI(bool first_pass)
 						IsReallyMoving = true;
 						if (!LinkedTo->IsActive) return;
 
+#ifdef RA2_SDL
+						Do_Turn((DirStruct &)(DirType const &)::Direction(LinkedTo->Center_Coord(), HeadToCoord));
+#else
 						Do_Turn((DirStruct &)::Direction(LinkedTo->Center_Coord(), HeadToCoord));
+#endif
 						LinkedTo->Set_Speed(1.0);
 					} else {
 						LinkedTo->Set_Speed(0.0);

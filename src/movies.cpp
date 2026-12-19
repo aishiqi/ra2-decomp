@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "movies.h"
 #include "multiplayer.h"
 #include "_map.h"
@@ -94,8 +97,14 @@ void Movie_Blit_To_Screen(void)
 	RECT rect;
 
 	if (!Get_Option(OPTION_NO_BUFFER)) {
+#ifdef RA2_SDL
+		RA2_Window_Client_Rect(&rect);
+#else
 		GetClientRect(MainWindow, &rect);
+#endif
+#ifndef RA2_SDL
 		ClientToScreen(MainWindow, (LPPOINT)&rect);
+#endif
 
 		Rect area;
 		area.Set(rect.left + CurrentVQ->StretchRect.X, rect.top + CurrentVQ->StretchRect.Y,
@@ -128,8 +137,14 @@ void Movie_Blit_Subtitled(void)
 			HiddenSurface->Blit_From(dest, *sub, src, true, true);
 		}
 
+#ifdef RA2_SDL
+		RA2_Window_Client_Rect(&rect);
+#else
 		GetClientRect(MainWindow, &rect);
+#endif
+#ifndef RA2_SDL
 		ClientToScreen(MainWindow, (LPPOINT)&rect);
+#endif
 
 		Rect area;
 		area.Set(rect.left + CurrentVQ->StretchRect.X, rect.top + CurrentVQ->StretchRect.Y,

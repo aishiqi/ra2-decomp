@@ -320,6 +320,9 @@ int FirewallHelperClass::Detect(bool * detected)
 		behavior = 4;
 	}
 
+#ifdef RA2_SDL
+	int i;
+#endif
 	int try_again;
 	for (try_again = 0; try_again < 3; try_again++) {
 		memset(source_ports, 0, sizeof(source_ports));

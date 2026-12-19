@@ -10,7 +10,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
+#ifndef RA2_SDL
 #include <dsound.h>
+#endif
 
 #define vNO_ERROR 0
 #define ERROR_CODE_FAIL 0x80040000
@@ -156,5 +158,7 @@ extern AudioAttribs * AudioFadeAttribs;
 extern AudioAttribs * AudioGroupAttribs1;
 
 extern AudioSystemMaster * AudioSystemDSD;
+#ifndef RA2_SDL
 extern LPDIRECTSOUND AUD_sound_object;
 extern LPDIRECTSOUNDBUFFER AUD_primary_buffer;
+#endif

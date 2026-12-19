@@ -72,6 +72,9 @@ struct MessageRecord {
 };
 
 #include "dbgprint.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 DWORD WINAPI Audio_File_Thread(StreamerThreadData * data);
 void __fastcall Audio_File_Shutdown(void);
@@ -359,7 +362,11 @@ int __fastcall Peek_Windows_Message(MSG * msg, HWND window, unsigned int filter_
 	POINT pt;
 
 	if (DAT_00AA0444 == 1 && MouseCursor) {
+#ifndef RA2_SDL
 		GetCursorPos(&pt);
+#else
+		RA2_Get_Cursor_Pos(&pt);
+#endif
 		DAT_00AA0434 = pt.x;
 		DAT_00AA0438 = pt.y;
 		MouseCursor->Convert_Coordinate(DAT_00AA0434, DAT_00AA0438);
@@ -380,6 +387,7 @@ int __fastcall Peek_Windows_Message(MSG * msg, HWND window, unsigned int filter_
 
 top:
 	if (DAT_00AA0444 == 2) {
+#ifndef RA2_SDL
 		while (PeekMessageA(msg, 0, 0, 0, 1)) {
 			if (msg->message == WM_KEYDOWN && msg->wParam == VK_ESCAPE) {
 				Audio_File_Close_Stream();
@@ -387,6 +395,15 @@ top:
 			}
 			if (msg->message == WM_PAINT) DispatchMessageA(msg);
 		}
+#else
+		while (RA2_Peek_Message(msg, 0, 0, 0, true)) {
+			if (msg->message == WM_KEYDOWN && msg->wParam == VK_ESCAPE) {
+				Audio_File_Close_Stream();
+				goto top;
+			}
+			if (msg->message == WM_PAINT) RA2_Dispatch_Message(msg);
+		}
+#endif
 		for (;;) {
 			if (!DAT_00AA0478) {
 				unsigned int avail = STM_AccessTotalBytes(DAT_00AA0464);
@@ -420,13 +437,21 @@ top:
 			}
 		}
 	} else {
+#ifndef RA2_SDL
 		result = PeekMessageA(msg, window, filter_min, filter_max, remove);
+#else
+		result = RA2_Peek_Message(msg, window, filter_min, filter_max, remove != 0);
+#endif
 	}
 
 	if (DAT_00AA0444 == 1 && result) {
 		int index = Audio_File_Find((int)msg->hwnd);
 		if (index < 0) {
+#ifndef RA2_SDL
 			if (!remove) PeekMessageA(msg, window, filter_min, filter_max, 1);
+#else
+			if (!remove) RA2_Peek_Message(msg, window, filter_min, filter_max, true);
+#endif
 			goto top;
 		}
 		rec.message.Type = 0;
@@ -461,13 +486,21 @@ void __fastcall Set_Key_State(int key, bool up)
 // FUNCTION: GAMEMD 0x0053EC70
 short __fastcall FUN_0053EC70(int key)
 {
+#ifndef RA2_SDL
 	if (!DAT_00AA0444) return GetKeyState(key);
+#else
+	if (!DAT_00AA0444) return RA2_Get_Key_State(key);
+#endif
 	return DAT_00AA0168[key & 0xff];
 }
 
 // FUNCTION: GAMEMD 0x0053EC90
 short __fastcall FUN_0053EC90(int key)
 {
+#ifndef RA2_SDL
 	if (!DAT_00AA0444) return GetAsyncKeyState(key);
+#else
+	if (!DAT_00AA0444) return RA2_Get_Async_Key_State(key);
+#endif
 	return DAT_00AA0168[key & 0xff];
 }

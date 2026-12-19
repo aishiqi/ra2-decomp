@@ -28,10 +28,13 @@
 extern BOOL CALLBACK Game_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 extern BOOL CALLBACK Abort_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 extern void __fastcall Restate_Mission(ScenarioClass * scen);
+#ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+#endif
 
 extern int WestwoodOnline_Tournament;
 
+#ifndef RA2_SDL
 // SYNTHETIC: GAMEMD 0x004F0ED0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x004F0EF0 SYMBOL
@@ -96,6 +99,7 @@ void Game_Options_Dialog(void)
 
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 }
+#endif
 
 void Game_Options_On_INITDIALOG(HWND window);
 
@@ -105,6 +109,7 @@ char const * DAT_00823FD4[4] = {
 };
 namespace Game { namespace Network { extern int Tournament; } }
 
+#ifndef RA2_SDL
 static BOOL Game_Options_On_COMMAND(HWND window, WPARAM wparam)
 {
 	HWND handle;
@@ -334,11 +339,13 @@ int Abort_Dialog(void)
 	}
 	return rc;
 }
+#endif
 
 int DAT_00A8EE7C;
 int DAT_00A8EE80;
 extern void __fastcall FUN_00603E40(HWND dialog, int value);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004F18B0
 BOOL CALLBACK Abort_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -403,6 +410,7 @@ BOOL CALLBACK Abort_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM
 	}
 	return FALSE;
 }
+#endif
 
 // TEMPLATE: GAMEMD 0x004F1AA0
 // ?Add@?$QueueClass@VEventClass@@$0IA@@@QAEHABVEventClass@@@Z

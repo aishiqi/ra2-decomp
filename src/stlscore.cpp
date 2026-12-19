@@ -90,6 +90,7 @@ void STLScoreScreen::Present(void)
 	FUN_0072D350();
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006C8F10
 void __fastcall FUN_006C8F10(HWND dialog, int id, int seconds)
 {
@@ -109,12 +110,14 @@ void __fastcall FUN_006C8FA0(HWND dialog, int id, int value)
 	HWND item = GetDlgItem(dialog, id);
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
+#endif
 
 AudioController DAT_00B0BF28;
 int DAT_00B0BF64;
 extern HouseClass ** DAT_00A8022C;
 extern int DAT_00A80238;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006C8FF0
 int CALLBACK Score_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -199,3 +202,4 @@ int CALLBACK Score_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM 
 	}
 	return 0;
 }
+#endif

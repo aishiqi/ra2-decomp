@@ -88,9 +88,13 @@ int MultiplayerTeam::CountMembers(void)
 // FUNCTION: GAMEMD 0x005D8D10
 int MultiplayerTeam::AddToList(HWND list)
 {
+#ifdef RA2_SDL
+	return -1;
+#else
 	int item = SendMessage(list, CB_ADDSTRING, 0, (LPARAM)Title.text());
 	SendMessage(list, CB_SETITEMDATA, item, Index);
 	return item;
+#endif
 }
 
 // SYNTHETIC: GAMEMD 0x005D8D50

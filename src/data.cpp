@@ -5,7 +5,9 @@
 
 #define DIRECTDRAW_VERSION 0x0300
 #include "always.h"
+#ifndef RA2_SDL
 #include <d3d.h>
+#endif
 #include "data.h"
 #include "abuffer.h"
 #include "ccfile.h"
@@ -19,6 +21,7 @@
 
 HINSTANCE LanguageResources;
 
+#ifndef RA2_SDL
 extern LPDIRECTDRAW2 DAT_008A0E00;
 extern LPDIRECT3DDEVICE2 DAT_008A0DF8;
 #pragma comment(lib, "dxguid.lib")
@@ -30,6 +33,7 @@ static DWORD DAT_0081FC60[3] = {
 	DDSCAPS_VIDEOMEMORY | DDSCAPS_ZBUFFER,
 	DDSCAPS_VIDEOMEMORY | DDSCAPS_TEXTURE
 };
+#endif
 
 #include "texture3d.h"
 
@@ -39,6 +43,7 @@ extern Texture3D * DAT_008A0E0C;
 
 void * __fastcall Load_Cached_Or_Allocated_File_Wstring(Wstring const & name, bool * loaded);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004A3270
 Texture3D::Texture3D(int width, int height, int type)
 {
@@ -149,6 +154,27 @@ int Texture3D::FUN_004A33A0(unsigned short * pixels)
 
 	return((Surface->Unlock(NULL) != 0) ? 2 : 0);
 }
+#else
+Texture3D::Texture3D(int width, int height, int type)
+{
+	Type = type;
+	Width = width;
+	Height = height;
+	Surface = NULL;
+	Texture = NULL;
+}
+
+void Texture3D::FUN_004A3370(void)
+{
+	Surface = NULL;
+	Texture = NULL;
+}
+
+int Texture3D::FUN_004A33A0(unsigned short * pixels)
+{
+	return(-1);
+}
+#endif
 
 // FUNCTION: GAMEMD 0x004A35A0
 void Triangle3D::Set_Color(int a, int b, int c)
@@ -191,6 +217,7 @@ void Texture3DCache::FUN_004A3650(void)
 {
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x004A3660
 HRESULT Texture3DCache::Flush(LPDIRECTDRAWSURFACE target)
 {
@@ -245,6 +272,13 @@ HRESULT Texture3DCache::Flush(LPDIRECTDRAWSURFACE target)
 	}
 	return(result);
 }
+#else
+HRESULT Texture3DCache::Flush(void * target)
+{
+	Count = 0;
+	return(-1);
+}
+#endif
 
 // FUNCTION: GAMEMD 0x004A3840
 int Texture3DCache::Add(Triangle3D const & triangle)

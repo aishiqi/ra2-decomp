@@ -140,6 +140,9 @@
 #include <conio.h>
 #include <io.h>
 #include <cfloat>
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 
 // SYNTHETIC: GAMEMD 0x006BB050 SYMBOL
 // _$E2
@@ -338,11 +341,13 @@ void DirectDrawWrap::DisposeOfStuff(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x006BB990
 LONG Top_Level_Exception_Filter(EXCEPTION_POINTERS *e_info)
 {
 	return(Exception_Handler(e_info->ExceptionRecord->ExceptionCode, e_info));
 }
+#endif
 
 #include "bitfont.h"
 #include "filesystem.h"
@@ -683,11 +688,13 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 	}
 	Unsorted::AppMutex = ::CreateMutex(NULL, FALSE, "29e3bb2a-2f36-11d3-a72c-0090272fa661");
 	if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+#ifndef RA2_SDL
 		HWND main_wnd = ::FindWindow("29e3bb2a-2f36-11d3-a72c-0090272fa661", NULL);
 		if (main_wnd != NULL) {
 			::SetForegroundWindow(main_wnd);
 			::ShowWindow(main_wnd, SW_RESTORE);
 		}
+#endif
 		if (Unsorted::AppMutex != NULL) {
 			CloseHandle(Unsorted::AppMutex);
 			Unsorted::AppMutex = NULL;
@@ -763,12 +770,17 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 		atexit(Prog_End);
 		Start_Mouse_Thread();
 		if (!StringTable::LoadFile("ra2md.str")) {
+#ifndef RA2_SDL
 			MessageBoxA(NULL, "Unable to initialize 'ra2.csf', please reinstall Red Alert.\nKeine Initialisierung von 'ra2.csf' m\xf6glich. Bitte installieren Sie Red Alert erneut.\nInitialisation de 'ra2.csf' impossible. Veuillez r\xe9installer Red Alert.", "Red Alert 2", MB_ICONERROR);
+#else
+			RA2_Message_Box(NULL, "Unable to initialize 'ra2.csf', please reinstall Red Alert.\nKeine Initialisierung von 'ra2.csf' m\xf6glich. Bitte installieren Sie Red Alert erneut.\nInitialisation de 'ra2.csf' impossible. Veuillez r\xe9installer Red Alert.", "Red Alert 2", MB_ICONERROR);
+#endif
 			return(EXIT_SUCCESS);
 		}
 		if (!Init_Language_Resources(true)) {
 			return(EXIT_SUCCESS);
 		}
+#ifndef RA2_SDL
 		if (!GetSystemMetrics(SM_MOUSEPRESENT) || !GetSystemMetrics(SM_CMOUSEBUTTONS)) {
 			Wide_Message_Box(NULL, START_TEXT("TXT_MOUSE_REQUIRED", 0x7cf), START_TEXT("TXT_SHORT_TITLE", 0x7cf), MB_ICONERROR);
 			exit(EXIT_FAILURE);
@@ -778,6 +790,7 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 			Wide_Message_Box(NULL, buffer, START_TEXT("TXT_SHORT_TITLE", 0x7da), MB_ICONERROR);
 			exit(EXIT_FAILURE);
 		}
+#endif
 		RegisterActiveObject((IUnknown *)&Map, CLSID_TiberianSun, ACTIVEOBJECT_WEAK, &dwRegisterMap);
 		if (Options.ScreenWidth == -1 || Options.ScreenHeight == -1) {
 			if (WinVersion.Is_WinNTx() || GetVideoMemory() > 0x200000) {
@@ -875,7 +888,11 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 		Planning_Reset();
 		FUN_0052CB80();
 		if (DirectDrawWrap::DoSmth) {
+#ifndef RA2_SDL
 			if ((result = FUN_004C1600()) != DD_OK) {
+#else
+			if ((result = FUN_004C1600()) != 0) {
+#endif
 				FUN_004C19B0();
 				DirectDrawWrap::DoSmth = false;
 				Game::bDirect3DIsUseable = false;
@@ -887,7 +904,11 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 			Rect(0, 0, VisibleRect.Width - SidebarWidth, VisibleRect.Height),
 			Rect(0, 0, VisibleRect.Width - SidebarWidth, VisibleRect.Height),
 			Rect(0, 0, SidebarWidth, VisibleRect.Height), false);
+#ifndef RA2_SDL
 		if (DirectDrawWrap::DoSmth && (result = FUN_004C16A0()) != DD_OK) {
+#else
+		if (DirectDrawWrap::DoSmth && (result = FUN_004C16A0()) != 0) {
+#endif
 			FUN_004C19B0();
 			DirectDrawWrap::DoSmth = false;
 			Game::bDirect3DIsUseable = false;
@@ -922,7 +943,9 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 				DebugString("Main_Game\n");
 				Main_Game(argc, argv);
 			} __except(Exception_Handler(GetExceptionCode(), GetExceptionInformation())) {}
+#ifndef RA2_SDL
 			SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&Top_Level_Exception_Filter);
+#endif
 		}
 		Hide_Mouse();
 		HiddenSurface->Fill(0);
@@ -930,7 +953,11 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 		ReadyToQuit = 1;
 		Theme.Free_Themes();
 		Audio_Shutdown();
+#ifndef RA2_SDL
 		PostMessage(MainWindow, WM_DESTROY, 0, 0);
+#else
+		RA2_Post_Message(MainWindow, WM_DESTROY, 0, 0);
+#endif
 		do { Windows_Message_Handler(); } while (ReadyToQuit == 1);
 		retval = EXIT_SUCCESS;
 	}
@@ -1396,7 +1423,11 @@ void Emergency_Exit(void)
 {
 	ReadyToQuit = 1;
 
+#ifndef RA2_SDL
 	PostMessage(MainWindow, WM_DESTROY, 0, 0);
+#else
+	RA2_Post_Message(MainWindow, WM_DESTROY, 0, 0);
+#endif
 
 	while (MainWindow) {
 		Windows_Message_Handler();
@@ -1427,7 +1458,11 @@ void Emergency_Exit(void)
 		DAT_00B0BCF4 = false;
 	}
 
+#ifndef RA2_SDL
 	PostQuitMessage(EXIT_SUCCESS);
+#else
+	RA2_Post_Quit_Message(EXIT_SUCCESS);
+#endif
 
 	Shutdown_Network();
 

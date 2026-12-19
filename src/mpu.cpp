@@ -36,6 +36,9 @@ unsigned int Get_CPU_Rate(unsigned int & high)
 }
 
 #define ASM_RDTSC _asm _emit 0x0f _asm _emit 0x31
+#ifdef RA2_SDL
+extern "C" unsigned long long RA2_Read_Timestamp(void);
+#endif
 #define MAX_TRIES 20
 #define ROUND_THRESHOLD 6
 #define TOLERANCE 1
@@ -46,12 +49,18 @@ static unsigned long TSC_Low;
 // FUNCTION: GAMEMD 0x005CAFB0
 void RDTSC(void)
 {
+#ifdef RA2_SDL
+	unsigned long long stamp = RA2_Read_Timestamp();
+	TSC_Low = (unsigned int)stamp;
+	TSC_High = (unsigned int)(stamp >> 32);
+#else
 	_asm
 	{
 		ASM_RDTSC;
 		mov	TSC_Low, eax
 		mov	TSC_High, edx
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x005CAFC0
@@ -98,8 +107,12 @@ int Get_RDTSC_CPU_Speed(void)
 			QueryPerformanceCounter(&t1);
 		}
 
+#ifdef RA2_SDL
+		stamp0 = (unsigned int)RA2_Read_Timestamp();
+#else
 		ASM_RDTSC;
 		_asm	mov	stamp0, EAX
+#endif
 
 		t0.LowPart = t1.LowPart;
 		t0.HighPart = t1.HighPart;
@@ -108,8 +121,12 @@ int Get_RDTSC_CPU_Speed(void)
 			QueryPerformanceCounter(&t1);
 		}
 
+#ifdef RA2_SDL
+		stamp1 = (unsigned int)RA2_Read_Timestamp();
+#else
 		ASM_RDTSC;
 		_asm	mov	stamp1, EAX
+#endif
 
 		cycles = stamp1 - stamp0;
 

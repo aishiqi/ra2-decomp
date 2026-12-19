@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "winfix.h"
 #include "ini.h"
 #include "misc.h"
@@ -15,6 +18,7 @@
 // SYNTHETIC: GAMEMD 0x00776210 SYMBOL
 // _$E3
 
+#ifndef RA2_SDL
 char *TreeView_Text;
 
 HWND TreeView_LastHandle;
@@ -41,10 +45,12 @@ item_data TreeView_get_item_data(DWORD xy);
 bool TreeView_On_Mouse_Move(LPARAM lParam);
 
 char const *last_view_ini_section_name;
+#endif
 
 #define AUD_UNCOMP_CHUNK_SIZE 2048
 #define AUD_FILL_SIZE ((unsigned)AUD_UNCOMP_CHUNK_SIZE * sizeof(unsigned short))
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x00776230
 bool TreeView_Begin_Drag(HWND window, HWND hwndTV, LPNMTREEVIEW lpnmtv)
 {
@@ -271,17 +277,26 @@ int TreeView_set_item_text(NMTVDISPINFO *info)
 	return(0);
 }
 
+#endif
+
 // FUNCTION: GAMEMD 0x00776880
 BOOL On_WM_HELP(LPARAM help_info)
 {
+#ifdef RA2_SDL
+	return(FALSE);
+#else
 	HELPINFO *info = (HELPINFO *)help_info;
 	HWND window = (HWND)info->hItemHandle;
 	return(WinHelp(window, "SUN.HLP", HELP_CONTEXTPOPUP, GetWindowContextHelpId(window)));
+#endif
 }
 
 // FUNCTION: GAMEMD 0x007768A0
 BOOL On_WM_CONTEXTMENU(WPARAM window)
 {
+#ifdef RA2_SDL
+	return(FALSE);
+#else
 	DWORD identifiers[4];
 
 	identifiers[3] = identifiers[2] = identifiers[1] = identifiers[0] = 0;
@@ -289,8 +304,10 @@ BOOL On_WM_CONTEXTMENU(WPARAM window)
 	identifiers[0] = GetWindowLong((HWND)window, GWL_ID);
 	identifiers[1] = GetWindowContextHelpId((HWND)window);
 	return(WinHelp((HWND)window, "SUN.HLP", HELP_CONTEXTMENU, (ULONG)identifiers));
+#endif
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x007768F0
 BOOL CALLBACK read_view_from_ini(HWND window, INIClass const &ini)
 {
@@ -440,6 +457,8 @@ void write_views_to_ini(char const *section, HWND window, INIClass &ini)
 	}
 }
 
+#endif
+
 // FUNCTION: GAMEMD 0x00776D40
 const char *Make_Identifier(char *str, int num)
 {
@@ -475,16 +494,40 @@ bool On_WM_MOVING(HWND window, WPARAM wparam, LPARAM lparam)
 		res = true;
 	}
 
+#ifdef RA2_SDL
+	if (rcl->right > RA2_Screen_Width())
+#else
 	if (rcl->right > GetSystemMetrics(SM_CXFULLSCREEN))
+#endif
 	{
+#ifdef RA2_SDL
+		rcl->left += RA2_Screen_Width() - rcl->right;
+#else
 		rcl->left += GetSystemMetrics(SM_CXFULLSCREEN) - rcl->right;
+#endif
+#ifdef RA2_SDL
+		rcl->right = RA2_Screen_Width();
+#else
 		rcl->right = GetSystemMetrics(SM_CXFULLSCREEN);
+#endif
 		res = true;
 	}
+#ifdef RA2_SDL
+	if (rcl->bottom > RA2_Screen_Height())
+#else
 	if (rcl->bottom > GetSystemMetrics(SM_CYFULLSCREEN))
+#endif
 	{
+#ifdef RA2_SDL
+		rcl->top += RA2_Screen_Height() - rcl->bottom;
+#else
 		rcl->top += GetSystemMetrics(SM_CYFULLSCREEN) - rcl->bottom;
+#endif
+#ifdef RA2_SDL
+		rcl->bottom = RA2_Screen_Height();
+#else
 		rcl->bottom = GetSystemMetrics(SM_CYFULLSCREEN);
+#endif
 		res = true;
 	}
 
@@ -494,6 +537,9 @@ bool On_WM_MOVING(HWND window, WPARAM wparam, LPARAM lparam)
 // FUNCTION: GAMEMD 0x00776E10
 int ComboBox_Find_Item_Data(HWND hwndCtl, WPARAM indexStart, LPARAM data)
 {
+#ifdef RA2_SDL
+	return(-1);
+#else
 	int count = SendMessage(hwndCtl, CB_GETCOUNT, 0, 0);
 
 	for (int index = indexStart; index < count; index++) {
@@ -504,6 +550,7 @@ int ComboBox_Find_Item_Data(HWND hwndCtl, WPARAM indexStart, LPARAM data)
 	}
 
 	return(-1);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00776E70
@@ -515,7 +562,11 @@ void Capture_Or_Release_Mouse(HWND window, short release)
 		} else {
 			MouseCursor->Release_Mouse();
 			UINT flags = RDW_INVALIDATE|RDW_INTERNALPAINT|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW|RDW_FRAME;
+#ifdef RA2_SDL
+			RA2_Video_Mark_Dirty();
+#else
 			RedrawWindow(window, NULL, NULL, flags);
+#endif
 		}
 	}
 }
@@ -589,15 +640,18 @@ char *WindowsVersionInfo::Version_String(void)
 // FUNCTION: GAMEMD 0x00777060
 void Center_Window_Within_Window(HWND window)
 {
+#ifndef RA2_SDL
 	HWND parent = (HWND)GetWindowLong(window, GWL_HWNDPARENT);
 	if (parent != NULL) {
 		Center_Window_Within_Window(window, parent);
 	}
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00777080
 void Center_Window_Within_Window(HWND window, HWND parent)
 {
+#ifndef RA2_SDL
 	RECT rcl;
 	GetClientRect(parent, &rcl);
 
@@ -628,6 +682,7 @@ void Center_Window_Within_Window(HWND window, HWND parent)
 	}
 
 	SetWindowPos(window, 0, x, y, -1, -1, SWP_NOSIZE|SWP_NOZORDER);
+#endif
 }
 
 // FUNCTION: GAMEMD 0x00777160

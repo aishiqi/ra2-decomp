@@ -190,6 +190,7 @@ Surface * __fastcall FUN_004E3560(int index);
 bool __fastcall FUN_005E8740(int index);
 int __fastcall FUN_0060D320(HWND dialog);
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005DAFE0
 void __fastcall _Net2DisplayUsers(bool x)
 {
@@ -318,6 +319,7 @@ void __fastcall _Net2DisplayUsers(bool x)
 	InvalidateRect(userwin, NULL, FALSE);
 	UpdateWindow(userwin);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005DB600
 void __fastcall Reject_Join(NodeNameType * node)
@@ -412,6 +414,7 @@ void Net2ServiceGameList(void)
 	}
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005DB9B0
 void Net2DisplayGameList(void)
 {
@@ -456,6 +459,7 @@ void Net2DisplayGameList(void)
 		UpdateWindow(handle);
 	}
 }
+#endif
 
 Wstring __fastcall Wide_To_7_Bit(WideWstring const &text);
 
@@ -546,6 +550,7 @@ int __fastcall Net2GetAccept(char * who)
 	return(-1);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005DBF50
 int __fastcall Net2SetHouseAndColor(char * who, int house, int color, int start, int team)
 {
@@ -615,6 +620,7 @@ int __fastcall Net2SetHouseAndColor(char * who, int house, int color, int start,
 	_Net2DisplayUsers(false);
 	return(retval);
 }
+#endif
 
 static void Get_Serial_From_Registry(char * serial, char const * reg_key)
 {
@@ -710,6 +716,7 @@ bool __fastcall FUN_005E9470(NodeNameType * slot);
 void Send_Slot_Names(void);
 void PregameSetup(void);
 
+#ifndef RA2_SDL
 // True unless every player shares one team and the game mode forbids that.
 // FUNCTION: GAMEMD 0x005DC350
 bool Net2Remote_Connect(void)
@@ -1264,6 +1271,7 @@ bool Net2Remote_Connect(void)
 	Session.Write_MultiPlayer_Settings();
 	return(true);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005DD8A0
 bool Net2ReadyToGo(int load_game)
@@ -1351,6 +1359,7 @@ char * __fastcall FUN_007350C0(wchar_t const * text);
 
 extern bool DAT_00AC0269;
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005DDBD0
 BOOL CALLBACK MPlayer_Game_List_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -1598,6 +1607,7 @@ void __fastcall Send_Chat_Message(HWND window, int printcolor, int color)
 		}
 	}
 }
+#endif
 
 void __fastcall Fill_Side_Combos(HWND dialog);
 void Init_Color_Entries(void);
@@ -1666,6 +1676,7 @@ static inline int Net2_Spot_Limit(int count)
 	return(count);
 }
 
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005DE520
 BOOL CALLBACK MPlayer_Host_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -2032,6 +2043,7 @@ BOOL CALLBACK Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPAR
 
 	return(0);
 }
+#endif
 
 // FUNCTION: GAMEMD 0x005DF410
 int __fastcall Request_To_Join(int index, char flag)
@@ -2276,6 +2288,13 @@ bool __fastcall Is_Color_Taken(int id);
 void __fastcall FUN_005E8D90(int slot, NodeNameType * name);
 void __fastcall Send_Preview_To_Guests(MapPreviewClass * preview);
 
+#ifdef RA2_SDL
+static void Get_Join_Responses(void)
+{
+}
+#endif
+
+#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E00B0
 static void Get_Join_Responses(void)
 {
@@ -3182,6 +3201,7 @@ void FUN_005E23A0(void)
 	HWND item = GetDlgItem(top, 0x59f);
 	SendMessage(item, 0x4dc, 0, 0);
 }
+#endif
 
 // TEMPLATE: GAMEMD 0x005E23D0
 // ?Delete_Index@?$DynamicVectorClass@PAUNodeNameType@@@@QAE_NH@Z
