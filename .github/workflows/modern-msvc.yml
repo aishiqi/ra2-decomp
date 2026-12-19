@@ -1,0 +1,39 @@
+name: Modern MSVC build
+on:
+  push:
+    branches: [main, 'modern-msvc*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: TibSun archive (headers and archived assembly)
+        shell: bash
+        run: |
+          commit=$(sed -n 's/^TIBSUN_COMMIT=//p' tools/setup_toolchain.sh)
+          git init -q reference/tibsun
+          git -C reference/tibsun remote add origin https://github.com/OpenTS-Developers/TibSun.git
+          git -C reference/tibsun fetch -q --depth 1 origin "$commit"
+          git -C reference/tibsun checkout -q FETCH_HEAD
+      - uses: astral-sh/setup-uv@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Build
+        run: uv run tools/modern/build.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-msvc-build
+          path: |
+            build/modern/summary.json
+            build/modern/logs/
+            build/modern/link.log
+            build/modern/gamemd.exe
+            build/modern/gamemd.pdb
+            build/modern/gamemd.map
+          if-no-files-found: ignore
