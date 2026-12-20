@@ -42,8 +42,13 @@ void FUN_0072DAA0(void);
 
 namespace UI { bool Updated(void); }
 
+bool RA2_Skirmish_Pending(void);
+
 int RA2Menu_Main_Menu(bool (*cheat_key)(char chr))
 {
+	if (RA2_Skirmish_Pending()) {
+		return 1;
+	}
 	int retval = 0x12;
 	RA2MenuDialog dialog(0xE2);
 	if (!dialog.Is_Valid()) {
@@ -198,6 +203,9 @@ int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus)
 {
 	if (resource == 0x129) {
 		return -1;
+	}
+	if (resource == 0x100 && RA2_Skirmish_Pending()) {
+		return 0xB;
 	}
 	RA2MenuDialog dialog(resource);
 	if (!dialog.Is_Valid()) {

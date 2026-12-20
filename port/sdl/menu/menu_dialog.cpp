@@ -31,9 +31,13 @@
 
 #include "dialog_templates.inc"
 
+void ODInitMasks(void);
+void ODCacheImages(void);
+
 namespace UI { bool Updated(void); }
 
 namespace OwnerDraw {
+	void Initialize(void);
 	extern int PrimaryTextColor;
 	extern int ListSelectionFillColor;
 	extern int BevelLightColor;
@@ -387,6 +391,13 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 	LastKey(0)
 {
 	if (SDL_getenv("RA2_TRACE_MENU") != NULL) fprintf(stderr, "[menu] dialog %d%s\n", resource, Template == NULL ? " (no template)" : "");
+	static bool images_cached = false;
+	OwnerDraw::Initialize();
+	if (!images_cached) {
+		ODInitMasks();
+		ODCacheImages();
+		images_cached = true;
+	}
 	if (Template == NULL) {
 		return;
 	}

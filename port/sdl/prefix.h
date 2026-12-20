@@ -43,5 +43,7 @@
 #include "ra2_sdl.h"
 // The game tests BIG_ENDIAN for a big-endian target; the host headers define it as a constant.
 #undef BIG_ENDIAN
+// Bitfields are laid out as VC6 does, so game structures match their file formats.
+#pragma ms_struct on
 #define long int
 #endif

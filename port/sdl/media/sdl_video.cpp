@@ -7,6 +7,10 @@
 #include "media/sdl_media.h"
 #include <string.h>
 #include <deque>
+#include <string>
+
+extern int VideoModeWidth;
+extern int VideoModeHeight;
 
 namespace {
 
@@ -18,6 +22,12 @@ SDL_Texture * Texture = NULL;
 int TextureWidth = 0;
 int TextureHeight = 0;
 bool Windowed = true;
+
+// With RA2_INPUT_SCRIPT set, input comes only from that file; the real mouse is ignored.
+bool ScriptActive = false;
+int ScriptX = 0;
+int ScriptY = 0;
+Uint32 ScriptButtons = 0;
 
 int ModeWidth = 800;
 int ModeHeight = 600;
@@ -216,7 +226,7 @@ int VK_Scan(int vk)
 
 WPARAM Mouse_Key_Flags(void)
 {
-	Uint32 buttons = SDL_GetMouseState(NULL, NULL);
+	Uint32 buttons = ScriptActive ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
 	SDL_Keymod mod = SDL_GetModState();
 	WPARAM flags = 0;
 	if (buttons & SDL_BUTTON_LMASK) flags |= MK_LBUTTON;
@@ -320,6 +330,7 @@ void Translate_Event(SDL_Event const & event)
 			break;
 
 		case SDL_MOUSEMOTION: {
+			if (ScriptActive) break;
 			int x, y;
 			Window_To_Logical(event.motion.x, event.motion.y, &x, &y);
 			RA2_Post_Message(&MainWindowObject, WM_MOUSEMOVE, Mouse_Key_Flags(), MAKELONG(x, y));
@@ -327,10 +338,12 @@ void Translate_Event(SDL_Event const & event)
 		}
 
 		case SDL_MOUSEBUTTONDOWN:
+			if (ScriptActive) break;
 			Post_Mouse_Button(event.button, true);
 			break;
 
 		case SDL_MOUSEBUTTONUP:
+			if (ScriptActive) break;
 			Post_Mouse_Button(event.button, false);
 			break;
 
@@ -523,13 +536,19 @@ void RA2_Video_Mark_Dirty(void)
 }
 
 // With RA2_DUMP_FRAME set, writes the primary surface to that BMP path about once a second.
+static char const * DumpRequest = NULL;
+
 static void Dump_Frame(void * pixels)
 {
 	static Uint32 last = 0;
-	char const * path = SDL_getenv("RA2_DUMP_FRAME");
-	if (path == NULL || SDL_GetTicks() - last < 1000) return;
-	last = SDL_GetTicks();
-	SDL_Surface * surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels, PrimaryWidth, PrimaryHeight, 16, PrimaryPitch, SDL_PIXELFORMAT_RGB565);
+	char const * path = DumpRequest;
+	DumpRequest = NULL;
+	if (path == NULL) {
+		path = SDL_getenv("RA2_DUMP_FRAME");
+		if (path == NULL || SDL_GetTicks() - last < 1000) return;
+		last = SDL_GetTicks();
+	}
+	SDL_Surface * surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels, TextureWidth, TextureHeight, 16, PrimaryPitch, SDL_PIXELFORMAT_RGB565);
 	if (surface == NULL) return;
 	SDL_SaveBMP(surface, path);
 	SDL_FreeSurface(surface);
@@ -544,12 +563,16 @@ void RA2_Video_Present(void)
 	SDL_RenderClear(Renderer);
 	void * pixels = PrimaryPixels;
 	if (pixels != NULL && PrimaryWidth > 0 && PrimaryHeight > 0) {
-		if (Texture == NULL || TextureWidth != PrimaryWidth || TextureHeight != PrimaryHeight) {
+		// A windowed game keeps its first primary and draws only the visible mode's top-left part.
+		int width = (VideoModeWidth > 0 && VideoModeWidth < PrimaryWidth) ? VideoModeWidth : PrimaryWidth;
+		int height = (VideoModeHeight > 0 && VideoModeHeight < PrimaryHeight) ? VideoModeHeight : PrimaryHeight;
+		if (Texture == NULL || TextureWidth != width || TextureHeight != height) {
 			if (Texture != NULL) SDL_DestroyTexture(Texture);
-			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, PrimaryWidth, PrimaryHeight);
-			TextureWidth = PrimaryWidth;
-			TextureHeight = PrimaryHeight;
-			SDL_RenderSetLogicalSize(Renderer, PrimaryWidth, PrimaryHeight);
+			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, width, height);
+			TextureWidth = width;
+			TextureHeight = height;
+			SDL_RenderSetLogicalSize(Renderer, width, height);
+			if (Windowed && Window != NULL) SDL_SetWindowSize(Window, width, height);
 		}
 		if (Texture != NULL) {
 			SDL_UpdateTexture(Texture, NULL, pixels, PrimaryPitch);
@@ -602,6 +625,9 @@ void RA2_Post_Quit_Message(int code)
 	RA2_Post_Message(NULL, WM_QUIT, (WPARAM)code, 0);
 }
 
+static void Run_Input_Script(void);
+bool RA2_Debug_Dump_Surface(char const * name, char const * path);
+
 void RA2_Pump_Events(void)
 {
 	if (!On_Main_Thread() || Pumping) return;
@@ -612,6 +638,7 @@ void RA2_Pump_Events(void)
 			Translate_Event(event);
 		}
 	}
+	Run_Input_Script();
 	RA2_Poll_Sockets();
 	RA2_Video_Present_If_Dirty();
 	Pumping = false;
@@ -696,7 +723,7 @@ LRESULT RA2_Def_Window_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 short RA2_Get_Async_Key_State(int vk)
 {
 	if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON) {
-		Uint32 buttons = SDL_GetMouseState(NULL, NULL);
+		Uint32 buttons = ScriptActive ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
 		Uint32 mask = vk == VK_LBUTTON ? SDL_BUTTON_LMASK : (vk == VK_RBUTTON ? SDL_BUTTON_RMASK : SDL_BUTTON_MMASK);
 		return (buttons & mask) ? (short)0x8000 : 0;
 	}
@@ -716,6 +743,11 @@ short RA2_Get_Key_State(int vk)
 
 bool RA2_Get_Cursor_Pos(POINT * point)
 {
+	if (ScriptActive) {
+		point->x = ScriptX;
+		point->y = ScriptY;
+		return true;
+	}
 	int wx = 0, wy = 0;
 	SDL_GetMouseState(&wx, &wy);
 	int x, y;
@@ -727,6 +759,11 @@ bool RA2_Get_Cursor_Pos(POINT * point)
 
 void RA2_Set_Cursor_Pos(int x, int y)
 {
+	if (ScriptActive) {
+		ScriptX = x;
+		ScriptY = y;
+		return;
+	}
 	if (Window == NULL || !On_Main_Thread()) return;
 	int wx = x, wy = y;
 	if (Renderer != NULL) {
@@ -902,4 +939,128 @@ int RA2_Message_Box_Wide(HWND window, wchar_t const * text, wchar_t const * capt
 	SDL_free(t);
 	SDL_free(c);
 	return result;
+}
+
+// Runs commands appended to the RA2_INPUT_SCRIPT file (wait, move, down, up, rdown, rup, click,
+// rclick, drag, key, keyup, dump, surface, quit); coordinates are game pixels.
+static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
+{
+	ScriptX = x;
+	ScriptY = y;
+	if (button != 0) {
+		if (down) ScriptButtons |= button;
+		else ScriptButtons &= ~button;
+	}
+	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
+}
+
+static void Script_Key(char const * name, bool down)
+{
+	SDL_KeyboardEvent key;
+	memset(&key, 0, sizeof(key));
+	key.keysym.scancode = SDL_GetScancodeFromName(name);
+	if (key.keysym.scancode == SDL_SCANCODE_UNKNOWN) {
+		fprintf(stderr, "[script] unknown key %s\n", name);
+		return;
+	}
+	Post_Key(key, down);
+}
+
+static void Run_Input_Script(void)
+{
+	static FILE * file = NULL;
+	static bool opened = false;
+	static std::deque<std::string> queue;
+	static Uint32 resume = 0;
+	static char dump_path[512];
+
+	if (!opened) {
+		opened = true;
+		char const * path = SDL_getenv("RA2_INPUT_SCRIPT");
+		if (path != NULL) {
+			file = fopen(path, "r");
+			ScriptActive = file != NULL;
+			if (file == NULL) fprintf(stderr, "[script] cannot open %s\n", path);
+		}
+	}
+	if (file == NULL) return;
+
+	char line[512];
+	while (fgets(line, sizeof(line), file) != NULL) {
+		size_t n = strlen(line);
+		if (n == 0 || line[n - 1] != '\n') {
+			fseek(file, -(long)n, SEEK_CUR);
+			break;
+		}
+		line[n - 1] = 0;
+		if (line[0] != 0 && line[0] != '#') queue.push_back(line);
+	}
+	clearerr(file);
+
+	while (!queue.empty() && SDL_GetTicks() >= resume) {
+		std::string command = queue.front();
+		queue.pop_front();
+		char verb[32] = "";
+		char text[256] = "";
+		int a = 0, b = 0, c = 0, d = 0;
+		sscanf(command.c_str(), "%31s %d %d %d %d", verb, &a, &b, &c, &d);
+		sscanf(command.c_str(), "%*s %255[^\n]", text);
+		fprintf(stderr, "[script] %s\n", command.c_str());
+		if (strcmp(verb, "wait") == 0) {
+			resume = SDL_GetTicks() + a;
+		} else if (strcmp(verb, "move") == 0) {
+			Script_Mouse(WM_MOUSEMOVE, 0, false, a, b);
+		} else if (strcmp(verb, "down") == 0) {
+			Script_Mouse(WM_LBUTTONDOWN, SDL_BUTTON_LMASK, true, a, b);
+		} else if (strcmp(verb, "up") == 0) {
+			Script_Mouse(WM_LBUTTONUP, SDL_BUTTON_LMASK, false, a, b);
+		} else if (strcmp(verb, "rdown") == 0) {
+			Script_Mouse(WM_RBUTTONDOWN, SDL_BUTTON_RMASK, true, a, b);
+		} else if (strcmp(verb, "rup") == 0) {
+			Script_Mouse(WM_RBUTTONUP, SDL_BUTTON_RMASK, false, a, b);
+		} else if (strcmp(verb, "click") == 0 || strcmp(verb, "rclick") == 0) {
+			bool right = verb[0] == 'r';
+			char buffer[64];
+			Script_Mouse(WM_MOUSEMOVE, 0, false, a, b);
+			snprintf(buffer, sizeof(buffer), "%s %d %d", right ? "rup" : "up", a, b);
+			queue.push_front(buffer);
+			queue.push_front("wait 60");
+			snprintf(buffer, sizeof(buffer), "%s %d %d", right ? "rdown" : "down", a, b);
+			queue.push_front(buffer);
+			queue.push_front("wait 60");
+		} else if (strcmp(verb, "drag") == 0) {
+			char buffer[64];
+			Script_Mouse(WM_MOUSEMOVE, 0, false, a, b);
+			Script_Mouse(WM_LBUTTONDOWN, SDL_BUTTON_LMASK, true, a, b);
+			snprintf(buffer, sizeof(buffer), "up %d %d", c, d);
+			queue.push_front(buffer);
+			queue.push_front("wait 100");
+			snprintf(buffer, sizeof(buffer), "move %d %d", c, d);
+			queue.push_front(buffer);
+			queue.push_front("wait 100");
+			snprintf(buffer, sizeof(buffer), "move %d %d", (a + c) / 2, (b + d) / 2);
+			queue.push_front(buffer);
+			queue.push_front("wait 100");
+		} else if (strcmp(verb, "key") == 0) {
+			Script_Key(text, true);
+			char buffer[300];
+			snprintf(buffer, sizeof(buffer), "keyup %s", text);
+			queue.push_front(buffer);
+			queue.push_front("wait 60");
+		} else if (strcmp(verb, "keyup") == 0) {
+			Script_Key(text, false);
+		} else if (strcmp(verb, "dump") == 0) {
+			snprintf(dump_path, sizeof(dump_path), "%s", text);
+			DumpRequest = dump_path;
+			SDL_AtomicSet(&Dirty, 1);
+		} else if (strcmp(verb, "surface") == 0) {
+			char name[32] = "", path[256] = "";
+			sscanf(text, "%31s %255s", name, path);
+			if (!RA2_Debug_Dump_Surface(name, path)) fprintf(stderr, "[script] no surface %s\n", name);
+		} else if (strcmp(verb, "quit") == 0) {
+			RA2_Post_Message(&MainWindowObject, WM_SYSCOMMAND, SC_CLOSE, 0);
+		} else {
+			fprintf(stderr, "[script] unknown command\n");
+		}
+	}
 }

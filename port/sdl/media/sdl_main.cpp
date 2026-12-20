@@ -6,6 +6,7 @@
 #include <string.h>
 #include <string>
 
+bool RA2_Skirmish_Argument(char const * arg);
 int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char * command_line, int command_show);
 
 static struct HINSTANCE__ ProcessInstance;
@@ -20,6 +21,7 @@ int main(int argc, char ** argv)
 
 	std::string line;
 	for (int i = 1; i < argc; i++) {
+		if (RA2_Skirmish_Argument(argv[i])) continue;
 		if (!line.empty()) line += ' ';
 		line += argv[i];
 	}

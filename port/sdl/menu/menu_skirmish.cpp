@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 extern HWND SkirmishDialog;
 class Surface;
@@ -570,6 +571,155 @@ static void Skirmish_Choose_Map(RA2MenuDialog & dialog)
 	}
 }
 
+/*
+** Command-line skirmish: --skirmish starts one at boot without showing the menus. Settings
+** not given keep the values saved from the last skirmish.
+*/
+static struct {
+	bool Pending;
+	char Map[64];
+	char Name[20];
+	int AI[7];
+	int AICount;
+	int Side, Color, Start, Credits, Speed, Units;
+	int ShortGame, Crates, SuperWeapons, MCVRepacks, BuildOffAlly;
+} Auto = {false, "", "", {0}, 0, -2, -2, -2, -1, -1, -1, -1, -1, -1, -1, -1};
+
+static int AI_Level_From_Name(char const * name)
+{
+	if (strcasecmp(name, "hard") == 0) return 0;
+	if (strcasecmp(name, "normal") == 0) return 1;
+	if (strcasecmp(name, "easy") == 0) return 2;
+	return -1;
+}
+
+bool RA2_Skirmish_Argument(char const * arg)
+{
+	char const * value = strchr(arg, '=');
+	value = value != NULL ? value + 1 : "";
+	if (strcmp(arg, "--skirmish") == 0) {
+		Auto.Pending = true;
+	} else if (strncmp(arg, "--map=", 6) == 0) {
+		snprintf(Auto.Map, sizeof(Auto.Map), "%s", value);
+	} else if (strncmp(arg, "--name=", 7) == 0) {
+		snprintf(Auto.Name, sizeof(Auto.Name), "%s", value);
+	} else if (strncmp(arg, "--ai=", 5) == 0) {
+		char list[128];
+		snprintf(list, sizeof(list), "%s", value);
+		Auto.AICount = 0;
+		for (char * item = strtok(list, ","); item != NULL && Auto.AICount < 7; item = strtok(NULL, ",")) {
+			Auto.AI[Auto.AICount++] = AI_Level_From_Name(item);
+		}
+	} else if (strncmp(arg, "--side=", 7) == 0) {
+		Auto.Side = atoi(value);
+	} else if (strncmp(arg, "--color=", 8) == 0) {
+		Auto.Color = atoi(value);
+	} else if (strncmp(arg, "--start=", 8) == 0) {
+		Auto.Start = atoi(value);
+	} else if (strncmp(arg, "--credits=", 10) == 0) {
+		Auto.Credits = atoi(value);
+	} else if (strncmp(arg, "--speed=", 8) == 0) {
+		Auto.Speed = atoi(value);
+	} else if (strncmp(arg, "--units=", 8) == 0) {
+		Auto.Units = atoi(value);
+	} else if (strncmp(arg, "--short-game=", 13) == 0) {
+		Auto.ShortGame = atoi(value);
+	} else if (strncmp(arg, "--crates=", 9) == 0) {
+		Auto.Crates = atoi(value);
+	} else if (strncmp(arg, "--superweapons=", 15) == 0) {
+		Auto.SuperWeapons = atoi(value);
+	} else if (strncmp(arg, "--mcv-repacks=", 14) == 0) {
+		Auto.MCVRepacks = atoi(value);
+	} else if (strncmp(arg, "--build-off-ally=", 17) == 0) {
+		Auto.BuildOffAlly = atoi(value);
+	} else {
+		return false;
+	}
+	return true;
+}
+
+bool RA2_Skirmish_Pending(void)
+{
+	return Auto.Pending;
+}
+
+static void Auto_Select_Map(RA2MenuDialog & dialog)
+{
+	if (Auto.Map[0] == 0) return;
+	int index = -1;
+	for (int i = 0; i < Session.Scenarios.Count(); i++) {
+		char description[128];
+		wcstombs(description, Session.Scenarios[i]->Description(), sizeof(description) - 1);
+		description[sizeof(description) - 1] = 0;
+		if (strcasecmp(Session.Scenarios[i]->Get_Filename(), Auto.Map) == 0 || strcasecmp(description, Auto.Map) == 0) {
+			index = i;
+			break;
+		}
+	}
+	if (index < 0) {
+		fprintf(stderr, "[skirmish] no map %s; maps are:\n", Auto.Map);
+		for (int i = 0; i < Session.Scenarios.Count(); i++) {
+			char description[128];
+			wcstombs(description, Session.Scenarios[i]->Description(), sizeof(description) - 1);
+			description[sizeof(description) - 1] = 0;
+			fprintf(stderr, "  %s  %s\n", Session.Scenarios[i]->Get_Filename(), description);
+		}
+		return;
+	}
+	HWND window = RA2Menu_Handle(&dialog);
+	int old_scen = Session.Options.ScenarioIndex;
+	int old_mode = Session.Options.MPModeIndex;
+	Session.Options.ScenarioIndex = index;
+	FUN_004E4FC0(Skirmish_Spot_Limit(RandomMapWaypointCount(index)));
+	FUN_004E5310(window);
+	FUN_004E5D60(window);
+	FUN_006ADDF0(window, old_scen, index);
+	if (Set_Scenario_Info_From_Index(index)) {
+		FUN_005E2EF0(window, MultiplayerGameMode::Get(Session.Options.MPModeIndex));
+		Set_Skirmish_Dialog_Text(window);
+		FUN_006ACD60(NULL);
+	} else {
+		fprintf(stderr, "[skirmish] map %s does not fit the current game mode\n", Auto.Map);
+		Session.Options.ScenarioIndex = old_scen;
+		Session.Options.MPModeIndex = old_mode;
+		Set_Scenario_Info_From_Index(old_scen);
+	}
+}
+
+static void Auto_Apply(RA2MenuDialog & dialog)
+{
+	HWND window = RA2Menu_Handle(&dialog);
+	Auto_Select_Map(dialog);
+	if (Auto.Name[0] != 0) {
+		wchar_t name[20];
+		mbstowcs(name, Auto.Name, 19);
+		name[19] = 0;
+		dialog.Set_Text(0x6a0, name);
+	}
+	if (Auto.AICount > 0) {
+		for (int slot = 0; slot < 7; slot++) {
+			int level = slot < Auto.AICount ? Auto.AI[slot] : -1;
+			int id = AI_Combo_ID(slot);
+			int index = dialog.List_Find_Data(id, level);
+			if (index >= 0 && dialog.Control(id) != NULL && dialog.Control(id)->IsVisible) {
+				dialog.List_Set_Sel(id, index);
+				FUN_004E4C20(window, id);
+			}
+		}
+	}
+	if (Auto.Side != -2) FUN_004E3F70(window, 0x6a1, Auto.Side);
+	if (Auto.Color != -2) FUN_004E49A0(window, 0x6a2, Auto.Color);
+	if (Auto.Start != -2) Select_Start_Combo(window, 0x6a3, Auto.Start);
+	if (Auto.Speed >= 0) dialog.Slider_Set_Pos(0x529, 6 - Auto.Speed);
+	if (Auto.Credits >= 0) dialog.Slider_Set_Pos(0x511, Auto.Credits);
+	if (Auto.Units >= 0) dialog.Slider_Set_Pos(0x50c, Auto.Units);
+	if (Auto.ShortGame >= 0) dialog.Set_Check(0x54e, Auto.ShortGame != 0);
+	if (Auto.SuperWeapons >= 0) dialog.Set_Check(0x69a, Auto.SuperWeapons != 0);
+	if (Auto.BuildOffAlly >= 0) dialog.Set_Check(0x69d, Auto.BuildOffAlly != 0);
+	if (Auto.MCVRepacks >= 0) dialog.Set_Check(0x693, Auto.MCVRepacks != 0);
+	if (Auto.Crates >= 0) dialog.Set_Check(0x696, Auto.Crates != 0);
+}
+
 bool Skirmish_Mode_Dialog(void)
 {
 	int result = -1;
@@ -588,6 +738,15 @@ bool Skirmish_Mode_Dialog(void)
 			SkirmishDialog = RA2Menu_Handle(&dialog);
 			Skirmish_Init(dialog);
 			HWND window = SkirmishDialog;
+			if (Auto.Pending) {
+				Auto.Pending = false;
+				Auto_Apply(dialog);
+				result = Skirmish_Start(dialog, 0x617);
+				if (result != 0x617) {
+					fprintf(stderr, "[skirmish] these settings cannot start; showing the skirmish screen\n");
+					result = -1;
+				}
+			}
 			while (result != 0x617 && result != 0x5c0) {
 				int id = dialog.Process();
 				if (dialog.Quit_Requested()) break;
