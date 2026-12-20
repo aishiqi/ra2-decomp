@@ -1879,7 +1879,7 @@ RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType 
 			break;
 
 		case RADIO_NEED_TO_MOVE:
-			param = (int)NavCom;
+			param = (PtrInt)NavCom;
 			if (NavCom == NULL || !Locomotion->Is_Moving()) {
 				return(RADIO_ROGER);
 			}

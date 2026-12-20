@@ -2100,7 +2100,7 @@ proceed:
 					Door.Open_Door(Class->DeployTime);
 
 					if (Transmit_Message(RADIO_NEED_TO_MOVE, from) == RADIO_ROGER) {
-						param = (int)this;
+						param = (PtrInt)this;
 						if (Transmit_Message(RADIO_MOVE_HERE, param, from) != RADIO_ROGER) {
 							Transmit_Message(RADIO_OVER_OUT, from);
 							return(RADIO_ROGER);

@@ -876,7 +876,7 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 
 				if (!Locomotion->Is_Moving() && !IsRotating && !IsTethered) {
 					if (Transmit_Message(RADIO_NEED_TO_MOVE, from) == RADIO_ROGER) {
-						param = (int)this;
+						param = (PtrInt)this;
 						if (Transmit_Message(RADIO_MOVE_HERE, param, from) != RADIO_ROGER) {
 							Transmit_Message(RADIO_OVER_OUT, from);
 						}
