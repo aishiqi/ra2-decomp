@@ -638,9 +638,13 @@ bool RA2_Skirmish_Argument(char const * arg)
 	return true;
 }
 
+bool RA2_Replay_Pending(void);
+bool RA2_Replay_Start(void);
+void RA2_Replay_Begin_Recording(void);
+
 bool RA2_Skirmish_Pending(void)
 {
-	return Auto.Pending;
+	return Auto.Pending || RA2_Replay_Pending();
 }
 
 static void Auto_Select_Map(RA2MenuDialog & dialog)
@@ -730,6 +734,11 @@ bool Skirmish_Mode_Dialog(void)
 		HouseTypes[i]->Read_INI(*RuleINI);
 	}
 
+	if (RA2_Replay_Pending()) {
+		if (RA2_Replay_Start()) return true;
+		fprintf(stderr, "[replay] showing the skirmish screen instead\n");
+	}
+
 	FUN_0072CF40();
 	{
 		RA2MenuDialog dialog(0x102);
@@ -789,6 +798,9 @@ bool Skirmish_Mode_Dialog(void)
 
 	if (result == 0x5c0) {
 		Darken_Surface(NULL, true);
+	}
+	if (result == 0x617) {
+		RA2_Replay_Begin_Recording();
 	}
 	return result == 0x617;
 }

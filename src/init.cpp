@@ -894,6 +894,9 @@ extern unsigned char DAT_00ABCE08;
 
 bool Load_Recording_Values(CCFileClass & file);
 bool Save_Recording_Values(CCFileClass & file);
+#ifdef RA2_SDL
+void RA2_Replay_Write_Setup(CCFileClass & file);
+#endif
 
 struct CheatEntryStruct {
 	bool * State;
@@ -1471,6 +1474,9 @@ restart:
 		if (Session.Record) {
 			if (Session.RecordFile.Open(FileClass::WRITE)) {
 				Save_Recording_Values(Session.RecordFile);
+#ifdef RA2_SDL
+				RA2_Replay_Write_Setup(Session.RecordFile);
+#endif
 			} else {
 				Session.Record = false;
 			}

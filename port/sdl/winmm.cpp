@@ -124,9 +124,36 @@ MMRESULT Add_Timer(UINT delay, LPTIMECALLBACK cb, LPTIMECALLBACK32 cb32, DWORD_P
 
 }
 
+/*
+** timeGetTime runs at ClockScale times real time; changing the scale keeps the clock continuous.
+*/
+static pthread_mutex_t ClockLock = PTHREAD_MUTEX_INITIALIZER;
+static double ClockScale = 1.0;
+static uint64_t ClockRealBase;
+static uint64_t ClockBase;
+
+static uint64_t Scaled_Nanoseconds(uint64_t now)
+{
+	if (ClockScale == 1.0 && ClockRealBase == 0) return now;
+	return ClockBase + (uint64_t)((double)(now - ClockRealBase) * ClockScale);
+}
+
+void RA2_Set_Clock_Scale(double scale)
+{
+	pthread_mutex_lock(&ClockLock);
+	uint64_t now = Now_Nanoseconds();
+	ClockBase = Scaled_Nanoseconds(now);
+	ClockRealBase = now;
+	ClockScale = scale;
+	pthread_mutex_unlock(&ClockLock);
+}
+
 DWORD WINAPI timeGetTime(void)
 {
-	return (DWORD)(Now_Nanoseconds() / 1000000u);
+	pthread_mutex_lock(&ClockLock);
+	uint64_t now = Scaled_Nanoseconds(Now_Nanoseconds());
+	pthread_mutex_unlock(&ClockLock);
+	return (DWORD)(now / 1000000u);
 }
 
 MMRESULT WINAPI timeBeginPeriod(UINT uPeriod)

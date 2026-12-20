@@ -157,6 +157,10 @@ bool ScrollClass::Resolve_Point(Point2D const & point, Cell & cell, Coord & coor
 	return(false);
 }
 
+#ifdef RA2_SDL
+bool RA2_Replay_Inspecting(void);
+#endif
+
 // FUNCTION: GAMEMD 0x00692610
 ActionType ScrollClass::What_Action(Cell const & cell, ObjectClass * object, bool check_fog)
 {
@@ -164,6 +168,12 @@ ActionType ScrollClass::What_Action(Cell const & cell, ObjectClass * object, boo
 	bool visible;
 	TechnoClass const * techno;
 	WaypointClass * waypoint;
+
+#ifdef RA2_SDL
+	if (RA2_Replay_Inspecting()) {
+		return((object != NULL && object->CanBeSelected()) ? ACTION_SELECT : ACTION_NONE);
+	}
+#endif
 
 	if (CurrentObject.Count()) {
 		if (object != NULL) {

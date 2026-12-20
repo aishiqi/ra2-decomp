@@ -15,6 +15,7 @@ if(NOT IS_DIRECTORY "${TIBSUN_CODE}")
 endif()
 
 find_package(SDL2 REQUIRED)
+find_package(ZLIB REQUIRED)
 
 # One header directory, as the checker builds it: the archive's headers with include/ over them,
 # so a quoted #include inside an archive header still finds this tree's version.
@@ -35,12 +36,14 @@ add_executable(gamemd ${GAME_SOURCES} ${PORT_SOURCES})
 
 # The Win32 layer works with the host's types; everything that sees game structures gets the
 # 32-bit long the game was written for (see port/sdl/prefix.h).
-set(SHIM_SOURCES advapi32 com_storage com_stream com_wolapi_guids crt dev_bink kernel32 ole winmm winsock)
+set(SHIM_SOURCES advapi32 asset_folder com_storage com_stream com_wolapi_guids crt dev_bink kernel32 ole winmm winsock)
 set(LONG32_SOURCES ${GAME_SOURCES} ${PORT_SOURCES})
 foreach(name IN LISTS SHIM_SOURCES)
   list(REMOVE_ITEM LONG32_SOURCES "${CMAKE_SOURCE_DIR}/port/sdl/${name}.cpp")
 endforeach()
 set_source_files_properties(${LONG32_SOURCES} PROPERTIES COMPILE_DEFINITIONS RA2_LONG32)
+# The asset folder loader rebuilds thousands of pictures at start, so it is optimised in every build.
+set_source_files_properties("${CMAKE_SOURCE_DIR}/port/sdl/asset_folder.cpp" PROPERTIES COMPILE_OPTIONS "-O2")
 set_target_properties(gamemd PROPERTIES CXX_STANDARD 14 CXX_EXTENSIONS ON)
 target_include_directories(gamemd PRIVATE
   "${HDR}" "${HDR}/vqalib"
@@ -53,4 +56,4 @@ target_compile_options(gamemd PRIVATE
   -fno-builtin-wcslen -fno-builtin-wcscpy -fno-builtin-wcsncpy -fno-builtin-wcscmp -fno-builtin-wcsncmp -fno-builtin-wcschr -fno-builtin-wcsrchr -fno-builtin-wcscat -fno-builtin-wmemcpy -fno-builtin-wmemset -fno-builtin-wmemcmp -fno-builtin-wmemchr -fno-builtin-wmemmove
   -Wno-everything)
 add_library(ra2inspect STATIC "${CMAKE_SOURCE_DIR}/port/inspect/inspect_server.c")
-target_link_libraries(gamemd PRIVATE SDL2::SDL2 ra2inspect)
+target_link_libraries(gamemd PRIVATE SDL2::SDL2 ZLIB::ZLIB ra2inspect)

@@ -12,6 +12,10 @@
 extern int VideoModeWidth;
 extern int VideoModeHeight;
 
+bool RA2_Replay_Key(int key);
+bool RA2_Replay_Click(int x, int y);
+void RA2_Replay_Draw_Overlay(SDL_Renderer * renderer, int mouse_x, int mouse_y);
+
 namespace {
 
 struct HWND__ MainWindowObject;
@@ -343,6 +347,7 @@ void Translate_Event(SDL_Event const & event)
 			break;
 
 		case SDL_KEYDOWN:
+			if (RA2_Replay_Key(event.key.keysym.sym)) break;
 			Post_Key(event.key, true);
 			break;
 
@@ -368,9 +373,13 @@ void Translate_Event(SDL_Event const & event)
 			break;
 		}
 
-		case SDL_MOUSEBUTTONDOWN:
+		case SDL_MOUSEBUTTONDOWN: {
 			if (ScriptActive) break;
+			int x, y;
+			Window_To_Logical(event.button.x, event.button.y, &x, &y);
+			if (event.button.button == SDL_BUTTON_LEFT && RA2_Replay_Click(x, y)) break;
 			Post_Mouse_Button(event.button, true);
+		}
 			break;
 
 		case SDL_MOUSEBUTTONUP:
@@ -508,6 +517,11 @@ void RA2_Window_Set_Title(char const * title)
 	if (Window != NULL) SDL_SetWindowTitle(Window, title);
 }
 
+std::string RA2_Window_Get_Title(void)
+{
+	return Window != NULL ? SDL_GetWindowTitle(Window) : "";
+}
+
 void RA2_Window_Show_Cursor(bool show)
 {
 	SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
@@ -567,7 +581,7 @@ void RA2_Video_Mark_Dirty(void)
 	}
 }
 
-// With RA2_DUMP_FRAME set, writes the primary surface to that BMP path about once a second.
+// With RA2_DUMP_FRAME set, writes the presented frame to that BMP path about once a second.
 static char const * DumpRequest = NULL;
 
 static void Dump_Frame(void * pixels)
@@ -580,9 +594,14 @@ static void Dump_Frame(void * pixels)
 		if (path == NULL || SDL_GetTicks() - last < 1000) return;
 		last = SDL_GetTicks();
 	}
-	SDL_Surface * surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels, TextureWidth, TextureHeight, 16, PrimaryPitch, SDL_PIXELFORMAT_RGB565);
+	(void)pixels;
+	int width = 0, height = 0;
+	if (SDL_GetRendererOutputSize(Renderer, &width, &height) != 0) return;
+	SDL_Surface * surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (surface == NULL) return;
-	SDL_SaveBMP(surface, path);
+	if (SDL_RenderReadPixels(Renderer, NULL, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch) == 0) {
+		SDL_SaveBMP(surface, path);
+	}
 	SDL_FreeSurface(surface);
 }
 
@@ -609,6 +628,7 @@ void RA2_Video_Present(void)
 		if (Texture != NULL) {
 			SDL_UpdateTexture(Texture, NULL, pixels, PrimaryPitch);
 			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
+			RA2_Replay_Draw_Overlay(Renderer, ScriptActive ? ScriptX : LastMouseX, ScriptActive ? ScriptY : LastMouseY);
 		}
 		Dump_Frame(pixels);
 	}
@@ -989,6 +1009,7 @@ static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
 {
 	ScriptX = x;
 	ScriptY = y;
+	if (message == WM_LBUTTONDOWN && RA2_Replay_Click(x, y)) return;
 	if (button != 0) {
 		if (down) ScriptButtons |= button;
 		else ScriptButtons &= ~button;
@@ -1005,6 +1026,7 @@ static void Script_Key(char const * name, bool down)
 		fprintf(stderr, "[script] unknown key %s\n", name);
 		return;
 	}
+	if (down && RA2_Replay_Key(SDL_GetKeyFromScancode(key.keysym.scancode))) return;
 	Post_Key(key, down);
 }
 

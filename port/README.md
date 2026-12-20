@@ -31,6 +31,8 @@ runs every source through clang with `-fsyntax-only` and summarises the errors.
   dialog templates in `src/resources/gamemd.rc` (`gen_dialogs.py` generates `dialog_templates.inc`).
 - `port/sdl/asm/`: C versions of every x86 assembly routine.
 - `port/inspect/`: the live state inspector (below).
+- `port/assets/`: the asset extractor and its checker, and `port/sdl/asset_folder.cpp` serves the
+  extracted folder to the game (below).
 
 ## Inspecting a running game
 
@@ -66,6 +68,63 @@ The window needs a `python3` with Tk 8.6 (python.org or Homebrew). It starts
 installed. Type a global's name, or `0xADDRESS TypeName`, in the box to add it as a root; the
 right-click menu copies values and pins rows. Live mode re-reads the open rows and the preview every
 second.
+
+## Recording and replaying skirmishes
+
+Every skirmish is recorded to `Replays/<date>-<time>.rec` in the game folder, through the game's
+own record and playback code: the scenario, random seed and options, the skirmish setup, then each
+frame's events, camera position and selection. `--record=PATH` names the file and `--no-record`
+turns recording off. `--replay` plays back the newest recording, and `--replay=PATH` a given one.
+
+A replay runs in an inspector mode: the camera is free (scroll at the screen edge, `F` centres on
+the selection), any unit or building can be selected to see it, and no order can be given, because
+every click on the map can only select. The sidebar shows the recorded player's money and
+production. The command bar holds only a slower and a faster button and the current speed; `+` and
+`-` do the same, stepping through 1/4x, 1/2x, 1x, 2x, 4x, 8x and as fast as the machine runs.
+Space pauses and Esc ends the replay. `--replay-speed=2` (or `max`) sets the starting speed, and 1x
+is the speed the game was recorded at. The speed changes how fast the port's clock runs, not the
+game-speed setting: that setting also sets infantry animation rates, so a replay keeps the recorded
+one to play out the same way.
+
+```bash
+build/macos-dbg/gamemd -win --skirmish --speed=1
+build/macos-dbg/gamemd -win --replay --replay-speed=4
+```
+
+A recording plays back only on the build that made it, because the events hold the build's own
+structure layouts. `RA2_REPLAY_CRC=PATH` writes each frame's game CRC, to compare a recording with
+its replay. They differ for about 30 frames after each mouse order, while the `RING` animation the
+game draws at the clicked cell (made from the mouse, so only on the recording side) is on the map.
+
+## Running from an extracted asset folder
+
+`port/assets/extract.py` unpacks every MIX archive in a game folder into a folder tree, and the
+port can run from that tree instead of the MIX files:
+
+```bash
+python3 port/assets/extract.py GAME_DIR GAME_DIR/Assets
+build/macos-dbg/gamemd -win --assets
+```
+
+`--assets` reads `Assets` in the game folder; `--assets=DIR` or `RA2_ASSETS=DIR` names another.
+Each archive becomes a directory of the same name, nested archives included, so a file sits where
+the archives held it: `Assets/ra2.mix/local.mix/rules.ini`. Shapes (`.shp`, `.sha`, and the
+theater objects), isometric tiles and PCX pictures become indexed PNG files named after the
+original with `.png` added; string tables (`.csf`) and palettes (`.pal`) become text with `.txt`
+added; sound, voxels, movies, maps and INI files stay as they were. A MIX keeps only a hash of each
+name, so names come from the exe and the game's own text files; a file whose name stays unknown
+goes in `_unnamed/` under its hash, which the game still finds it by. `_files.txt` lists every file
+with its hash.
+
+A shape's PNG holds one canvas-sized cell per frame; a tile set's holds one row per tile with the
+diamond, its extra image and then both depth layers. Index 0 is transparent and the preview
+palette is a guess, since the game picks palettes at draw time. The PNG's `ra2` text chunk keeps
+the header fields, so edit the pixels in a tool that keeps the image indexed and the chunk intact.
+
+At start the port rebuilds every converted file in memory and serves each top-level directory as a
+plain MIX in the game folder; nothing is written back. The extractor checks every conversion
+rebuilds the original bytes, and `RA2_ASSETS_CHECK=LIST` makes the game list what it serves, for
+`python3 port/assets/verify.py GAME_DIR LIST` to compare with the original archives.
 
 ## Known gaps
 

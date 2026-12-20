@@ -391,9 +391,16 @@ namespace Game { unsigned char EnableMPSyncDebug; }
 static void Queue_AI_Normal(void);
 static void Queue_Playback(void);
 
+#ifdef RA2_SDL
+void RA2_Replay_Frame(void);
+#endif
+
 // FUNCTION: GAMEMD 0x00647260
 void Queue_AI(void)
 {
+#ifdef RA2_SDL
+	RA2_Replay_Frame();
+#endif
 	if (Session.Play) {
 		Queue_Playback();
 	}

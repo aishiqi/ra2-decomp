@@ -357,6 +357,11 @@ void FUN_0053B560(void);
 void Planning_Free_Nodes(void);
 void Planning_Update(void);
 
+#ifdef RA2_SDL
+bool RA2_Replay_Inspecting(void);
+void RA2_Replay_Idle(void);
+#endif
+
 static inline void Do_Record_Playback()
 {
 	int count;
@@ -395,6 +400,9 @@ static inline void Do_Record_Playback()
 
 	if (Session.Play) {
 		if (Session.RecordFile.Read(&coord, sizeof(coord)) == sizeof(coord)) {
+#ifdef RA2_SDL
+			if (!RA2_Replay_Inspecting())
+#endif
 			TacticalMap->Set_Tactical_Position(coord);
 		}
 
@@ -406,6 +414,11 @@ static inline void Do_Record_Playback()
 			}
 
 			Session.RecordFile.Read(&sum2, sizeof(sum2));
+#ifdef RA2_SDL
+			if (RA2_Replay_Inspecting()) {
+				sum2 = sum;
+			}
+#endif
 			if (sum2 != sum) {
 				Unselect_All();
 			}
@@ -530,6 +543,11 @@ bool Main_Loop(void)
 			Release_Scenario();
 		}
 		if (Scen->HoldCount) {
+#ifdef RA2_SDL
+			if (Session.Play) {
+				RA2_Replay_Idle();
+			}
+#endif
 			Windows_Message_Handler();
 			Call_Back();
 			FUN_0053B560();

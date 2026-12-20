@@ -19,6 +19,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "asset_folder.h"
+
 /* Errors */
 
 namespace {
@@ -117,7 +119,9 @@ struct FileObject : KObject {
 	int fd;
 	bool delete_on_close;
 	char path[PATH_MAX];
-	FileObject() : KObject(OBJ_FILE), fd(-1), delete_on_close(false) { path[0] = '\0'; }
+	void *archive;
+	unsigned long long archive_pos;
+	FileObject() : KObject(OBJ_FILE), fd(-1), delete_on_close(false), archive(NULL), archive_pos(0) { path[0] = '\0'; }
 	~FileObject()
 	{
 		if (fd > 2) close(fd);
@@ -129,7 +133,9 @@ struct FindObject : KObject {
 	DIR *dir;
 	char path[PATH_MAX];
 	char pattern[MAX_PATH];
-	FindObject() : KObject(OBJ_FIND), dir(NULL) {}
+	size_t archive_next;
+	bool archives;
+	FindObject() : KObject(OBJ_FIND), dir(NULL), archive_next(0), archives(false) {}
 	~FindObject()
 	{
 		if (dir) closedir(dir);
@@ -963,6 +969,16 @@ extern "C" HANDLE CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY
 	Resolve(name, path);
 	bool rd = (access & (GENERIC_READ | GENERIC_ALL | FILE_READ_DATA)) != 0;
 	bool wr = (access & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA)) != 0;
+	if (!wr && RA2_Assets_Active()) {
+		void *archive = RA2_Assets_Open(name, path);
+		if (archive != NULL) {
+			FileObject *f = new FileObject;
+			f->archive = archive;
+			snprintf(f->path, sizeof(f->path), "%s", path);
+			Last_Error = ERROR_SUCCESS;
+			return f;
+		}
+	}
 	int oflags = (rd && wr) ? O_RDWR : (wr ? O_WRONLY : O_RDONLY);
 	struct stat st;
 	bool existed = stat(path, &st) == 0;
@@ -1007,6 +1023,11 @@ extern "C" BOOL ReadFile(HANDLE h, LPVOID buffer, DWORD count, LPDWORD read_coun
 	if (f == NULL) return Fail(ERROR_INVALID_HANDLE);
 	size_t done = 0;
 	off_t offset = ov ? (off_t)(((ULONGLONG)ov->OffsetHigh << 32) | ov->Offset) : 0;
+	if (f->archive != NULL) {
+		done = RA2_Assets_Read(f->archive, ov ? (unsigned long long)offset : f->archive_pos, buffer, count);
+		if (!ov) f->archive_pos += done;
+		count = 0;
+	}
 	while (done < count) {
 		ssize_t n = ov ? pread(f->fd, (char *)buffer + done, count - done, offset + (off_t)done) : read(f->fd, (char *)buffer + done, count - done);
 		if (n < 0) {
@@ -1077,6 +1098,17 @@ extern "C" DWORD SetFilePointer(HANDLE h, LONG distance, PLONG high, DWORD metho
 	}
 	long long offset = high ? (long long)(((ULONGLONG)(DWORD)*high << 32) | (DWORD)distance) : (long long)distance;
 	int whence = method == FILE_CURRENT ? SEEK_CUR : (method == FILE_END ? SEEK_END : SEEK_SET);
+	if (f->archive != NULL) {
+		long long base = whence == SEEK_CUR ? (long long)f->archive_pos : (whence == SEEK_END ? (long long)RA2_Assets_Size(f->archive) : 0);
+		if (base + offset < 0) {
+			Last_Error = ERROR_NEGATIVE_SEEK;
+			return INVALID_SET_FILE_POINTER;
+		}
+		f->archive_pos = (unsigned long long)(base + offset);
+		if (high) *high = (LONG)(f->archive_pos >> 32);
+		Last_Error = ERROR_SUCCESS;
+		return (DWORD)f->archive_pos;
+	}
 	off_t r = lseek(f->fd, (off_t)offset, whence);
 	if (r < 0) {
 		Last_Error = errno == EINVAL ? ERROR_NEGATIVE_SEEK : Error_From_Errno(errno);
@@ -1103,6 +1135,12 @@ extern "C" DWORD GetFileSize(HANDLE h, LPDWORD high)
 {
 	FileObject *f = File_From(h);
 	struct stat st;
+	if (f != NULL && f->archive != NULL) {
+		unsigned long long size = RA2_Assets_Size(f->archive);
+		if (high) *high = (DWORD)(size >> 32);
+		Last_Error = ERROR_SUCCESS;
+		return (DWORD)size;
+	}
 	if (f == NULL || fstat(f->fd, &st) != 0) {
 		Last_Error = ERROR_INVALID_HANDLE;
 		return INVALID_FILE_SIZE;
@@ -1116,6 +1154,10 @@ extern "C" BOOL GetFileSizeEx(HANDLE h, PLARGE_INTEGER size)
 {
 	FileObject *f = File_From(h);
 	struct stat st;
+	if (f != NULL && f->archive != NULL) {
+		size->QuadPart = (LONGLONG)RA2_Assets_Size(f->archive);
+		return TRUE;
+	}
 	if (f == NULL || fstat(f->fd, &st) != 0) return Fail(ERROR_INVALID_HANDLE);
 	size->QuadPart = st.st_size;
 	return TRUE;
@@ -1125,6 +1167,7 @@ extern "C" DWORD GetFileType(HANDLE h)
 {
 	FileObject *f = File_From(h);
 	struct stat st;
+	if (f != NULL && f->archive != NULL) return FILE_TYPE_DISK;
 	if (f == NULL || fstat(f->fd, &st) != 0) return FILE_TYPE_UNKNOWN;
 	if (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)) return FILE_TYPE_DISK;
 	if (S_ISCHR(st.st_mode)) return FILE_TYPE_CHAR;
@@ -1312,6 +1355,7 @@ extern "C" DWORD GetFileAttributesA(LPCSTR name)
 		return INVALID_FILE_ATTRIBUTES;
 	}
 	Resolve(name, path);
+	if (RA2_Assets_Open(name, path) != NULL) return FILE_ATTRIBUTE_ARCHIVE;
 	if (stat(path, &st) != 0) {
 		Fail_Errno();
 		return INVALID_FILE_ATTRIBUTES;
@@ -1332,16 +1376,29 @@ extern "C" BOOL SetFileAttributesA(LPCSTR name, DWORD attributes)
 }
 
 namespace {
+bool Find_Match(const char *pat, const char *name)
+{
+	bool all = strcmp(pat, "*.*") == 0 || strcmp(pat, "*") == 0;
+	if (all || fnmatch(pat, name, FNM_CASEFOLD | FNM_NOESCAPE) == 0) return true;
+	/* "name.*" also matches a name without an extension, as on Windows. */
+	size_t pl = strlen(pat);
+	return pl > 2 && strcmp(pat + pl - 2, ".*") == 0 && strlen(name) == pl - 2 && strncasecmp(pat, name, pl - 2) == 0;
+}
+
+bool Is_Archive_In_Folder(const char *name)
+{
+	for (size_t i = 0; i < RA2_Assets_Count(); ++i) {
+		if (strcasecmp(RA2_Assets_Name(i), name) == 0) return true;
+	}
+	return false;
+}
+
+/* In the game folder, the asset folder's archives are listed after the real files they replace. */
 bool Find_Fill(FindObject *f, LPWIN32_FIND_DATAA data)
 {
 	while (struct dirent *e = readdir(f->dir)) {
-		const char *pat = f->pattern;
-		bool all = strcmp(pat, "*.*") == 0 || strcmp(pat, "*") == 0;
-		if (!all && fnmatch(pat, e->d_name, FNM_CASEFOLD | FNM_NOESCAPE) != 0) {
-			/* "name.*" also matches a name without an extension, as on Windows. */
-			size_t pl = strlen(pat);
-			if (!(pl > 2 && strcmp(pat + pl - 2, ".*") == 0 && strlen(e->d_name) == pl - 2 && strncasecmp(pat, e->d_name, pl - 2) == 0)) continue;
-		}
+		if (!Find_Match(f->pattern, e->d_name)) continue;
+		if (f->archives && Is_Archive_In_Folder(e->d_name)) continue;
 		char full[PATH_MAX];
 		snprintf(full, sizeof(full), "%s/%s", f->path, e->d_name);
 		struct stat st;
@@ -1356,6 +1413,18 @@ bool Find_Fill(FindObject *f, LPWIN32_FIND_DATAA data)
 		snprintf(data->cFileName, sizeof(data->cFileName), "%s", e->d_name);
 		return true;
 	}
+	while (f->archives && f->archive_next < RA2_Assets_Count()) {
+		size_t i = f->archive_next++;
+		const char *name = RA2_Assets_Name(i);
+		if (!Find_Match(f->pattern, name)) continue;
+		memset(data, 0, sizeof(*data));
+		data->dwFileAttributes = FILE_ATTRIBUTE_ARCHIVE;
+		unsigned long long size = RA2_Assets_Size_At(i);
+		data->nFileSizeHigh = (DWORD)(size >> 32);
+		data->nFileSizeLow = (DWORD)size;
+		snprintf(data->cFileName, sizeof(data->cFileName), "%s", name);
+		return true;
+	}
 	return false;
 }
 }
@@ -1367,6 +1436,10 @@ extern "C" HANDLE FindFirstFileA(LPCSTR spec, LPWIN32_FIND_DATAA data)
 	ra2_split_find_spec(spec, dir, sizeof(dir), f->pattern, sizeof(f->pattern));
 	Resolve(dir, f->path);
 	f->dir = opendir(f->path);
+	if (f->dir != NULL && RA2_Assets_Active()) {
+		char cwd[PATH_MAX], real[PATH_MAX];
+		f->archives = getcwd(cwd, sizeof(cwd)) != NULL && realpath(f->path, real) != NULL && strcmp(cwd, real) == 0;
+	}
 	if (f->dir == NULL) {
 		Last_Error = errno == ENOENT ? ERROR_PATH_NOT_FOUND : Error_From_Errno(errno);
 		delete f;

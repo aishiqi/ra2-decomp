@@ -332,12 +332,19 @@ void Tactical::Setup_Trigger_Scroll(Coord const & coord, int speed)
 	MoveFrom = TacticalCoord;
 }
 
+#ifdef RA2_SDL
+bool RA2_Replay_Inspecting(void);
+#endif
+
 // FUNCTION: GAMEMD 0x006D2540
 void Tactical::AI(void)
 {
 	bool coordchanged = false;
 
 	if (Session.Play) {
+#ifdef RA2_SDL
+		if (!RA2_Replay_Inspecting())
+#endif
 		return;
 	}
 

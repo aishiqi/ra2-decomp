@@ -3,10 +3,12 @@
 // enters the game's own WinMain.
 
 #include "ra2_sdl.h"
+#include "asset_folder.h"
 #include <string.h>
 #include <string>
 
 bool RA2_Skirmish_Argument(char const * arg);
+bool RA2_Replay_Argument(char const * arg);
 int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char * command_line, int command_show);
 
 static struct HINSTANCE__ ProcessInstance;
@@ -22,11 +24,26 @@ int main(int argc, char ** argv)
 	}
 	RA2_Inspect_Start();
 
+	// --assets[=DIR] (or RA2_ASSETS=DIR) reads the game's archives from an extracted folder.
+	char const * assets = SDL_getenv("RA2_ASSETS");
 	std::string line;
 	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--assets") == 0) {
+			assets = "Assets";
+			continue;
+		}
+		if (strncmp(argv[i], "--assets=", 9) == 0) {
+			assets = argv[i] + 9;
+			continue;
+		}
 		if (RA2_Skirmish_Argument(argv[i])) continue;
+		if (RA2_Replay_Argument(argv[i])) continue;
 		if (!line.empty()) line += ' ';
 		line += argv[i];
+	}
+	if (assets != NULL && assets[0] != 0 && !RA2_Assets_Load(assets)) {
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Yuri's Revenge", "The asset folder could not be read; see the terminal.", NULL);
+		return 1;
 	}
 	char * command_line = new char[line.size() + 1];
 	memcpy(command_line, line.c_str(), line.size() + 1);

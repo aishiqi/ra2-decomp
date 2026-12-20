@@ -43,9 +43,11 @@ void FUN_0072DAA0(void);
 namespace UI { bool Updated(void); }
 
 bool RA2_Skirmish_Pending(void);
+void RA2_Replay_Menu(void);
 
 int RA2Menu_Main_Menu(bool (*cheat_key)(char chr))
 {
+	RA2_Replay_Menu();
 	if (RA2_Skirmish_Pending()) {
 		return 1;
 	}
