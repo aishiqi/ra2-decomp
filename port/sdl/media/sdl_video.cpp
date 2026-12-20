@@ -66,6 +66,31 @@ void Socket_Notify(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 	RA2_Post_Message(window, message, wparam, lparam);
 }
 
+// The last cursor position seen inside the window, which the game keeps seeing while the
+// pointer is outside it; the centre of the screen until the pointer first enters.
+static int LastMouseX = -1;
+static int LastMouseY = -1;
+
+static void Remembered_Mouse(int * x, int * y)
+{
+	if (LastMouseX < 0) {
+		LastMouseX = ModeWidth / 2;
+		LastMouseY = ModeHeight / 2;
+	}
+	if (LastMouseX >= ModeWidth) LastMouseX = ModeWidth - 1;
+	if (LastMouseY >= ModeHeight) LastMouseY = ModeHeight - 1;
+	*x = LastMouseX;
+	*y = LastMouseY;
+}
+
+static bool Pointer_In_Window(int wx, int wy)
+{
+	if (Window == NULL || SDL_GetMouseFocus() != Window) return false;
+	int width = 0, height = 0;
+	SDL_GetWindowSize(Window, &width, &height);
+	return wx >= 0 && wy >= 0 && wx < width && wy < height;
+}
+
 void Window_To_Logical(int wx, int wy, int * x, int * y)
 {
 	if (Renderer != NULL) {
@@ -332,7 +357,13 @@ void Translate_Event(SDL_Event const & event)
 		case SDL_MOUSEMOTION: {
 			if (ScriptActive) break;
 			int x, y;
-			Window_To_Logical(event.motion.x, event.motion.y, &x, &y);
+			if (Pointer_In_Window(event.motion.x, event.motion.y)) {
+				Window_To_Logical(event.motion.x, event.motion.y, &x, &y);
+				LastMouseX = x;
+				LastMouseY = y;
+			} else {
+				Remembered_Mouse(&x, &y);
+			}
 			RA2_Post_Message(&MainWindowObject, WM_MOUSEMOVE, Mouse_Key_Flags(), MAKELONG(x, y));
 			break;
 		}
@@ -628,6 +659,7 @@ void RA2_Post_Quit_Message(int code)
 
 static void Run_Input_Script(void);
 bool RA2_Debug_Dump_Surface(char const * name, char const * path);
+extern "C" void RA2_Inspect_Service(void);
 
 void RA2_Pump_Events(void)
 {
@@ -640,6 +672,7 @@ void RA2_Pump_Events(void)
 		}
 	}
 	Run_Input_Script();
+	RA2_Inspect_Service();
 	RA2_Poll_Sockets();
 	RA2_Video_Present_If_Dirty();
 	Pumping = false;
@@ -659,7 +692,6 @@ bool RA2_Peek_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max, 
 			break;
 		}
 	}
-extern "C" void RA2_Inspect_Service(void);
 	SDL_UnlockMutex(QueueLock);
 	return found;
 }
@@ -672,7 +704,6 @@ bool RA2_Get_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max)
 	return msg->message != WM_QUIT;
 }
 
-	RA2_Inspect_Service();
 LRESULT RA2_Dispatch_Message(MSG const * msg)
 {
 	if (msg->hwnd == &MainWindowObject && Procedure != NULL) {
@@ -754,7 +785,13 @@ bool RA2_Get_Cursor_Pos(POINT * point)
 	int wx = 0, wy = 0;
 	SDL_GetMouseState(&wx, &wy);
 	int x, y;
-	Window_To_Logical(wx, wy, &x, &y);
+	if (Pointer_In_Window(wx, wy)) {
+		Window_To_Logical(wx, wy, &x, &y);
+		LastMouseX = x;
+		LastMouseY = y;
+	} else {
+		Remembered_Mouse(&x, &y);
+	}
 	point->x = x;
 	point->y = y;
 	return true;
@@ -768,6 +805,8 @@ void RA2_Set_Cursor_Pos(int x, int y)
 		return;
 	}
 	if (Window == NULL || !On_Main_Thread()) return;
+	LastMouseX = x;
+	LastMouseY = y;
 	int wx = x, wy = y;
 	if (Renderer != NULL) {
 		SDL_RenderLogicalToWindow(Renderer, (float)x, (float)y, &wx, &wy);
