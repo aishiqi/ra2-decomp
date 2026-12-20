@@ -52,4 +52,5 @@ target_compile_options(gamemd PRIVATE
   -fno-exceptions
   -fno-builtin-wcslen -fno-builtin-wcscpy -fno-builtin-wcsncpy -fno-builtin-wcscmp -fno-builtin-wcsncmp -fno-builtin-wcschr -fno-builtin-wcsrchr -fno-builtin-wcscat -fno-builtin-wmemcpy -fno-builtin-wmemset -fno-builtin-wmemcmp -fno-builtin-wmemchr -fno-builtin-wmemmove
   -Wno-everything)
-target_link_libraries(gamemd PRIVATE SDL2::SDL2)
+add_library(ra2inspect STATIC "${CMAKE_SOURCE_DIR}/port/inspect/inspect_server.c")
+target_link_libraries(gamemd PRIVATE SDL2::SDL2 ra2inspect)

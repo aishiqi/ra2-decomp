@@ -365,7 +365,8 @@ void Translate_Event(SDL_Event const & event)
 					Post_Activation(true);
 					break;
 				case SDL_WINDOWEVENT_FOCUS_LOST:
-					Post_Activation(false);
+					// With the inspector attached the game keeps running while another window has focus.
+					if (SDL_getenv("RA2_INSPECT") == NULL) Post_Activation(false);
 					break;
 				case SDL_WINDOWEVENT_EXPOSED:
 					SDL_AtomicSet(&Dirty, 1);
@@ -658,6 +659,7 @@ bool RA2_Peek_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max, 
 			break;
 		}
 	}
+extern "C" void RA2_Inspect_Service(void);
 	SDL_UnlockMutex(QueueLock);
 	return found;
 }
@@ -670,6 +672,7 @@ bool RA2_Get_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max)
 	return msg->message != WM_QUIT;
 }
 
+	RA2_Inspect_Service();
 LRESULT RA2_Dispatch_Message(MSG const * msg)
 {
 	if (msg->hwnd == &MainWindowObject && Procedure != NULL) {

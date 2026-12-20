@@ -11,6 +11,8 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char * command_line, int com
 
 static struct HINSTANCE__ ProcessInstance;
 
+extern "C" void RA2_Inspect_Start(void);
+
 int main(int argc, char ** argv)
 {
 	SDL_SetMainReady();
@@ -18,6 +20,7 @@ int main(int argc, char ** argv)
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Yuri's Revenge", SDL_GetError(), NULL);
 		return 1;
 	}
+	RA2_Inspect_Start();
 
 	std::string line;
 	for (int i = 1; i < argc; i++) {

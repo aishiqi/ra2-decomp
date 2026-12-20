@@ -30,6 +30,42 @@ runs every source through clang with `-fsyntax-only` and summarises the errors.
 - `port/sdl/menu/`: the shell menus redrawn with the game's own gadgets and art, laid out from the
   dialog templates in `src/resources/gamemd.rc` (`gen_dialogs.py` generates `dialog_templates.inc`).
 - `port/sdl/asm/`: C versions of every x86 assembly routine.
+- `port/inspect/`: the live state inspector (below).
+
+## Inspecting a running game
+
+With `RA2_INSPECT=1` (or a port number) the game serves its memory read-only on 127.0.0.1:5577,
+and keeps running while another window has focus. `port/inspect/inspector.py` shows a live tree of
+the game's globals (houses, every object list, the type lists, rules, map, session), with each
+object's fields, bases, vector elements, and pointers followed to the most-derived class. Layouts
+come from the build's debug information through LLDB, so the tree covers every field without
+per-class code.
+
+Selecting a row fills the panel on the right: for a unit, infantry, aircraft or building, its cameo
+and a live crop of the battlefield around it, then its type, owner, health, position, mission,
+experience and target; for a type, its cost, strength, armour, speed and weapons; for a house, its
+country, credits and power. The game reads cameo files through its own file system on its main
+thread, between frames.
+
+The language button (or `--lang zh`) switches the interface between English and Chinese. Values that
+quote a known INI identifier get a comment with its name and what the abbreviation means, for
+example `"E2"    // Conscript: Soviet basic infantry`; the table is `port/inspect/names.py`. The
+Description column explains each property name, and the panel lists all of the selected object's
+properties with the same explanations. `port/inspect/property_names.py` holds hand-written entries
+for the main classes; other names are translated word by word through its glossary.
+
+```bash
+RA2_INSPECT=1 build/macos-dbg/gamemd -win --skirmish
+python3 port/inspect/inspector.py
+python3 port/inspect/inspect_backend.py --print "Units/[0]" --depth 2
+python3 port/inspect/inspect_backend.py --print "Units/[0]" --details
+```
+
+The window needs a `python3` with Tk 8.6 (python.org or Homebrew). It starts
+`inspect_backend.py` under Xcode's Python, the only one that can load LLDB, so Xcode must be
+installed. Type a global's name, or `0xADDRESS TypeName`, in the box to add it as a root; the
+right-click menu copies values and pins rows. Live mode re-reads the open rows and the preview every
+second.
 
 ## Known gaps
 
