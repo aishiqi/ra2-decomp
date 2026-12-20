@@ -28,6 +28,9 @@
 #include "draw.h"
 #include "dsurface.h"
 #include "_rect.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 #include "globals.h"
 #include "isotile.h"
 #include "lightcalc.h"
@@ -2071,6 +2074,11 @@ void IsometricTileTypeClass::Draw_Tile(LightConvertClass * drawer, int subtile, 
 						}
 					}
 				}
+#ifdef RA2_SDL
+				if (!skip_extra && !fill && !depth_only && !fog) {
+					RA2_HiDPI_Draw_Tile_Detail(surface, set, record, x, y, cliprect, use_z, IsoDrawData.BaseDepth, IsoDrawData.LightRemap, IsoDrawData.PixelTranslate, TacticalRect.Y);
+				}
+#endif
 			}
 		}
 		AlphaLightingRemapInit.Deinit(aremap);

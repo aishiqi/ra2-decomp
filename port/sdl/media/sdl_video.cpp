@@ -7,6 +7,9 @@
 #include "media/sdl_media.h"
 #include <string.h>
 #include <deque>
+#ifdef __APPLE__
+#include <dispatch/dispatch.h>
+#endif
 #include <string>
 
 extern int VideoModeWidth;
@@ -15,6 +18,33 @@ extern int VideoModeHeight;
 bool RA2_Replay_Key(int key);
 bool RA2_Replay_Click(int x, int y);
 void RA2_Replay_Draw_Overlay(SDL_Renderer * renderer, int mouse_x, int mouse_y);
+void RA2_Draw_Corner_Text(SDL_Renderer * renderer, char const * text, int right, int y, int scale);
+
+extern int RA2_HiDPI_Scale;
+extern float RA2_Window_Scale;
+extern bool RA2_Native_Fullscreen;
+extern int RA2_Fullscreen_Scaling;
+// Matches RA2_FULLSCREEN_PIXEL in sdl_hidpi.h.
+static int const FULLSCREEN_PIXEL = 1;
+bool RA2_Native_Mode(SDL_DisplayMode * mode);
+extern int Frame;
+void RA2_Pace_Logic(int fps);
+
+// The window's size in points for a game size: RA2_Window_Scale times it, reduced if needed to fit
+// the screen's usable area with the title bar, keeping the game's proportions.
+static void Window_Size(int width, int height, int * w, int * h)
+{
+	double scale = RA2_Window_Scale;
+	SDL_Rect usable;
+	if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && width > 0 && height > 0) {
+		double fit_w = (double)usable.w / width;
+		double fit_h = (double)(usable.h - 32) / height;
+		if (fit_w < scale) scale = fit_w;
+		if (fit_h < scale) scale = fit_h;
+	}
+	*w = (int)(width * scale + 0.5);
+	*h = (int)(height * scale + 0.5);
+}
 
 namespace {
 
@@ -109,6 +139,19 @@ void Window_To_Logical(int wx, int wy, int * x, int * y)
 	if (wy >= ModeHeight) wy = ModeHeight - 1;
 	*x = wx;
 	*y = wy;
+}
+
+// Mouse events arrive already in game coordinates, since the renderer has a logical size.
+static void Event_To_Logical(int ex, int ey, int * x, int * y)
+{
+	*x = ex < 0 ? 0 : (ex >= ModeWidth ? ModeWidth - 1 : ex);
+	*y = ey < 0 ? 0 : (ey >= ModeHeight ? ModeHeight - 1 : ey);
+}
+
+static bool Event_In_Window(int ex, int ey)
+{
+	if (Window == NULL || SDL_GetMouseFocus() != Window) return false;
+	return ex >= 0 && ey >= 0 && ex < ModeWidth && ey < ModeHeight;
 }
 
 /*
@@ -329,7 +372,7 @@ void Post_Mouse_Button(SDL_MouseButtonEvent const & button, bool down)
 		default: return;
 	}
 	int x, y;
-	Window_To_Logical(button.x, button.y, &x, &y);
+	Event_To_Logical(button.x, button.y, &x, &y);
 	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
 }
 
@@ -362,8 +405,8 @@ void Translate_Event(SDL_Event const & event)
 		case SDL_MOUSEMOTION: {
 			if (ScriptActive) break;
 			int x, y;
-			if (Pointer_In_Window(event.motion.x, event.motion.y)) {
-				Window_To_Logical(event.motion.x, event.motion.y, &x, &y);
+			if (Event_In_Window(event.motion.x, event.motion.y)) {
+				Event_To_Logical(event.motion.x, event.motion.y, &x, &y);
 				LastMouseX = x;
 				LastMouseY = y;
 			} else {
@@ -376,7 +419,7 @@ void Translate_Event(SDL_Event const & event)
 		case SDL_MOUSEBUTTONDOWN: {
 			if (ScriptActive) break;
 			int x, y;
-			Window_To_Logical(event.button.x, event.button.y, &x, &y);
+			Event_To_Logical(event.button.x, event.button.y, &x, &y);
 			if (event.button.button == SDL_BUTTON_LEFT && RA2_Replay_Click(x, y)) break;
 			Post_Mouse_Button(event.button, true);
 		}
@@ -446,6 +489,36 @@ void Update_Confinement(void)
 	}
 }
 
+bool Fullscreen_Pixel(void)
+{
+	return !Windowed && RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
+}
+
+// Maps the game's width x height onto the window. Pixel-to-pixel fullscreen makes the logical
+// space the output divided by the scale and centres the game in it, one texel per screen pixel.
+void Apply_Layout(int width, int height)
+{
+	if (Renderer == NULL || width <= 0 || height <= 0) return;
+	if (Fullscreen_Pixel()) {
+		int output_w = 0, output_h = 0;
+		SDL_GetRendererOutputSize(Renderer, &output_w, &output_h);
+		int scale = RA2_HiDPI_Scale;
+		int logical_w = output_w / scale, logical_h = output_h / scale;
+		if (logical_w <= 0 || logical_h <= 0) { logical_w = width; logical_h = height; }
+		int current_w = 0, current_h = 0;
+		SDL_RenderGetLogicalSize(Renderer, &current_w, &current_h);
+		if (current_w != logical_w || current_h != logical_h || !SDL_RenderGetIntegerScale(Renderer)) {
+			SDL_RenderSetIntegerScale(Renderer, SDL_TRUE);
+			SDL_RenderSetLogicalSize(Renderer, logical_w, logical_h);
+		}
+		SDL_Rect game = { (logical_w - width) / 2, (logical_h - height) / 2, width, height };
+		SDL_RenderSetViewport(Renderer, &game);
+	} else {
+		SDL_RenderSetIntegerScale(Renderer, SDL_FALSE);
+		SDL_RenderSetLogicalSize(Renderer, width, height);
+	}
+}
+
 }
 
 /*
@@ -464,16 +537,40 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 	}
 	Windowed = windowed;
 
+	bool native = !windowed && RA2_Native_Fullscreen;
 	Uint32 flags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
-	if (!windowed) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+	if (!windowed && !native) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+	bool nearest = windowed ? RA2_Window_Scale != 1.0f : RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, nearest ? "nearest" : "linear");
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-	Window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ModeWidth, ModeHeight, flags);
+	Window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1, 1, flags);
+	if (Window != NULL) {
+		int w, h;
+		Window_Size(ModeWidth, ModeHeight, &w, &h);
+		SDL_SetWindowSize(Window, w, h);
+		SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+	}
+	if (Window != NULL && native) {
+		SDL_DisplayMode mode;
+		if (RA2_Native_Mode(&mode)) SDL_SetWindowDisplayMode(Window, &mode);
+		if (SDL_SetWindowFullscreen(Window, SDL_WINDOW_FULLSCREEN) != 0) {
+			fprintf(stderr, "[video] native fullscreen failed: %s\n", SDL_GetError());
+			SDL_SetWindowFullscreen(Window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+		}
+	}
 	if (Window == NULL) return NULL;
 	Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_ACCELERATED);
 	if (Renderer == NULL) Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_SOFTWARE);
 	if (Renderer != NULL) {
-		SDL_RenderSetLogicalSize(Renderer, ModeWidth, ModeHeight);
+		Apply_Layout(ModeWidth, ModeHeight);
+		if (!windowed) {
+			int output_w = 0, output_h = 0;
+			SDL_DisplayMode current;
+			SDL_GetRendererOutputSize(Renderer, &output_w, &output_h);
+			if (SDL_GetWindowDisplayMode(Window, &current) == 0) {
+				fprintf(stderr, "[video] fullscreen %dx%d @%d Hz, drawing %dx%d pixels\n", current.w, current.h, current.refresh_rate, output_w, output_h);
+			}
+		}
 		SDL_SetRenderDrawColor(Renderer, 0, 0, 0, 255);
 		SDL_RenderClear(Renderer);
 		SDL_RenderPresent(Renderer);
@@ -546,6 +643,49 @@ void RA2_Window_Raise(void)
 /*
 ** Presentation.
 */
+// RGB565 to ARGB8888 for every pixel value, with each channel's low bits copied from its high bits.
+static Uint32 Hicolor_To_Argb[65536];
+
+struct Convert_Job {
+	unsigned char const * Source;
+	int SourcePitch;
+	unsigned char * Dest;
+	int DestPitch;
+	int Width;
+	int Height;
+	int Bands;
+};
+
+static void Convert_Band(void * context, size_t band)
+{
+	Convert_Job const * job = (Convert_Job const *)context;
+	int first = (int)(job->Height * band / job->Bands);
+	int last = (int)(job->Height * (band + 1) / job->Bands);
+	for (int y = first; y < last; y++) {
+		unsigned short const * in = (unsigned short const *)(job->Source + (size_t)y * job->SourcePitch);
+		Uint32 * out = (Uint32 *)(job->Dest + (size_t)y * job->DestPitch);
+		for (int x = 0; x < job->Width; x++) out[x] = Hicolor_To_Argb[in[x]];
+	}
+}
+
+static void Convert_Primary(void const * pixels, int pitch, void * dest, int dest_pitch, int width, int height)
+{
+	static bool ready = false;
+	if (!ready) {
+		for (int i = 0; i < 65536; i++) {
+			Uint32 r = (i >> 11) & 31, g = (i >> 5) & 63, b = i & 31;
+			Hicolor_To_Argb[i] = 0xFF000000u | (((r << 3) | (r >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+		}
+		ready = true;
+	}
+	Convert_Job job = { (unsigned char const *)pixels, pitch, (unsigned char *)dest, dest_pitch, width, height, 8 };
+#ifdef __APPLE__
+	dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Convert_Band);
+#else
+	for (int band = 0; band < job.Bands; band++) Convert_Band(&job, band);
+#endif
+}
+
 bool RA2_Video_Set_Mode(int width, int height, int bits_per_pixel)
 {
 	if (width <= 0 || height <= 0) return false;
@@ -553,8 +693,8 @@ bool RA2_Video_Set_Mode(int width, int height, int bits_per_pixel)
 	ModeWidth = width;
 	ModeHeight = height;
 	if (Window != NULL) {
-		if (Windowed) SDL_SetWindowSize(Window, width, height);
-		if (Renderer != NULL) SDL_RenderSetLogicalSize(Renderer, width, height);
+		if (Windowed) { int w, h; Window_Size(width, height, &w, &h); SDL_SetWindowSize(Window, w, h); }
+		Apply_Layout(width, height);
 	}
 	Update_Confinement();
 	return true;
@@ -570,13 +710,25 @@ void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch)
 	PrimaryWidth = width;
 	PrimaryHeight = height;
 	PrimaryPitch = pitch;
+	if (width > 0 && height > 0) {
+		ModeWidth = width / RA2_HiDPI_Scale;
+		ModeHeight = height / RA2_HiDPI_Scale;
+	}
 	SDL_AtomicSet(&Dirty, 1);
+}
+
+// While the game is drawing whole frames, the window updates once per frame instead of per screen write.
+static Uint32 LastGameFrame = 0;
+
+static bool Frames_Running(void)
+{
+	return LastGameFrame != 0 && SDL_GetTicks() - LastGameFrame < 100;
 }
 
 void RA2_Video_Mark_Dirty(void)
 {
 	SDL_AtomicSet(&Dirty, 1);
-	if (On_Main_Thread() && !Pumping && SDL_GetTicks() - LastPresent >= 4) {
+	if (On_Main_Thread() && !Pumping && !Frames_Running() && SDL_GetTicks() - LastPresent >= 4) {
 		RA2_Video_Present();
 	}
 }
@@ -605,30 +757,111 @@ static void Dump_Frame(void * pixels)
 	SDL_FreeSurface(surface);
 }
 
+// Frames the game finished drawing, counted where it copies its composite surface to the screen.
+static int Game_Frames = 0;
+static int Shown_Fps = 0;
+
+void RA2_Video_Game_Frame(void)
+{
+	Game_Frames++;
+	LastGameFrame = SDL_GetTicks();
+	if (LastGameFrame == 0) LastGameFrame = 1;
+	if (On_Main_Thread() && !Pumping) RA2_Video_Present();
+}
+
+// The game logic rate given by --fps=N, or 0 to leave the game speed as set.
+static int Target_Fps = 0;
+
+bool RA2_Video_Fps_Argument(char const * arg)
+{
+	if (strncmp(arg, "--fps=", 6) != 0) return false;
+	int fps = atoi(arg + 6);
+	Target_Fps = fps < 0 ? 0 : fps;
+	if (Target_Fps > 0) fprintf(stderr, "[fps] target %d logic frames a second\n", Target_Fps);
+	return true;
+}
+
+// Updates the on-screen logic frame rate every half second; with RA2_FPS set, also logs game frames and
+// window presents per second every five seconds.
+static void Count_Frame(void)
+{
+	static Uint32 start = 0;
+	static int counted = 0;
+	static int enabled = -1;
+	static Uint32 log_start = 0;
+	static int log_frames = 0;
+	static int log_presents = 0;
+	if (Target_Fps > 0) RA2_Pace_Logic(Target_Fps);
+	Uint32 now = SDL_GetTicks();
+	if (enabled < 0) enabled = SDL_getenv("RA2_FPS") != NULL;
+	if (start == 0) start = log_start = now;
+	log_presents++;
+	if (now - start >= 500) {
+		static int logic = 0;
+		Shown_Fps = (int)((Frame - logic) * 1000.0 / (now - start) + 0.5);
+		logic = Frame;
+		log_frames += Game_Frames - counted;
+		counted = Game_Frames;
+		start = now;
+	}
+	if (enabled && now - log_start >= 5000) {
+		static int log_logic = 0;
+		fprintf(stderr, "[fps] %.1f (%.1f presents, %.1f logic frames)\n", log_frames * 1000.0 / (now - log_start),
+			log_presents * 1000.0 / (now - log_start), (Frame - log_logic) * 1000.0 / (now - log_start));
+		log_logic = Frame;
+		log_start = now;
+		log_frames = 0;
+		log_presents = 0;
+	}
+}
+
 void RA2_Video_Present(void)
 {
 	if (Renderer == NULL || !On_Main_Thread()) return;
 	SDL_AtomicSet(&Dirty, 0);
 	LastPresent = SDL_GetTicks();
+	Count_Frame();
 
+	// Overlays leave their own draw colour behind; the area around the game is always black.
+	SDL_SetRenderDrawColor(Renderer, 0, 0, 0, 255);
 	SDL_RenderClear(Renderer);
 	void * pixels = PrimaryPixels;
 	if (pixels != NULL && PrimaryWidth > 0 && PrimaryHeight > 0) {
-		// A windowed game keeps its first primary and draws only the visible mode's top-left part.
-		int width = (VideoModeWidth > 0 && VideoModeWidth < PrimaryWidth) ? VideoModeWidth : PrimaryWidth;
-		int height = (VideoModeHeight > 0 && VideoModeHeight < PrimaryHeight) ? VideoModeHeight : PrimaryHeight;
+		// A windowed game keeps its first primary and draws only the visible mode's top-left part;
+		// the primary holds RA2_HiDPI_Scale pixels per game pixel on each axis.
+		int scale = RA2_HiDPI_Scale;
+		int game_width = PrimaryWidth / scale;
+		int game_height = PrimaryHeight / scale;
+		int width = (VideoModeWidth > 0 && VideoModeWidth < game_width) ? VideoModeWidth : game_width;
+		int height = (VideoModeHeight > 0 && VideoModeHeight < game_height) ? VideoModeHeight : game_height;
 		if (Texture == NULL || TextureWidth != width || TextureHeight != height) {
 			if (Texture != NULL) SDL_DestroyTexture(Texture);
-			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, width, height);
+			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
+			if (Texture != NULL && Fullscreen_Pixel()) SDL_SetTextureScaleMode(Texture, SDL_ScaleModeNearest);
 			TextureWidth = width;
 			TextureHeight = height;
-			SDL_RenderSetLogicalSize(Renderer, width, height);
-			if (Windowed && Window != NULL) SDL_SetWindowSize(Window, width, height);
+			Apply_Layout(width, height);
+			if (Windowed && Window != NULL) {
+				{ int w, h; Window_Size(width, height, &w, &h); SDL_SetWindowSize(Window, w, h); }
+				SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+			}
+			ModeWidth = width;
+			ModeHeight = height;
+			Update_Confinement();
 		}
+		if (Fullscreen_Pixel()) Apply_Layout(width, height);
 		if (Texture != NULL) {
-			SDL_UpdateTexture(Texture, NULL, pixels, PrimaryPitch);
+			void * texels = NULL;
+			int texel_pitch = 0;
+			if (SDL_LockTexture(Texture, NULL, &texels, &texel_pitch) == 0) {
+				Convert_Primary(pixels, PrimaryPitch, texels, texel_pitch, width * scale, height * scale);
+				SDL_UnlockTexture(Texture);
+			}
 			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
 			RA2_Replay_Draw_Overlay(Renderer, ScriptActive ? ScriptX : LastMouseX, ScriptActive ? ScriptY : LastMouseY);
+			char fps[16];
+			snprintf(fps, sizeof(fps), "%d", Shown_Fps);
+			RA2_Draw_Corner_Text(Renderer, fps, width - 4, 4, 2);
 		}
 		Dump_Frame(pixels);
 	}
@@ -637,7 +870,7 @@ void RA2_Video_Present(void)
 
 void RA2_Video_Present_If_Dirty(void)
 {
-	if (SDL_AtomicGet(&Dirty) && SDL_GetTicks() - LastPresent >= 8) {
+	if (SDL_AtomicGet(&Dirty) && !Frames_Running() && SDL_GetTicks() - LastPresent >= 8) {
 		RA2_Video_Present();
 	}
 }

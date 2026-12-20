@@ -11,6 +11,10 @@
 
 #include "pcx.h"
 #include "dsurface.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#include <string.h>
+#endif
 
 #define	POOL_SIZE 2048
 #define	READ_CHAR()  *file_ptr++ ; \
@@ -41,6 +45,11 @@ Surface * Read_PCX_File(FileClass & file_handle, PaletteClass * palette, void * 
 
 	if (!file_handle.Is_Available()) return(NULL);
 
+#ifdef RA2_SDL
+	char ra2_name[260];
+	strncpy(ra2_name, file_handle.File_Name() != NULL ? file_handle.File_Name() : "", sizeof(ra2_name) - 1);
+	ra2_name[sizeof(ra2_name) - 1] = 0;
+#endif
 	file_handle.Open(FileClass::READ);
 
 	file_handle.Read (&header, sizeof (PCX_HEADER));
@@ -158,5 +167,8 @@ Surface * Read_PCX_File(FileClass & file_handle, PaletteClass * palette, void * 
 	}
 
 	file_handle.Close();
+#ifdef RA2_SDL
+	RA2_HiDPI_Attach_Picture(pic, ra2_name);
+#endif
 	return(pic);
 }

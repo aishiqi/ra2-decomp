@@ -47,11 +47,20 @@ bool RA2_Debug_Dump_Surface(char const * name, char const * path)
 	else if (strcmp(name, "visible") == 0) surface = VisibleSurface;
 	if (surface == NULL || surface->Bytes_Per_Pixel() != 2) return false;
 
+	// A scaled surface is saved at its full resolution, with what any open lock changed.
+	DSurface * scaled = surface->HiScale > 1 ? static_cast<DSurface *>(surface) : NULL;
 	void * pixels = surface->Lock();
 	if (pixels == NULL) return false;
-	SDL_Surface * image = SDL_CreateRGBSurfaceWithFormatFrom(pixels, surface->Get_Width(), surface->Get_Height(), 16, surface->Stride(), SDL_PIXELFORMAT_RGB565);
+	if (scaled != NULL) {
+		surface->Unlock();
+		pixels = scaled->SurfacePtr;
+	}
+	int width = scaled != NULL ? surface->Get_Width() * surface->HiScale : surface->Get_Width();
+	int height = scaled != NULL ? surface->Get_Height() * surface->HiScale : surface->Get_Height();
+	int pitch = scaled != NULL ? scaled->Pitch : surface->Stride();
+	SDL_Surface * image = SDL_CreateRGBSurfaceWithFormatFrom(pixels, width, height, 16, pitch, SDL_PIXELFORMAT_RGB565);
 	bool ok = image != NULL && SDL_SaveBMP(image, path) == 0;
 	if (image != NULL) SDL_FreeSurface(image);
-	surface->Unlock();
+	if (scaled == NULL) surface->Unlock();
 	return ok;
 }

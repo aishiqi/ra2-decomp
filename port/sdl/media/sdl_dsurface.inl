@@ -6,6 +6,8 @@
 // DSurface members of the SDL build, included by src/dsurface.cpp: every surface, the primary
 // included, is a plain RGB565 buffer in memory; the primary is presented through SDL.
 
+#include "sdl_hidpi.h"
+
 extern int VideoModeWidth;
 extern int VideoModeHeight;
 
@@ -16,10 +18,12 @@ DSurface::DSurface(int width, int height, unsigned char system_memory, bool devi
 	IsPrimary(false),
 	IsVideoRam(false),
 	SurfacePtr(NULL),
-	Pitch(width * 2)
+	Pitch(width * 2),
+	ProxyPtr(NULL),
+	MirrorPtr(NULL)
 {
 	if (width > 0 && height > 0) {
-		SurfacePtr = calloc((size_t)height, (size_t)Pitch);
+		RA2_HiDPI_Allocate(this);
 	}
 }
 
@@ -29,7 +33,11 @@ DSurface::~DSurface(void)
 		RA2_Video_Set_Primary(NULL, 0, 0, 0);
 	}
 	free(SurfacePtr);
+	free(ProxyPtr);
+	free(MirrorPtr);
 	SurfacePtr = NULL;
+	ProxyPtr = NULL;
+	MirrorPtr = NULL;
 }
 
 DSurface::DSurface(void) :
@@ -38,7 +46,9 @@ DSurface::DSurface(void) :
 	IsPrimary(false),
 	IsVideoRam(false),
 	SurfacePtr(NULL),
-	Pitch(0)
+	Pitch(0),
+	ProxyPtr(NULL),
+	MirrorPtr(NULL)
 {
 }
 
@@ -71,7 +81,7 @@ DSurface * DSurface::Create_Primary(DSurface ** backsurface1)
 	QuarterbrightMask = (unsigned short)Build_Hicolor_Pixel(63, 63, 63);
 	EighthbrightMask = (unsigned short)Build_Hicolor_Pixel(31, 31, 31);
 
-	RA2_Video_Set_Primary(surface->SurfacePtr, width, height, surface->Pitch);
+	RA2_Video_Set_Primary(surface->SurfacePtr, width * surface->HiScale, height * surface->HiScale, surface->Pitch);
 	DebugString("DSurface::Create_Primary done\n");
 	return(surface);
 }
@@ -88,7 +98,7 @@ int DSurface::Bytes_Per_Pixel(void) const
 
 int DSurface::Stride(void) const
 {
-	return(Pitch);
+	return(HiScale > 1 ? Width * BytesPerPixel : Pitch);
 }
 
 void * DSurface::Lock(Point2D point) const
@@ -97,7 +107,7 @@ void * DSurface::Lock(Point2D point) const
 	if (point.X < 0 || point.Y < 0) return(NULL);
 
 	if (LockCount == 0) {
-		LockPtr = SurfacePtr;
+		LockPtr = HiScale > 1 ? RA2_HiDPI_Open_Proxy(this) : SurfacePtr;
 	}
 	BASECLASS::Lock();
 	return(((char*)LockPtr) + point.Y * Stride() + point.X * Bytes_Per_Pixel());
@@ -118,6 +128,7 @@ bool DSurface::Unlock(void) const
 	if (LockCount > 0) {
 		BASECLASS::Unlock();
 		if (LockCount == 0) {
+			if (HiScale > 1) RA2_HiDPI_Close_Proxy(this);
 			LockPtr = NULL;
 			if (IsPrimary) {
 				RA2_Video_Mark_Dirty();

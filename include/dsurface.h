@@ -120,8 +120,15 @@ class DSurface : public XSurface
 
 		static DDPIXELFORMAT PixelFormat;
 #else
+	public:
 		void * SurfacePtr;
 		int Pitch;
+
+		// With HiScale above 1, SurfacePtr and Pitch hold the scaled pixels and Lock() hands out
+		// ProxyPtr, a game-sized copy; MirrorPtr is the proxy as last synced, ProxyStale its stale part.
+		void * ProxyPtr;
+		void * MirrorPtr;
+		Rect ProxyStale;
 #endif
 
 	public:

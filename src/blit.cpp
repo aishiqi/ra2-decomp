@@ -5,6 +5,9 @@
 
 #include "always.h"
 #include "blit.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 #include "_alpha.h"
 #include "_zbuffer.h"
 #include "bsurface.h"
@@ -45,6 +48,11 @@ bool Bit_Blit(Surface & dest, Rect const & destrect, Surface const & source, Rec
 // FUNCTION: GAMEMD 0x004373B0
 bool Bit_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddrect, Surface const & source, Rect const & scliprect, Rect const & ssrect, Blitter const & blitter, int zdepth, ZGradientType zgrad, int alpha, unsigned short tint, int)
 {
+#ifdef RA2_SDL
+	if (dest.HiScale != 1 || source.HiScale != 1) {
+		return(RA2_HiDPI_Bit_Blit(dest, dcliprect, ddrect, source, scliprect, ssrect, blitter, zdepth, zgrad, alpha, tint));
+	}
+#endif
 	Rect srect = ssrect;
 	Rect drect = ddrect;
 	bool overlapped = false;
@@ -205,6 +213,11 @@ bool RLE_Blit(Surface & dest, Rect const & destrect, Surface const & source, Rec
 // FUNCTION: GAMEMD 0x00437A10
 bool RLE_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddrect, Surface const & source, Rect const & scliprect, Rect const & ssrect, RLEBlitter const & blitter, int zdepth, ZGradientType zgrad, int alpha, int, Surface * zshape, Point2D zpoint, unsigned short tint)
 {
+#ifdef RA2_SDL
+	if (dest.HiScale != 1) {
+		return(RA2_HiDPI_RLE_Blit(dest, dcliprect, ddrect, source, scliprect, ssrect, blitter, zdepth, zgrad, alpha, zshape, zpoint, tint));
+	}
+#endif
 	static char _temp_buf[256];
 
 	PtrInt zbuffer_offset = 0;

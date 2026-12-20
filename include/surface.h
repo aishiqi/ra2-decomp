@@ -8,12 +8,25 @@
 #include "rect.h"
 #include "rgb.h"
 
+#ifdef RA2_SDL
+class Surface;
+void RA2_HiDPI_Forget_Surface(Surface const * surface);
+#endif
+
 class Surface
 {
 	public:
 
-		Surface(int width, int height) : Width(width), Height(height) {}
+		Surface(int width, int height) : Width(width), Height(height)
+#ifdef RA2_SDL
+			, HiScale(1)
+#endif
+			{}
+#ifdef RA2_SDL
+		virtual ~Surface(void) { RA2_HiDPI_Forget_Surface(this); }
+#else
 		virtual ~Surface(void) {};
+#endif
 
 		virtual bool Blit_From(Rect const & dcliprect, Rect const & destrect, Surface const & source, Rect const & scliprect, Rect const & sourcerect, bool trans=false, bool unknown=true) = 0;
 		virtual bool Blit_From(Rect const & destrect, Surface const & source, Rect const & sourcerect, bool trans=false, bool unknown=true) = 0;
@@ -64,4 +77,10 @@ class Surface
 
 		int Width;
 		int Height;
+
+#ifdef RA2_SDL
+	public:
+		// Pixels per game pixel along each axis in this surface's own buffer.
+		int HiScale;
+#endif
 };

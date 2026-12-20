@@ -680,6 +680,16 @@ bool Change_Display_Mode(int width, int height)
 		VideoModeWidth = width;
 		VideoModeHeight = height;
 		DebugString("VisibleRect: %dx%d\n", width, height);
+#ifdef RA2_SDL
+		if (MouseCursor != NULL) {
+			delete MouseCursor;
+			MouseCursor = NULL;
+		}
+		if (VisibleSurface != NULL) {
+			delete VisibleSurface;
+			VisibleSurface = NULL;
+		}
+#endif
 	} else {
 		if (MouseCursor != NULL) {
 			DebugString("Removing mouse handler\n");
@@ -765,9 +775,7 @@ bool Change_Display_Mode(int width, int height)
 		MoveWindow(MainWindow, 0, 0, windowrect.right - windowrect.left, windowrect.bottom - windowrect.top, TRUE);
 	}
 #else
-	if (WindowedMode == false) {
-		VisibleSurface = DSurface::Create_Primary();
-	}
+	VisibleSurface = DSurface::Create_Primary();
 #endif
 
 	Rect temp = Get_Title_Screen_Area();

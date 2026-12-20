@@ -10,6 +10,9 @@
 #include "ccfile.h"
 #include "ownrdraw.h"
 #include "pcx.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 #include <new>
 
 // SYNTHETIC: GAMEMD 0x006B9350 SYMBOL
@@ -199,6 +202,9 @@ bool SurfaceCacheClass::CachePCX(char const *name, int bpp, int red_channel)
 		}
 		pcx->Unlock();
 		surf->Unlock();
+#ifdef RA2_SDL
+		RA2_HiDPI_Convert_Picture(pcx, surf, pal16, NULL);
+#endif
 		delete pcx;
 	} else if (bpp == 1) {
 		memcpy(new_entry.palette, pal, sizeof(pal));
@@ -210,6 +216,11 @@ bool SurfaceCacheClass::CachePCX(char const *name, int bpp, int red_channel)
 			s[i] = pal[s[i]].Get_Red();
 		}
 		surf->Unlock();
+#ifdef RA2_SDL
+		unsigned char reds[256];
+		for (i = 0; i < 256; i++) reds[i] = pal[i].Get_Red();
+		RA2_HiDPI_Convert_Picture(surf, surf, NULL, reds);
+#endif
 	}
 	new_entry.surf = surf;
 	Wstring key(name);

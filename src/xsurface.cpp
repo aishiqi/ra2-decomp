@@ -10,6 +10,9 @@
 #include "blit.h"
 #include "xsurface.h"
 #include "blitblit.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 
 // SYNTHETIC: GAMEMD 0x007BA5C0 SYMBOL
 // _$E2
@@ -419,6 +422,9 @@ bool XSurface::Draw_Rect(Rect const & cliprect, Rect const & crect, int color)
 // FUNCTION: GAMEMD 0x007BAE60
 int XSurface::Get_Pixel(Point2D const & point) const
 {
+#ifdef RA2_SDL
+	if (HiScale != 1) return(RA2_HiDPI_Get_Pixel(*this, point));
+#endif
 	int color = 0;
 	void * pointer = ((Surface*)this)->Lock(point);
 	if (pointer != NULL) {
@@ -435,6 +441,9 @@ int XSurface::Get_Pixel(Point2D const & point) const
 // FUNCTION: GAMEMD 0x007BAEB0
 bool XSurface::Put_Pixel(Point2D const & point, int color)
 {
+#ifdef RA2_SDL
+	if (HiScale != 1) return(RA2_HiDPI_Put_Pixel(*this, point, color));
+#endif
 	void * pointer = Lock(point);
 	if (pointer != NULL) {
 		if (Bytes_Per_Pixel() == 2) {
@@ -451,6 +460,9 @@ bool XSurface::Put_Pixel(Point2D const & point, int color)
 // FUNCTION: GAMEMD 0x007BAF10
 int XSurface::Get_Pixel_Clip(Point2D const & point, Rect const & rect) const
 {
+#ifdef RA2_SDL
+	if (HiScale != 1) return(rect.Is_Point_Within(point) ? RA2_HiDPI_Get_Pixel(*this, point) : 0);
+#endif
 	unsigned pixel = 0;
 
 	if (rect.Is_Point_Within(point)) {
@@ -471,6 +483,9 @@ int XSurface::Get_Pixel_Clip(Point2D const & point, Rect const & rect) const
 // FUNCTION: GAMEMD 0x007BAF90
 bool XSurface::Put_Pixel_Clip(Point2D const & point, int color, Rect const & rect)
 {
+#ifdef RA2_SDL
+	if (HiScale != 1) return(rect.Is_Point_Within(point) && RA2_HiDPI_Put_Pixel(*this, point, color));
+#endif
 	if (rect.Is_Point_Within(point)) {
 		void *buffptr = Lock(point);
 
@@ -530,6 +545,9 @@ static void *surface_quick_fill(void *buf, int count, int color)
 // FUNCTION: GAMEMD 0x007BB050
 bool XSurface::Fill_Rect(Rect const & cliprect, Rect const & fillrect, int color)
 {
+#ifdef RA2_SDL
+	if (HiScale != 1) return(RA2_HiDPI_Fill_Rect(*this, cliprect, fillrect, color));
+#endif
 	if (!fillrect.Is_Valid()) return(false);
 
 	Rect wrect = Intersect(cliprect, Get_Rect());

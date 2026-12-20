@@ -14,6 +14,9 @@
 #include "shapeset.h"
 
 #include "zgrad.hh"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 
 #include <math.h>
 
@@ -24,6 +27,9 @@
 // FUNCTION: GAMEMD 0x004AED70
 void Draw_Shape(Surface & surface, ConvertClass & convert, ShapeSet const * shapefile, int shapenum, Point2D const & point, Rect const & window, ShapeFlags_Type flags, unsigned char const * remap, int height_offset, ZGradientType zgrad, int intensity, unsigned short tint_color, ShapeSet const * z_shapefile, int z_shapenum, Point2D z_off)
 {
+#ifdef RA2_SDL
+	if (RA2_HiDPI_Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, tint_color, z_shapefile, z_shapenum, z_off)) return;
+#endif
 	SHPStruct * shp = (SHPStruct *)shapefile;
 	if (shp == NULL) return;
 	if (shp->Flags == -1) {

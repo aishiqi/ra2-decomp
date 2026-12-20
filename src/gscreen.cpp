@@ -40,6 +40,9 @@ extern bool Debug_Map;
 // _$E38
 
 #include "gscreen.h"
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #include "_bench.h"
 #include "_keyboar.h"
 #include "_map.h"
@@ -285,6 +288,9 @@ void GScreenClass::Blit_Display(void)
 		Update_Visible_Surface(false, CompositeSurface, NULL);
 		DAT_00A9FA94 = false;
 	}
+#ifdef RA2_SDL
+	RA2_Video_Game_Frame();
+#endif
 }
 
 extern bool TacticalActive;

@@ -287,6 +287,17 @@ static void Show_Status(void)
 	Replay.StatusShown = true;
 }
 
+// Runs the game clock fast or slow so a logic frame, GameSpeed ticks of 16 ms, takes 1/fps s.
+void RA2_Pace_Logic(int fps)
+{
+	static int paced_speed = -1;
+	if (Frame <= 0 || Session.Play) return;
+	if (Options.GameSpeed < 1) Options.GameSpeed = 1;
+	if (Options.GameSpeed == paced_speed) return;
+	paced_speed = Options.GameSpeed;
+	RA2_Set_Clock_Scale(fps * paced_speed * 0.016);
+}
+
 static void Set_Speed(int index)
 {
 	Replay.Speed = index < 0 ? 0 : (index >= SPEED_STEPS ? SPEED_STEPS - 1 : index);
@@ -467,6 +478,17 @@ static void Text(SDL_Renderer * renderer, char const * text, int x, int y, int s
 			}
 		}
 	}
+}
+
+// Draws text in the 3x5 font with a dark backing, its right edge at x, in game pixels.
+void RA2_Draw_Corner_Text(SDL_Renderer * renderer, char const * text, int right, int y, int scale)
+{
+	int width = (int)strlen(text) * 4 * scale - scale;
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+	Fill(renderer, right - width - 2 * scale, y - scale, width + 3 * scale, 7 * scale);
+	SDL_SetRenderDrawColor(renderer, 120, 255, 120, 255);
+	Text(renderer, text, right - width - scale / 2, y, scale);
 }
 
 /*

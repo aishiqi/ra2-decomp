@@ -15,6 +15,8 @@ bool RA2_Video_Set_Mode(int width, int height, int bits_per_pixel);
 void RA2_Video_Reset_Mode(void);
 void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch);
 void RA2_Video_Mark_Dirty(void);
+void RA2_Video_Game_Frame(void);
+bool RA2_Video_Fps_Argument(char const * arg);
 void RA2_Video_Present(void);
 void RA2_Video_Present_If_Dirty(void);
 void RA2_Video_Set_Palette(unsigned char const * palette);

@@ -11,6 +11,9 @@ class Surface;
 class ABuffer
 {
 		friend class IsometricTileTypeClass;
+#ifdef RA2_SDL
+		friend struct RA2_HiDPI_Access;
+#endif
 	public:
 
 		ABuffer(Rect rect);

@@ -11,6 +11,7 @@
 #include <mbstring.h>
 #include <crtdbg.h>
 #include <new.h>
+#include <new>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -1554,3 +1555,37 @@ int _set_new_mode(int mode)
 }
 
 int _query_new_mode(void) { return New_Mode; }
+
+/* Global operator new */
+
+// Allocations come back zero-filled, as fresh Windows heap pages do, so members a constructor
+// leaves unset never hold another object's stale data.
+static void *Zeroed_New_Nothrow(size_t size) noexcept
+{
+	if (size == 0) size = 1;
+	for (;;) {
+		void *p = calloc(1, size);
+		if (p != NULL) return p;
+		std::new_handler handler = std::get_new_handler();
+		if (handler == NULL) return NULL;
+		handler();
+	}
+}
+
+static void *Zeroed_New(size_t size)
+{
+	void *p = Zeroed_New_Nothrow(size);
+	if (p == NULL) abort();
+	return p;
+}
+
+void *operator new(size_t size) { return Zeroed_New(size); }
+void *operator new[](size_t size) { return Zeroed_New(size); }
+void *operator new(size_t size, const std::nothrow_t &) noexcept { return Zeroed_New_Nothrow(size); }
+void *operator new[](size_t size, const std::nothrow_t &) noexcept { return Zeroed_New_Nothrow(size); }
+void operator delete(void *p) noexcept { free(p); }
+void operator delete[](void *p) noexcept { free(p); }
+void operator delete(void *p, size_t) noexcept { free(p); }
+void operator delete[](void *p, size_t) noexcept { free(p); }
+void operator delete(void *p, const std::nothrow_t &) noexcept { free(p); }
+void operator delete[](void *p, const std::nothrow_t &) noexcept { free(p); }
