@@ -56,4 +56,10 @@ target_compile_options(gamemd PRIVATE
   -fno-builtin-wcslen -fno-builtin-wcscpy -fno-builtin-wcsncpy -fno-builtin-wcscmp -fno-builtin-wcsncmp -fno-builtin-wcschr -fno-builtin-wcsrchr -fno-builtin-wcscat -fno-builtin-wmemcpy -fno-builtin-wmemset -fno-builtin-wmemcmp -fno-builtin-wmemchr -fno-builtin-wmemmove
   -Wno-everything)
 add_library(ra2inspect STATIC "${CMAKE_SOURCE_DIR}/port/inspect/inspect_server.c")
-target_link_libraries(gamemd PRIVATE SDL2::SDL2 ZLIB::ZLIB ra2inspect)
+# Metal presentation, built apart so the game's compile flags never reach Objective-C++.
+enable_language(OBJCXX)
+file(GLOB_RECURSE GPU_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.mm")
+add_library(ra2gpu STATIC ${GPU_SOURCES})
+target_compile_options(ra2gpu PRIVATE -fobjc-arc)
+target_link_libraries(ra2gpu PRIVATE SDL2::SDL2 "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+target_link_libraries(gamemd PRIVATE SDL2::SDL2 ZLIB::ZLIB ra2inspect ra2gpu)

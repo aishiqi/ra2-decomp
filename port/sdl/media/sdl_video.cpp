@@ -5,6 +5,7 @@
 #include "ra2_sdl.h"
 #include <stdio.h>
 #include "media/sdl_media.h"
+#include "media/sdl_gpu.h"
 #include <string.h>
 #include <deque>
 #ifdef __APPLE__
@@ -772,8 +773,15 @@ void RA2_Video_Game_Frame(void)
 // The game logic rate given by --fps=N, or 0 to leave the game speed as set.
 static int Target_Fps = 0;
 
+// With --gpu the primary goes to the GPU as RGB565 and a shader converts and scales it.
+static bool Use_Gpu = false;
+
 bool RA2_Video_Fps_Argument(char const * arg)
 {
+	if (strcmp(arg, "--gpu") == 0) {
+		Use_Gpu = true;
+		return true;
+	}
 	if (strncmp(arg, "--fps=", 6) != 0) return false;
 	int fps = atoi(arg + 6);
 	Target_Fps = fps < 0 ? 0 : fps;
@@ -834,9 +842,10 @@ void RA2_Video_Present(void)
 		int game_height = PrimaryHeight / scale;
 		int width = (VideoModeWidth > 0 && VideoModeWidth < game_width) ? VideoModeWidth : game_width;
 		int height = (VideoModeHeight > 0 && VideoModeHeight < game_height) ? VideoModeHeight : game_height;
-		if (Texture == NULL || TextureWidth != width || TextureHeight != height) {
+		if ((Texture == NULL && !Use_Gpu) || TextureWidth != width || TextureHeight != height) {
 			if (Texture != NULL) SDL_DestroyTexture(Texture);
-			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
+			Texture = NULL;
+			if (!Use_Gpu) Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
 			if (Texture != NULL && Fullscreen_Pixel()) SDL_SetTextureScaleMode(Texture, SDL_ScaleModeNearest);
 			TextureWidth = width;
 			TextureHeight = height;
@@ -850,7 +859,17 @@ void RA2_Video_Present(void)
 			Update_Confinement();
 		}
 		if (Fullscreen_Pixel()) Apply_Layout(width, height);
-		if (Texture != NULL) {
+		bool drawn = false;
+		if (Use_Gpu) {
+			bool nearest = Windowed ? RA2_Window_Scale != 1.0f : RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
+			drawn = RA2_Gpu_Draw(Renderer, pixels, PrimaryPitch, width * scale, height * scale, nearest);
+			if (!drawn) Use_Gpu = false;
+		}
+		if (!drawn && Texture == NULL) {
+			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
+			if (Texture != NULL && Fullscreen_Pixel()) SDL_SetTextureScaleMode(Texture, SDL_ScaleModeNearest);
+		}
+		if (!drawn && Texture != NULL) {
 			void * texels = NULL;
 			int texel_pitch = 0;
 			if (SDL_LockTexture(Texture, NULL, &texels, &texel_pitch) == 0) {
@@ -858,6 +877,9 @@ void RA2_Video_Present(void)
 				SDL_UnlockTexture(Texture);
 			}
 			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
+			drawn = true;
+		}
+		if (drawn) {
 			RA2_Replay_Draw_Overlay(Renderer, ScriptActive ? ScriptX : LastMouseX, ScriptActive ? ScriptY : LastMouseY);
 			char fps[16];
 			snprintf(fps, sizeof(fps), "%d", Shown_Fps);
