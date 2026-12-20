@@ -707,6 +707,7 @@ void RA2_Video_Reset_Mode(void)
 
 void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch)
 {
+	if (pixels != PrimaryPixels) RA2_Gpu_Forget_Primary();
 	PrimaryPixels = pixels;
 	PrimaryWidth = width;
 	PrimaryHeight = height;
@@ -862,7 +863,7 @@ void RA2_Video_Present(void)
 		bool drawn = false;
 		if (Use_Gpu) {
 			bool nearest = Windowed ? RA2_Window_Scale != 1.0f : RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
-			drawn = RA2_Gpu_Draw(Renderer, pixels, PrimaryPitch, width * scale, height * scale, nearest);
+			drawn = RA2_Gpu_Draw(Renderer, pixels, PrimaryPitch, PrimaryHeight, width * scale, height * scale, nearest);
 			if (!drawn) Use_Gpu = false;
 		}
 		if (!drawn && Texture == NULL) {

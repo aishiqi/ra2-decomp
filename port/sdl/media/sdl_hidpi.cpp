@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <unistd.h>
 #include <string>
 #include <mutex>
 #include <unordered_map>
@@ -254,6 +255,17 @@ static void Touched(DSurface & surface, Rect const & rect)
 	if (surface.Is_Primary()) RA2_Video_Mark_Dirty();
 }
 
+// Zeroed, page-aligned and a whole number of pages, so the GPU can read a primary in place.
+static void * Surface_Alloc(size_t bytes)
+{
+	size_t page = (size_t)getpagesize();
+	size_t size = (bytes + page - 1) / page * page;
+	void * pixels = NULL;
+	if (posix_memalign(&pixels, page, size) != 0) return(NULL);
+	memset(pixels, 0, size);
+	return(pixels);
+}
+
 void RA2_HiDPI_Allocate(DSurface * surface)
 {
 	int width = surface->Get_Width();
@@ -263,12 +275,12 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 	surface->ProxyStale = Rect(0, 0, 0, 0);
 	if (scale > 1) {
 		surface->Pitch = width * scale * 2;
-		surface->SurfacePtr = calloc((size_t)height * scale, (size_t)surface->Pitch);
+		surface->SurfacePtr = Surface_Alloc((size_t)height * scale * surface->Pitch);
 		surface->ProxyPtr = calloc((size_t)height, (size_t)width * 2);
 		surface->MirrorPtr = calloc((size_t)height, (size_t)width * 2);
 	} else {
 		surface->Pitch = width * 2;
-		surface->SurfacePtr = calloc((size_t)height, (size_t)surface->Pitch);
+		surface->SurfacePtr = Surface_Alloc((size_t)height * surface->Pitch);
 	}
 }
 

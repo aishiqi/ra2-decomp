@@ -8,6 +8,7 @@
 #include <dispatch/dispatch.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "sdl_gpu.h"
 
@@ -25,6 +26,12 @@ id<MTLBuffer> Buffers[FRAMES];
 id<MTLTexture> Textures[FRAMES];
 int Width = 0, Height = 0, Pitch = 0, Next = 0;
 bool Failed = false;
+
+// The primary's own memory as a buffer, and a texture over its visible part.
+void const * SharedPixels = NULL;
+id<MTLBuffer> SharedBuffer = nil;
+id<MTLTexture> SharedTexture = nil;
+int SharedWidth = 0, SharedHeight = 0;
 
 char const Shader[] =
 	"#include <metal_stdlib>\n"
@@ -96,6 +103,40 @@ bool Resize(int width, int height)
 	return true;
 }
 
+// A texture that reads the primary where it is, or nil when its memory or pitch does not allow it.
+id<MTLTexture> Shared_Texture(void const * pixels, int pitch, int rows, int width, int height)
+{
+	if (pixels != SharedPixels) {
+		SharedPixels = pixels;
+		SharedBuffer = nil;
+		SharedTexture = nil;
+		size_t page = (size_t)getpagesize();
+		NSUInteger align = [Device minimumLinearTextureAlignmentForPixelFormat:MTLPixelFormatB5G6R5Unorm];
+		if ((uintptr_t)pixels % page != 0 || pitch % align != 0) {
+			fprintf(stderr, "[gpu] the primary's rows are not %u-byte aligned; it is copied each frame\n", (unsigned)align);
+			return(nil);
+		}
+		size_t length = ((size_t)pitch * rows + page - 1) / page * page;
+		SharedBuffer = [Device newBufferWithBytesNoCopy:(void *)pixels length:length options:MTLResourceStorageModeShared deallocator:nil];
+		if (SharedBuffer == nil) {
+			fprintf(stderr, "[gpu] the primary cannot be read in place; it is copied each frame\n");
+			return(nil);
+		}
+		SharedWidth = SharedHeight = 0;
+		fprintf(stderr, "[gpu] the GPU reads the primary in place\n");
+	}
+	if (SharedBuffer == nil) return(nil);
+	if (SharedTexture == nil || SharedWidth != width || SharedHeight != height) {
+		MTLTextureDescriptor * desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatB5G6R5Unorm width:width height:height mipmapped:NO];
+		desc.storageMode = MTLStorageModeShared;
+		desc.usage = MTLTextureUsageShaderRead;
+		SharedTexture = [SharedBuffer newTextureWithDescriptor:desc offset:0 bytesPerRow:pitch];
+		SharedWidth = width;
+		SharedHeight = height;
+	}
+	return(SharedTexture);
+}
+
 struct Copy_Job {
 	unsigned char const * Source;
 	int SourcePitch;
@@ -118,12 +159,20 @@ void Copy_Band(void * context, size_t band)
 
 }
 
-bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int width, int height, bool nearest)
+void RA2_Gpu_Forget_Primary(void)
+{
+	SharedPixels = NULL;
+	SharedBuffer = nil;
+	SharedTexture = nil;
+}
+
+bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int rows, int width, int height, bool nearest)
 {
 	if (Failed || renderer == NULL || pixels == NULL || width <= 0 || height <= 0) return false;
 	@autoreleasepool {
 		if (Pipeline == nil && !Setup(renderer)) { Failed = true; return false; }
-		if (!Resize(width, height)) {
+		id<MTLTexture> texture = Shared_Texture(pixels, pitch, rows, width, height);
+		if (texture == nil && !Resize(width, height)) {
 			fprintf(stderr, "[gpu] no %dx%d texture; colour conversion stays on the CPU\n", width, height);
 			Failed = true;
 			return false;
@@ -140,17 +189,20 @@ bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int w
 		id<MTLRenderCommandEncoder> encoder = (__bridge id<MTLRenderCommandEncoder>)SDL_RenderGetMetalCommandEncoder(renderer);
 		if (encoder == nil) return true;
 
-		int index = Next;
-		Next = (Next + 1) % FRAMES;
-		Copy_Job job = { (unsigned char const *)pixels, pitch, (unsigned char *)Buffers[index].contents, Pitch, width * 2, height, 8 };
-		dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Copy_Band);
+		if (texture == nil) {
+			int index = Next;
+			Next = (Next + 1) % FRAMES;
+			Copy_Job job = { (unsigned char const *)pixels, pitch, (unsigned char *)Buffers[index].contents, Pitch, width * 2, height, 8 };
+			dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Copy_Band);
+			texture = Textures[index];
+		}
 
 		MTLViewport viewport = { view.x * sx, view.y * sy, view.w * sx, view.h * sy, 0.0, 1.0 };
 		MTLScissorRect scissor = { 0, 0, (NSUInteger)output_w, (NSUInteger)output_h };
 		[encoder setRenderPipelineState:Pipeline];
 		[encoder setViewport:viewport];
 		[encoder setScissorRect:scissor];
-		[encoder setFragmentTexture:Textures[index] atIndex:0];
+		[encoder setFragmentTexture:texture atIndex:0];
 		[encoder setFragmentSamplerState:(nearest ? Nearest : Linear) atIndex:0];
 		[encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
 	}
