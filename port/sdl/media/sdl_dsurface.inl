@@ -108,6 +108,8 @@ void * DSurface::Lock(Point2D point) const
 
 	if (LockCount == 0) {
 		LockPtr = HiScale > 1 ? RA2_HiDPI_Open_Proxy(this) : SurfacePtr;
+	} else if (HiScale > 1) {
+		RA2_HiDPI_Lend_Proxy(this);
 	}
 	BASECLASS::Lock();
 	return(((char*)LockPtr) + point.Y * Stride() + point.X * Bytes_Per_Pixel());
@@ -128,7 +130,7 @@ bool DSurface::Unlock(void) const
 	if (LockCount > 0) {
 		BASECLASS::Unlock();
 		if (LockCount == 0) {
-			if (HiScale > 1) RA2_HiDPI_Close_Proxy(this);
+			if (HiScale > 1) RA2_HiDPI_Release_Proxy(this);
 			LockPtr = NULL;
 			if (IsPrimary) {
 				RA2_Video_Mark_Dirty();

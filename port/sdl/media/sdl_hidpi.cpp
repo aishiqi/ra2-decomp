@@ -26,6 +26,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <unistd.h>
+#include <dispatch/dispatch.h>
 #include <string>
 #include <mutex>
 #include <unordered_map>
@@ -236,19 +237,26 @@ static void Sync_Proxy(DSurface & surface, Rect const & area);
 // code has changed so far, so that the drawing lands on top of it.
 static void Before_Write(DSurface & surface)
 {
-	if (surface.Is_Locked()) {
+	if (surface.Is_Locked() && surface.ProxyLent) {
 		RA2_HiDPI_Close_Proxy(&surface);
+		surface.ProxyLent = false;
 	}
 }
 
-// Records game pixels written straight to the scaled pixels; a locked surface's proxy is
-// refreshed at once, any other's on its next lock.
+// Records game pixels written straight to the scaled pixels; the proxy catches up when a Lock()
+// next hands it out.
 static void Touched(DSurface & surface, Rect const & rect)
 {
 	Rect area = Intersect(rect, surface.Get_Rect());
 	if (!area.Is_Valid()) return;
 	if (surface.Is_Locked()) {
-		Sync_Proxy(surface, area);
+		int count = surface.ProxyPendingCount;
+		if (count == ARRAY_SIZE(surface.ProxyPending)) {
+			for (int i = 1; i < count; i++) surface.ProxyPending[0] = Union_Rect(surface.ProxyPending[0], surface.ProxyPending[i]);
+			count = 1;
+		}
+		surface.ProxyPending[count] = area;
+		surface.ProxyPendingCount = count + 1;
 	} else {
 		surface.ProxyStale = Union_Rect(surface.ProxyStale, area);
 	}
@@ -273,6 +281,8 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 	int scale = RA2_HiDPI_Scale;
 	surface->HiScale = scale;
 	surface->ProxyStale = Rect(0, 0, 0, 0);
+	surface->ProxyPendingCount = 0;
+	surface->ProxyLent = false;
 	if (scale > 1) {
 		surface->Pitch = width * scale * 2;
 		surface->SurfacePtr = Surface_Alloc((size_t)height * scale * surface->Pitch);
@@ -284,18 +294,40 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 	}
 }
 
-// Copies one pixel of each scaled block of `area` into the proxy and its mirror.
-static void Sync_Proxy(DSurface & surface, Rect const & area)
+struct Sync_Job {
+	DSurface * Surface;
+	Rect Area;
+	int Bands;
+};
+
+static void Sync_Band(void * context, size_t band)
 {
+	Sync_Job const * job = (Sync_Job const *)context;
+	DSurface & surface = *job->Surface;
+	Rect const & area = job->Area;
 	int scale = surface.HiScale;
 	int width = surface.Get_Width();
-	for (int y = area.Y; y < area.Y + area.Height; y++) {
+	int first = area.Y + (int)((size_t)area.Height * band / job->Bands);
+	int last = area.Y + (int)((size_t)area.Height * (band + 1) / job->Bands);
+	for (int y = first; y < last; y++) {
 		unsigned short const * source = Row(surface, y * scale) + area.X * scale;
 		unsigned short * proxy = (unsigned short *)surface.ProxyPtr + (size_t)y * width + area.X;
 		unsigned short * mirror = (unsigned short *)surface.MirrorPtr + (size_t)y * width + area.X;
 		for (int x = 0; x < area.Width; x++) {
 			proxy[x] = mirror[x] = source[x * scale];
 		}
+	}
+}
+
+// Copies one pixel of each scaled block of `area` into the proxy and its mirror; large areas
+// are split into row bands on all cores.
+static void Sync_Proxy(DSurface & surface, Rect const & area)
+{
+	Sync_Job job = { &surface, area, (size_t)area.Width * area.Height >= 65536 ? 8 : 1 };
+	if (job.Bands > 1) {
+		dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Sync_Band);
+	} else {
+		Sync_Band(&job, 0);
 	}
 }
 
@@ -306,7 +338,27 @@ void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 		Sync_Proxy(*surface, surface->ProxyStale);
 		surface->ProxyStale = Rect(0, 0, 0, 0);
 	}
+	surface->ProxyPendingCount = 0;
+	surface->ProxyLent = true;
 	return(surface->ProxyPtr);
+}
+
+void RA2_HiDPI_Lend_Proxy(DSurface const * csurface)
+{
+	DSurface * surface = (DSurface *)csurface;
+	if (surface->ProxyLent) RA2_HiDPI_Close_Proxy(surface);
+	for (int i = 0; i < surface->ProxyPendingCount; i++) Sync_Proxy(*surface, surface->ProxyPending[i]);
+	surface->ProxyPendingCount = 0;
+	surface->ProxyLent = true;
+}
+
+void RA2_HiDPI_Release_Proxy(DSurface const * csurface)
+{
+	DSurface * surface = (DSurface *)csurface;
+	RA2_HiDPI_Close_Proxy(surface);
+	for (int i = 0; i < surface->ProxyPendingCount; i++) surface->ProxyStale = Union_Rect(surface->ProxyStale, surface->ProxyPending[i]);
+	surface->ProxyPendingCount = 0;
+	surface->ProxyLent = false;
 }
 
 void RA2_HiDPI_Close_Proxy(DSurface const * csurface)
@@ -382,6 +434,8 @@ struct RA2_HiDPI_Access {
 	static void Unbound(ZBuffer & buffer) { buffer.BufferStart = 0; buffer.BufferEnd = ~(PtrUInt)0; buffer.BufferSize = 0; }
 	static void Unbound(ABuffer & buffer) { buffer.BufferStart = 0; buffer.BufferEnd = ~(PtrUInt)0; buffer.BufferSize = 0; }
 	template<class B> static bool Inside(B const * buffer, PtrUInt at) { return(at >= buffer->BufferStart && at + 2 <= buffer->BufferEnd); }
+	template<class B> static PtrUInt Start(B const * buffer) { return(buffer->BufferStart); }
+	template<class B> static PtrUInt End(B const * buffer) { return(buffer->BufferEnd); }
 };
 
 // Scaled blits swap the global depth and shroud buffers, so the mouse thread's blits wait for them.
@@ -424,18 +478,40 @@ class Local_Rows
 template<class B>
 static void Read_Ring(B const * buffer, PtrUInt offset, int count, unsigned short * out)
 {
-	for (int i = 0; i < count; i++) {
-		out[i] = RA2_HiDPI_Access::Inside(buffer, offset) ? *(unsigned short *)offset : 0;
-		offset = buffer->Wrap_Overflow(offset + 2);
+	PtrUInt start = RA2_HiDPI_Access::Start(buffer);
+	PtrUInt end = RA2_HiDPI_Access::End(buffer);
+	int i = 0;
+	while (i < count) {
+		if (offset >= start && offset + 2 <= end) {
+			int run = (int)MIN((PtrUInt)(count - i), (end - offset) / 2);
+			memcpy(out + i, (void const *)offset, (size_t)run * 2);
+			i += run;
+			offset += (PtrUInt)run * 2;
+		} else {
+			out[i++] = 0;
+			offset += 2;
+		}
+		offset = buffer->Wrap_Overflow(offset);
 	}
 }
 
 template<class B>
 static void Write_Ring(B const * buffer, PtrUInt offset, int count, unsigned short const * in)
 {
-	for (int i = 0; i < count; i++) {
-		if (RA2_HiDPI_Access::Inside(buffer, offset)) *(unsigned short *)offset = in[i];
-		offset = buffer->Wrap_Overflow(offset + 2);
+	PtrUInt start = RA2_HiDPI_Access::Start(buffer);
+	PtrUInt end = RA2_HiDPI_Access::End(buffer);
+	int i = 0;
+	while (i < count) {
+		if (offset >= start && offset + 2 <= end) {
+			int run = (int)MIN((PtrUInt)(count - i), (end - offset) / 2);
+			memcpy((void *)offset, in + i, (size_t)run * 2);
+			i += run;
+			offset += (PtrUInt)run * 2;
+		} else {
+			i++;
+			offset += 2;
+		}
+		offset = buffer->Wrap_Overflow(offset);
 	}
 }
 
@@ -486,13 +562,34 @@ class Wide_Rows
 			WideS.resize(map.Width + 8);
 			if (DepthBuffer != NULL) Read_Ring(DepthBuffer, zoffset, map.GameWidth, &GameZ[0]);
 			if (AlphaBuffer != NULL) Read_Ring(AlphaBuffer, aoffset, map.GameWidth, &GameA[0]);
-			for (int i = 0; i < map.Width + 8; i++) {
-				int g = map.Game_Index(i < map.Width ? i : map.Width - 1);
-				Original[i] = GameZ[g];
-				WideA[i] = GameA[g];
-				WideS[i] = zshape != NULL ? zshape[g] : 0;
+			// Game_Index stepped one physical pixel at a time instead of divided out for each.
+			int q = map.PhysX >= 0 ? map.PhysX / map.Scale : 0;
+			int r = map.PhysX >= 0 ? map.PhysX % map.Scale : 0;
+			int last = 0;
+			unsigned short const * game_z = &GameZ[0];
+			unsigned short const * game_a = &GameA[0];
+			unsigned short * original = &Original[0];
+			unsigned short * wide_a = &WideA[0];
+			signed char * wide_s = &WideS[0];
+			int width = map.Width, game_x = map.GameX, game_width = map.GameWidth, scale = map.Scale;
+			bool divide = map.PhysX < 0;
+			for (int i = 0; i < width + 8; i++) {
+				int g;
+				if (i >= width) {
+					g = last;
+				} else if (divide) {
+					g = map.Game_Index(i);
+				} else {
+					g = q - game_x;
+					g = g < 0 ? 0 : (g >= game_width ? game_width - 1 : g);
+					if (++r == scale) { r = 0; q++; }
+				}
+				last = g;
+				original[i] = game_z[g];
+				wide_a[i] = game_a[g];
+				wide_s[i] = zshape != NULL ? zshape[g] : 0;
 			}
-			Changed.assign(map.GameWidth, false);
+			Changed = false;
 		}
 		unsigned short * Depth(void)
 		{
@@ -503,20 +600,19 @@ class Wide_Rows
 		signed char * Shape(void) { return(&WideS[0]); }
 		void Collect(void)
 		{
+			if (memcmp(&WideZ[0], &Original[0], (size_t)Map.Width * 2) == 0) return;
 			for (int i = 0; i < Map.Width; i++) {
 				if (WideZ[i] != Original[i]) {
 					int g = Map.Game_Index(i);
 					GameZ[g] = WideZ[i];
-					Changed[g] = true;
+					Changed = true;
 				}
 			}
 		}
 		void Store(void)
 		{
 			if (DepthBuffer == NULL) return;
-			bool any = false;
-			for (size_t i = 0; i < Changed.size(); i++) any = any || Changed[i];
-			if (any) Write_Ring(DepthBuffer, ZOffset, Map.GameWidth, &GameZ[0]);
+			if (Changed) Write_Ring(DepthBuffer, ZOffset, Map.GameWidth, &GameZ[0]);
 		}
 
 	private:
@@ -524,7 +620,7 @@ class Wide_Rows
 		PtrUInt ZOffset;
 		std::vector<unsigned short> GameZ, GameA, WideZ, WideA, Original;
 		std::vector<signed char> WideS;
-		std::vector<bool> Changed;
+		bool Changed = false;
 };
 
 // The per-row depth of a blit, stepped exactly as the game's blitters step it.
@@ -622,6 +718,27 @@ class Buffer_Rows
 static inline int Warp(int x, int y)
 {
 	return(((y ^ x) & 1) | ((y & 1) << 1));
+}
+
+// Rows of a copy between two scaled surfaces, split into bands that run on separate cores.
+struct Band_Copy {
+	Blitter const * Blit;
+	DSurface const * Dest;
+	DSurface const * Source;
+	int DestX, DestY, SourceX, SourceY, Width, Rows, Bands, Alpha;
+};
+
+static void Copy_Rows(void * context, size_t band)
+{
+	Band_Copy const * job = (Band_Copy const *)context;
+	int first = (int)((size_t)job->Rows * band / job->Bands);
+	int last = (int)((size_t)job->Rows * (band + 1) / job->Bands);
+	for (int r = first; r < last; r++) {
+		int py = job->DestY + r;
+		unsigned short * drow = Row(*job->Dest, py) + job->DestX;
+		unsigned short const * srow = Row(*job->Source, job->SourceY + r) + job->SourceX;
+		job->Blit->BlitForward(drow, srow, job->Width, 0, NULL, NULL, job->Alpha, Warp(job->DestX, py));
+	}
 }
 
 /*
@@ -755,6 +872,16 @@ bool RA2_HiDPI_Bit_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddr
 		buffer_rows.Next();
 	}
 	bool buffers = !Ignores_Buffers(blitter);
+
+	// A large copy that reads no depth or alpha rows has independent rows, so it runs on all cores.
+	bool sharing = same && srect.Is_Overlapping(drect);
+	if (!buffers && !sharing && !tint && sscale == dscale && (size_t)height * dscale * map.Width >= 262144) {
+		Band_Copy job = { &blitter, &dst, &Scaled(source), gx * dscale, gy * dscale, sx * sscale, sy * sscale, map.Width, height * dscale, 8, alpha };
+		dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Copy_Rows);
+		Touched(dst, Rect(gx, gy, width, height));
+		return(true);
+	}
+
 	for (int n = 0; n < height; n++) {
 		int y = overlapped ? height - 1 - n : n;
 		if (buffers) wide.Load(map, depth_rows[y], alpha_rows[y], NULL);

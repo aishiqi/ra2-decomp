@@ -763,12 +763,42 @@ static void Dump_Frame(void * pixels)
 static int Game_Frames = 0;
 static int Shown_Fps = 0;
 
+// Game frames are shown at most at the display's refresh rate: beyond it Metal stalls the game
+// until the window server takes the next picture. A frame not shown stays dirty for a later present.
+static bool Present_Due(void)
+{
+	static Uint64 last = 0, checked = 0;
+	static double credit = 1.0;
+	static int refresh = 0;
+	Uint64 now = SDL_GetPerformanceCounter();
+	Uint64 frequency = SDL_GetPerformanceFrequency();
+	if (Window != NULL && (checked == 0 || now - checked > frequency)) {
+		SDL_DisplayMode mode;
+		int display = SDL_GetWindowDisplayIndex(Window);
+		refresh = (display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0) ? mode.refresh_rate : 0;
+		checked = now;
+	}
+	double elapsed = last != 0 ? (double)(now - last) / frequency : 1.0;
+	last = now;
+	if (refresh <= 0) return true;
+	credit += elapsed * refresh;
+	if (credit > 2.0) credit = 2.0;
+	if (credit < 1.0) return false;
+	credit -= 1.0;
+	return true;
+}
+
 void RA2_Video_Game_Frame(void)
 {
 	Game_Frames++;
 	LastGameFrame = SDL_GetTicks();
 	if (LastGameFrame == 0) LastGameFrame = 1;
-	if (On_Main_Thread() && !Pumping) RA2_Video_Present();
+	if (!On_Main_Thread() || Pumping) return;
+	if (Present_Due()) {
+		RA2_Video_Present();
+	} else {
+		SDL_AtomicSet(&Dirty, 1);
+	}
 }
 
 // The game logic rate given by --fps=N, or 0 to leave the game speed as set.

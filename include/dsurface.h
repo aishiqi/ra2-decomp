@@ -129,6 +129,11 @@ class DSurface : public XSurface
 		void * ProxyPtr;
 		void * MirrorPtr;
 		Rect ProxyStale;
+		// While locked: areas drawn scaled since the proxy was last refreshed, and whether a Lock()
+		// has handed the proxy out since its writes were last folded into the scaled pixels.
+		Rect ProxyPending[8];
+		int ProxyPendingCount;
+		bool ProxyLent;
 #endif
 
 	public:
