@@ -461,11 +461,17 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 		Behind->Blit_From(Rect(0, 0, Window.Width, Window.Height), *AlternateSurface, Window, false, true);
 	}
 
+	if (Band == 1 && Session.Is_In_Game()) {
+		Window = Rect(0, 0, VideoModeWidth, VideoModeHeight);
+	}
+
 	Create_Controls();
 	Keyboard->Clear();
 }
 
 extern GadgetClass * DAT_008B3E94;
+extern Rect * DAT_00B0FC48;
+extern const int SidebarWidth;
 
 RA2MenuDialog::~RA2MenuDialog(void)
 {
@@ -484,12 +490,32 @@ RA2MenuDialog::~RA2MenuDialog(void)
 	Keyboard->Clear();
 }
 
+// In game, a shell dialog's right column moves onto the sidebar: buttons snap to the side-button
+// strip rows and labels centre in the sidebar, as the Win32 build lays them out.
+void RA2MenuDialog::Place_In_Game(RA2MenuControlTemplate const & tpl, Rect & rect)
+{
+	int left = RA2Menu_DLU_X(Template->Width) - SidebarWidth;
+	if (RA2Menu_DLU_X(tpl.X) < left) return;
+	int top = RA2Menu_DLU_Y(tpl.Y);
+	int height = RA2Menu_DLU_Y(tpl.Height);
+	if (tpl.Kind == RA2MENU_BUTTON && OwnerDraw::SideButtonShape != NULL && DAT_00B0FC48 != NULL) {
+		int w = ((ShapeSet const *)OwnerDraw::SideButtonShape)->Get_Width();
+		int h = ((ShapeSet const *)OwnerDraw::SideButtonShape)->Get_Height();
+		rect = Rect(Window.Width - 147, (height / 2 - 198 + top) / 44 * h + DAT_00B0FC48->Y, w, h);
+	} else {
+		rect.X = Window.Width - (SidebarWidth - rect.Width) / 2 - rect.Width;
+	}
+}
+
 void RA2MenuDialog::Create_Controls(void)
 {
 	for (int i = 0; i < Template->Count; i++) {
 		RA2MenuControlTemplate const & tpl = Template->Controls[i];
 		if (tpl.Text == NULL && tpl.ID == 0) continue;
 		Rect rect(Window.X + RA2Menu_DLU_X(tpl.X), Window.Y + RA2Menu_DLU_Y(tpl.Y), RA2Menu_DLU_X(tpl.Width), RA2Menu_DLU_Y(tpl.Height));
+		if (Band == 1 && Session.Is_In_Game()) {
+			Place_In_Game(tpl, rect);
+		}
 		RA2MenuControl * control = new RA2MenuControl(this, tpl, rect);
 		Controls.push_back(control);
 
@@ -850,7 +876,11 @@ void RA2MenuDialog::Draw_Control(Surface & surface, RA2MenuControl & control)
 			ConvertClass * convert = NULL;
 			ShapeSet const * shape = NULL;
 			int frame = 0;
-			if (Band == 1) {
+			if (Band == 1 && Session.Is_In_Game()) {
+				convert = OwnerDraw::GetSideButtonConvert();
+				shape = (ShapeSet const *)OwnerDraw::SideButtonShape;
+				frame = control.IsPressed ? 1 : (control.IsHover && enabled ? 2 : 0);
+			} else if (Band == 1) {
 				convert = OwnerDraw::GetSmallButtonAnimConvert();
 				shape = (ShapeSet const *)OwnerDraw::SmallButtonAnimShape;
 				frame = control.IsPressed ? 4 : (control.IsHover && enabled ? 3 : 2);

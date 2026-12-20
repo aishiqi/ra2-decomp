@@ -5,6 +5,8 @@
 #include "dsurface.h"
 #include "_surface.h"
 #include "ra2_sdl.h"
+#include "abuffer.h"
+#include <vector>
 #include <SDL.h>
 #include <string.h>
 
@@ -14,6 +16,28 @@
 */
 bool RA2_Debug_Dump_Surface(char const * name, char const * path)
 {
+	if (strcmp(name, "alpha") == 0 && AlphaBuffer != NULL) {
+		int w = AlphaBuffer->Get_Bounds().Width;
+		int h = AlphaBuffer->Get_Bounds().Height;
+		size_t size = (size_t)w * h * 2;
+		unsigned char const * end = (unsigned char const *)AlphaBuffer->Get_Buffer_End();
+		unsigned char const * start = end - size;
+		unsigned char const * first = (unsigned char const *)AlphaBuffer->Get_Buffer_Offset(Point2D(0, 0));
+		std::vector<unsigned char> ring(size);
+		memcpy(&ring[0], first, end - first);
+		memcpy(&ring[end - first], start, first - start);
+		std::vector<unsigned char> gray((size_t)w * h * 3);
+		for (size_t i = 0; i < (size_t)w * h; i++) {
+			unsigned v = ((unsigned short const *)&ring[0])[i];
+			unsigned char g = (unsigned char)(v > 0x7F ? 255 : v * 2);
+			gray[i * 3] = gray[i * 3 + 1] = gray[i * 3 + 2] = g;
+		}
+		SDL_Surface * image = SDL_CreateRGBSurfaceWithFormatFrom(&gray[0], w, h, 24, w * 3, SDL_PIXELFORMAT_RGB24);
+		bool ok = image != NULL && SDL_SaveBMP(image, path) == 0;
+		if (image != NULL) SDL_FreeSurface(image);
+		return ok;
+	}
+
 	Surface * surface = NULL;
 	if (strcmp(name, "composite") == 0) surface = CompositeSurface;
 	else if (strcmp(name, "tile") == 0) surface = TileSurface;
