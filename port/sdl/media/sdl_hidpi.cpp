@@ -194,11 +194,23 @@ static void Fullscreen_Pixels(int * width, int * height)
 	*height = (int)(bounds.h * density);
 }
 
-// Reads HighDpiScale and WindowScale from [Video] in RA2MD.INI unless the command line gave them.
-// Without either, the scale follows how large the game appears in physical pixels, up to 4.
+// The largest window scale whose window, title bar included, fits the display's usable area.
+static double Window_Fit(int screen_width, int screen_height, double zoom)
+{
+	SDL_Rect usable;
+	if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && screen_width > 0 && screen_height > 0) {
+		if ((double)usable.w / screen_width < zoom) zoom = (double)usable.w / screen_width;
+		if ((double)(usable.h - 32) / screen_height < zoom) zoom = (double)(usable.h - 32) / screen_height;
+	}
+	return(zoom);
+}
+
+// Reads HighDpiScale and WindowScale from [Video] in RA2MD.INI unless the command line gave them;
+// a missing scale follows the window's physical pixels, and a missing window scale the scale's.
 void RA2_HiDPI_Configure(void)
 {
 	bool scale_given = ScaleFromCommandLine;
+	bool window_given = WindowScaleFromCommandLine;
 	int screen_width = 800, screen_height = 600;
 	FILE * file = fopen("RA2MD.INI", "r");
 	if (file == NULL) file = fopen("ra2md.ini", "r");
@@ -218,6 +230,7 @@ void RA2_HiDPI_Configure(void)
 				if (!WheelFromCommandLine) RA2_Wheel_Zoom_Factor = Clamp_Wheel_Factor((float)atof(value + 1));
 			} else if (video && value != NULL && strncasecmp(text, "WindowScale", 11) == 0) {
 				if (!WindowScaleFromCommandLine) RA2_Window_Scale = Clamp_Window_Scale((float)atof(value + 1));
+				window_given = true;
 			} else if (video && value != NULL && strncasecmp(text, "NativeFullscreen", 16) == 0) {
 				char * v = value + 1;
 				v[strcspn(v, "\r\n \t")] = 0;
@@ -241,15 +254,16 @@ void RA2_HiDPI_Configure(void)
 		RA2_HiDPI_Scale = Clamp_Scale(pick);
 		fprintf(stderr, "[hidpi] fullscreen on %dx%d pixels picks %dx\n", pw, ph, RA2_HiDPI_Scale);
 	} else if (!scale_given) {
-		double zoom = RA2_Window_Scale;
-		SDL_Rect usable;
-		if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && screen_width > 0 && screen_height > 0) {
-			if ((double)usable.w / screen_width < zoom) zoom = (double)usable.w / screen_width;
-			if ((double)(usable.h - 32) / screen_height < zoom) zoom = (double)(usable.h - 32) / screen_height;
-		}
+		double zoom = Window_Fit(screen_width, screen_height, RA2_Window_Scale);
 		float density = Display_Density();
 		RA2_HiDPI_Scale = Clamp_Scale((int)ceil(zoom * density - 0.05));
 		fprintf(stderr, "[hidpi] %.2fx zoom on a %gx display picks %dx\n", zoom, density, RA2_HiDPI_Scale);
+	} else if (LaunchWindowed && !window_given) {
+		float density = Display_Density();
+		double want = MAX(1.0, RA2_HiDPI_Scale / (double)density);
+		double zoom = MAX(1.0, Window_Fit(screen_width, screen_height, want));
+		RA2_Window_Scale = Clamp_Window_Scale((float)(floor(zoom * 100.0 + 0.001) / 100.0));
+		fprintf(stderr, "[hidpi] %dx on a %gx display sizes the window %gx\n", RA2_HiDPI_Scale, density, RA2_Window_Scale);
 	}
 	RA2_HiDPI_Base_Scale = RA2_HiDPI_Scale;
 	if (RA2_HiDPI_Scale > 1) fprintf(stderr, "[hidpi] drawing at %dx\n", RA2_HiDPI_Scale);
