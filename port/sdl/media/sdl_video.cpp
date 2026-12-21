@@ -36,6 +36,14 @@ void RA2_Pace_Logic(int fps);
 
 // The window's size in points for a game size: RA2_Window_Scale times it, reduced if needed to fit
 // the screen's usable area with the title bar, keeping the game's proportions.
+// True when RA2_HEADLESS is set: the window stays hidden and focus never pauses the game.
+static bool Headless(void)
+{
+	static int headless = -1;
+	if (headless < 0) headless = SDL_getenv("RA2_HEADLESS") != NULL;
+	return(headless != 0);
+}
+
 static void Window_Size(int width, int height, int * w, int * h)
 {
 	double scale = RA2_Window_Scale;
@@ -506,7 +514,7 @@ void Translate_Event(SDL_Event const & event)
 					break;
 				case SDL_WINDOWEVENT_FOCUS_LOST:
 					// With the inspector attached the game keeps running while another window has focus.
-					if (SDL_getenv("RA2_INSPECT") == NULL) Post_Activation(false);
+					if (SDL_getenv("RA2_INSPECT") == NULL && !Headless()) Post_Activation(false);
 					break;
 				case SDL_WINDOWEVENT_EXPOSED:
 					SDL_AtomicSet(&Dirty, 1);
@@ -599,6 +607,8 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 	bool native = !windowed && RA2_Native_Fullscreen;
 	Uint32 flags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
 	if (!windowed && !native) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+	// RA2_HEADLESS draws into a window that is never shown, for scripted tests and frame dumps.
+	if (Headless()) flags = (flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | SDL_WINDOW_HIDDEN;
 	bool nearest = windowed ? RA2_Window_Scale != 1.0f : RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, nearest ? "nearest" : "linear");
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
@@ -609,7 +619,7 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 		SDL_SetWindowSize(Window, w, h);
 		SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 	}
-	if (Window != NULL && native) {
+	if (Window != NULL && native && !Headless()) {
 		SDL_DisplayMode mode;
 		if (RA2_Native_Mode(&mode)) SDL_SetWindowDisplayMode(Window, &mode);
 		if (SDL_SetWindowFullscreen(Window, SDL_WINDOW_FULLSCREEN) != 0) {
@@ -642,7 +652,7 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 	if (Procedure != NULL) {
 		Procedure(&MainWindowObject, WM_CREATE, 0, 0);
 	}
-	SDL_RaiseWindow(Window);
+	if (!Headless()) SDL_RaiseWindow(Window);
 	Post_Activation(true);
 	RA2_Post_Message(&MainWindowObject, WM_PAINT, 0, 0);
 	return &MainWindowObject;
@@ -693,7 +703,7 @@ void RA2_Window_Client_Rect(RECT * rect)
 
 void RA2_Window_Raise(void)
 {
-	if (Window != NULL) {
+	if (Window != NULL && !Headless()) {
 		SDL_RestoreWindow(Window);
 		SDL_RaiseWindow(Window);
 	}
@@ -1556,7 +1566,7 @@ int RA2_Message_Box(HWND, char const * text, char const * caption, unsigned flag
 	data.colorScheme = NULL;
 
 	fprintf(stderr, "[message box] %s: %s\n", data.title, data.message);
-	if (SDL_getenv("RA2_NO_MSGBOX") != NULL) return default_result;
+	if (SDL_getenv("RA2_NO_MSGBOX") != NULL || Headless()) return default_result;
 
 	if (Window != NULL) RA2_Confine_Cursor(NULL);
 	SDL_ShowCursor(SDL_ENABLE);
