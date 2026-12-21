@@ -2663,6 +2663,10 @@ FacingType Tactical::Scroll_Dir(FacingType dir)
 
 	if (newpos != oldpos) {
 		Point2D diff = TacticalCoord - Clamp_Pixel_To_Tactical(newpos);
+#ifdef RA2_SDL
+		bool RA2_Zoom_Scroll_Room(int dx, int dy);
+		if (diff.X == 0 && diff.Y == 0 && RA2_Zoom_Scroll_Room(_scroll[dir].X, _scroll[dir].Y)) return(dir);
+#endif
 		return(_newdir[(diff.Y + 1) * 3 + diff.X + 1]);
 	}
 	return(dir);

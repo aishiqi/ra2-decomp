@@ -914,15 +914,51 @@ bool RA2_Zoom_Changing_Mode(void)
 	return Changing;
 }
 
-bool RA2_Zoom_Scroll(int dx, int dy)
+// Whether the zoomed view can still move by (dx, dy) toward the map's edge once the game's view stops.
+bool RA2_Zoom_Scroll_Room(int dx, int dy)
 {
-	if (Margin == 0 || Changing || !Battle_View() || Shown != Target || TacticalMap == NULL) return false;
-	// The screen's view may reach the map's edges, a margin past where the canvas's view stops.
+	if (Changing || !Battle_View() || Shown != Target || TacticalMap == NULL) return false;
 	double limx = fmax(0.0, Field_W() / 2.0 - Screen_Field_W() / (2.0 * Shown));
 	double limy = fmax(0.0, Field_H() / 2.0 - Screen_Field_H() / (2.0 * Shown));
+	if (Margin == 0 && limx < 0.5 && limy < 0.5) return false;
+	if (Debug_Map) return true;
 	Point2D lo(-0x3FFFFFFF, -0x3FFFFFFF), hi(0x3FFFFFFF, 0x3FFFFFFF);
 	TacticalMap->Clamp_To_Tactical_Rect(lo);
 	TacticalMap->Clamp_To_Tactical_Rect(hi);
+	Point2D at = TacticalMap->Get_Tactical_Position();
+	double x = at.X + OffX + ScrollLeftX, y = at.Y + OffY + ScrollLeftY;
+	if (dx > 0 && x < hi.X + limx - 0.5) return true;
+	if (dx < 0 && x > lo.X - limx + 0.5) return true;
+	if (dy > 0 && y < hi.Y + limy - 0.5) return true;
+	if (dy < 0 && y > lo.Y - limy + 0.5) return true;
+	return false;
+}
+
+bool RA2_Zoom_Scroll(int dx, int dy)
+{
+	if (Changing || !Battle_View() || Shown != Target || TacticalMap == NULL) return false;
+	// The screen's view may reach the map's edges, a margin past where the canvas's view stops.
+	double limx = fmax(0.0, Field_W() / 2.0 - Screen_Field_W() / (2.0 * Shown));
+	double limy = fmax(0.0, Field_H() / 2.0 - Screen_Field_H() / (2.0 * Shown));
+	if (Margin == 0 && limx < 0.5 && limy < 0.5) return false;
+	Point2D lo(-0x3FFFFFFF, -0x3FFFFFFF), hi(0x3FFFFFFF, 0x3FFFFFFF);
+	TacticalMap->Clamp_To_Tactical_Rect(lo);
+	TacticalMap->Clamp_To_Tactical_Rect(hi);
+	if (Margin == 0) {
+		// Zoomed in, the scroll moves the view within the canvas; Pan moves the game's view once it
+		// reaches the canvas's edge, and the map's edge stops it.
+		Point2D at = TacticalMap->Get_Tactical_Position();
+		double bx = at.X + OffX, by = at.Y + OffY;
+		double x = bx + dx, y = by + dy;
+		if (!Debug_Map) {
+			x = fmax(lo.X - limx, fmin(hi.X + limx, x));
+			y = fmax(lo.Y - limy, fmin(hi.Y + limy, y));
+		}
+		OffX += x - bx;
+		OffY += y - by;
+		Pan(false);
+		return true;
+	}
 	// Scrolling that starts from rest is shown from now, not from the last present.
 	if (fabs(ScrollLeftX) < 0.01 && fabs(ScrollLeftY) < 0.01) ScrollTick = SDL_GetPerformanceCounter();
 	Point2D at = TacticalMap->Get_Tactical_Position();
