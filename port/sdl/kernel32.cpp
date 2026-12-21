@@ -2827,10 +2827,18 @@ extern "C" BOOL SetEnvironmentVariableA(LPCSTR name, LPCSTR value)
 	return r == 0 ? TRUE : Fail_Errno();
 }
 
+#ifdef RA2_IOS
+extern "C" void sys_icache_invalidate(void * start, size_t length);
+#endif
+
 extern "C" BOOL FlushInstructionCache(HANDLE h, LPCVOID base, SIZE_T size)
 {
 	(void)h;
+#ifdef RA2_IOS
+	if (base) sys_icache_invalidate((void *)base, size);
+#else
 	if (base) __builtin___clear_cache((char *)base, (char *)base + size);
+#endif
 	return TRUE;
 }
 

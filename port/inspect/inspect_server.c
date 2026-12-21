@@ -8,8 +8,11 @@
 #include <arpa/inet.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
+#include <TargetConditionals.h>
 #include <mach/mach.h>
+#if !TARGET_OS_IPHONE
 #include <mach/mach_vm.h>
+#endif
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <pthread.h>
@@ -138,9 +141,15 @@ static void *Client_Thread(void *arg)
 				_dyld_get_image_name(0));
 			if (!Send_All(fd, reply, strlen(reply))) break;
 		} else if (sscanf(line, "READ %llx %lu", &address, &length) == 2 && length <= MAX_READ) {
+#if TARGET_OS_IPHONE
+			vm_size_t got = 0;
+			kern_return_t kr = vm_read_overwrite(mach_task_self(), (vm_address_t)address,
+				length, (vm_address_t)buffer, &got);
+#else
 			mach_vm_size_t got = 0;
 			kern_return_t kr = mach_vm_read_overwrite(mach_task_self(), (mach_vm_address_t)address,
 				length, (mach_vm_address_t)buffer, &got);
+#endif
 			if (kr != KERN_SUCCESS || got != length) {
 				if (!Send_All(fd, "ERR\n", 4)) break;
 				continue;

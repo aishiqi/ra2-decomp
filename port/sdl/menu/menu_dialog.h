@@ -163,6 +163,7 @@ class RA2MenuDialog {
 	private:
 		void Create_Controls(void);
 		void Place_In_Game(RA2MenuControlTemplate const & tpl, Rect & rect);
+		void Place_In_Shell(RA2MenuControlTemplate const & tpl, Rect & rect);
 		void Draw_Background(Surface & surface);
 		void Draw_Control(Surface & surface, RA2MenuControl & control);
 		void Draw_Text(Surface & surface, wchar_t const * text, Rect const & rect, unsigned color, int style);

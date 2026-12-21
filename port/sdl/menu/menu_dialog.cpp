@@ -476,6 +476,9 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 
 extern GadgetClass * DAT_008B3E94;
 extern Rect * DAT_00B0FC48;
+extern Rect * DAT_00B0FC20;
+extern Rect * DAT_00B0FC24;
+extern Rect * DAT_00B0FC28;
 extern const int SidebarWidth;
 
 RA2MenuDialog::~RA2MenuDialog(void)
@@ -513,6 +516,53 @@ void RA2MenuDialog::Place_In_Game(RA2MenuControlTemplate const & tpl, Rect & rec
 	}
 }
 
+// True for the button a shell dialog keeps on the bottom row of its sidebar: exit, back or cancel.
+static bool Is_Sidebar_Back_Button(int type, int id)
+{
+	switch (type) {
+	case 0xe2: return id == 0x3ee;
+	case 0x73: case 0x10c: case 0x103: return id == 0x423;
+	case 0x108: case 0xbc7: return id == 0x6d1;
+	case 0x94: case 0xb6: case 0xa3: case 0xd8: case 0xbbb: case 0xf5: case 0xd5: case 0x2b5:
+	case 0xb7: case 0x2b4: case 0x101: case 0x129: case 0xb5: case 0xbba: case 0x100: case 0xb8:
+	case 0xd6: case 0x125: case 0x116: case 0x11d: case 0x11c: case 0x113: case 0x109: case 0x10f:
+	case 0x114: case 0x10e:
+		return id == 0x686;
+	case 0x102: case 0x105: case 0x6b: case 0xbb: case 0x117: case 0xbc6: return id == 0x5c0;
+	case 0xbc: case 0xbd: case 0xea: case 0xd7: case 0xc2: case 0xc9: case 0x2bc: case 0xe7:
+	case 0xe6: case 0xf3: case 0xf4: case 0x122: case 0x112: case 0xfe: case 0xfc:
+		return id == 2;
+	case 0xd4: return id == 1;
+	case 0xfb: return id == 7;
+	case 0xff: return id == 0x675;
+	}
+	return false;
+}
+
+// Out of game, a shell dialog's sidebar buttons take the button art's size and sit on the rows of
+// the sidebar background, as the Win32 build moves them: nearest row, or the last for exit/back.
+void RA2MenuDialog::Place_In_Shell(RA2MenuControlTemplate const & tpl, Rect & rect)
+{
+	if (tpl.Kind != RA2MENU_BUTTON || (tpl.Style & 0xf) != 0xb) return;
+	if (OwnerDraw::SmallButtonAnimShape == NULL || DAT_00B0FC24 == NULL || DAT_00B0FC28 == NULL) return;
+	if (RA2Menu_DLU_X(tpl.X) < RA2Menu_DLU_X(Template->Width) - SidebarWidth) return;
+
+	ShapeSet const * shape = (ShapeSet const *)OwnerDraw::SmallButtonAnimShape;
+	Rect const & strip = *DAT_00B0FC24;
+	if (strip.Height <= 0) return;
+	int y;
+	if (Is_Sidebar_Back_Button(Template->ID, tpl.ID)) {
+		y = strip.Y + ((DAT_00B0FC28->Y - strip.Y) / strip.Height - 1) * strip.Height;
+	} else {
+		int pos = rect.Y - strip.Y;
+		int row = pos / strip.Height;
+		int up = abs(strip.Height - pos + row * strip.Height);
+		int down = abs(pos - row * strip.Height);
+		y = (down < up ? row : row + 1) * strip.Height + strip.Y;
+	}
+	rect = Rect(Window.X + Window.Width - 156, y, shape->Get_Width(), shape->Get_Height());
+}
+
 void RA2MenuDialog::Create_Controls(void)
 {
 	for (int i = 0; i < Template->Count; i++) {
@@ -521,6 +571,8 @@ void RA2MenuDialog::Create_Controls(void)
 		Rect rect(Window.X + RA2Menu_DLU_X(tpl.X), Window.Y + RA2Menu_DLU_Y(tpl.Y), RA2Menu_DLU_X(tpl.Width), RA2Menu_DLU_Y(tpl.Height));
 		if (Band == 1 && Session.Is_In_Game()) {
 			Place_In_Game(tpl, rect);
+		} else if (Band == 1) {
+			Place_In_Shell(tpl, rect);
 		}
 		RA2MenuControl * control = new RA2MenuControl(this, tpl, rect);
 		Controls.push_back(control);

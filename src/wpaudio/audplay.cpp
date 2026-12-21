@@ -38,6 +38,34 @@ struct AudioChannel
 	AudioAttribs * GroupAttribs;
 	AudioAttribs * CompAttribs;
 	AudioAttribs * FadeAttribs;
+#ifdef RA2_SDL
+	int Priority;
+	volatile unsigned Status;
+	volatile int LoopCount;
+	void * Device;
+	int (__fastcall * CB_NextFrame)(AudioChannel * chan);
+	void * CB_NextSample;
+	int (__fastcall * CB_SampleDone)(AudioChannel * chan);
+	int (__fastcall * CB_Stop)(AudioChannel * chan);
+	void * Data;
+	char padC4[0x10];
+	void * driver;
+	AudioAttribs attribs;
+	void * drvData;
+	void * drvCB[3];
+	void * sample;
+	void * frame;
+	unsigned char * frameData;
+	int bytesInFrame;
+	int bytesRemaining;
+	AudioFormat current_format;
+	int format_changed;
+	int drv_format_changed;
+	unsigned pad1A4;
+	TimeStamp frameTime;
+	TimeStamp bufferTime;
+	char pad1B8[8];
+#else
 	char padA0[0x10];
 	int (__fastcall * CB_NextFrame)(AudioChannel * chan);
 	char padB4[4];
@@ -51,6 +79,7 @@ struct AudioChannel
 	char pad17C[0x2c];
 	TimeStamp frameTime;
 	TimeStamp bufferTime;
+#endif
 };
 
 struct AudioStreamer

@@ -127,6 +127,31 @@ plain MIX in the game folder; nothing is written back. The extractor checks ever
 rebuilds the original bytes, and `RA2_ASSETS_CHECK=LIST` makes the game list what it serves, for
 `python3 port/assets/verify.py GAME_DIR LIST` to compare with the original archives.
 
+## iPhone and iPad
+
+The same sources build an iOS app in landscape. SDL2 has to be built for the iOS SDK first, from
+the SDL2 source release unpacked into `build/ios-sdl-src` (use `iphoneos` for a device):
+
+```bash
+cmake -S build/ios-sdl-src/SDL2-2.32.10 -B build/ios-sdl-b-iphonesimulator -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DCMAKE_INSTALL_PREFIX=$PWD/build/ios-sdl-iphonesimulator
+cmake --build build/ios-sdl-b-iphonesimulator -j12 && cmake --install build/ios-sdl-b-iphonesimulator
+cmake -S . -B build/ios-sim -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release -DSDL2_DIR=$PWD/build/ios-sdl-iphonesimulator/lib/cmake/SDL2
+cmake --build build/ios-sim -j12
+```
+
+The game reads its files from the app's Documents folder (Finder can copy them there), or from
+`RA2_GAME_DIR`. A launch with no arguments takes them from `arguments.txt` in that folder. The game
+size defaults to 608 pixels tall at the screen's proportions, drawn at `--high_dpi_scale=2`.
+
+```bash
+xcrun simctl install booted build/ios-sim/gamemd.app
+SIMCTL_CHILD_RA2_GAME_DIR=/path/to/game xcrun simctl launch --console-pty booted org.ra2decomp.gamemd --assets --skirmish
+```
+
+Touch: a tap is a left click, a finger that moves or is held drags (a selection box), two fingers
+drag and pinch-zoom the battlefield, and a two-finger tap is a right click. A connected keyboard
+and mouse work as on the Mac; the mouse takes over the pointer where the last touch left it.
+
 ## Known gaps
 
 - Bink movies are not played (`BinkOpen` always fails).

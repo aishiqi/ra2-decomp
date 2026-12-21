@@ -74,7 +74,11 @@ struct AudioChannel
 	char padC4[0x10];
 	AudioChannelDriver * driver;
 	AudioAttribs attribs;
+#ifdef RA2_SDL
+	void * pad158;
+#else
 	char pad158[4];
+#endif
 	AudioChannelCB drvCBNextFrame;
 	AudioChannelCB drvCBNextSample;
 	AudioChannelCB drvCBSampleDone;
@@ -86,7 +90,13 @@ struct AudioChannel
 	AudioFormat current_format;
 	int format_changed;
 	int drv_format_changed;
+#ifdef RA2_SDL
+	unsigned pad1A4;
+	TimeStamp pad1A8[2];
+	char pad1B8[8];
+#else
 	char pad1A4[0x1c];
+#endif
 };
 
 extern AudioAttribs * audioStdChannelAttribs;

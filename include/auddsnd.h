@@ -6,6 +6,9 @@
 
 #include "audattr.h"
 #include "audsvc.h"
+#ifdef RA2_SDL
+#include "audlist.h"
+#endif
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -34,11 +37,21 @@ struct AudioFormat
 	unsigned : 32;
 };
 
+#ifdef RA2_SDL
+struct AudioSample
+{
+	char * Data;
+	int Bytes;
+	ListNode Frames;
+	AudioFormat * Format;
+};
+#else
 struct AudioSample
 {
 	unsigned gap0[5];
 	AudioFormat * Format;
 };
+#endif
 
 struct AudioChannel;
 struct AudioDevice;
@@ -58,11 +71,30 @@ typedef int(__fastcall AudioDeviceCB)(AudioDevice * dev);
 
 struct AudioDevice
 {
+#ifdef RA2_SDL
+	ListNode nd;
+	unsigned flags;
+	AudioLock lock;
+	unsigned Reserved1;
+	struct AudioSystem * system;
+	int systemUnit;
+	unsigned Reserved2;
+	AudioFormat Format;
+	AudioFormat DefaultFormat;
+	unsigned Reserved3;
+	AudioAttribs Attribs;
+	AudioAttribs * GroupAttribs;
+	int Unit;
+	int channels;
+	int maxChannels;
+	ListNode channelList;
+#else
 	unsigned gap0[17];
 	AudioFormat DefaultFormat;
 	unsigned gap1[36];
 	int maxChannels;
 	unsigned gap2[3];
+#endif
 	AudioLock channelAccess;
 	unsigned Reserved8;
 	AudioDeviceCB * deviceHandler;
@@ -80,34 +112,79 @@ typedef void(__fastcall AudioChannelCB)(AudioChannel * chan);
 
 struct AudioChannel
 {
+#ifdef RA2_SDL
+	ListNode nd;
+	int Type;
+	AudioAttribs ChannelAttribs;
+	AudioAttribs * SfxAttribs;
+	AudioAttribs * GroupAttribs;
+	AudioAttribs * CompAttribs;
+	AudioAttribs * FadeAttribs;
+	int Priority;
+	volatile unsigned Status;
+	volatile int LoopCount;
+	AudioDevice * Device;
+	void * CB[4];
+	void * Data;
+	char padC4[0x10];
+	AudioDriver * driver;
+	AudioAttribs attribs;
+#else
 	unsigned gap0[41];
 	volatile unsigned Status;
 	unsigned gap1;
 	AudioDevice * Device;
 	unsigned gap2[10];
 	AudioAttribs attribs;
+#endif
 	struct AudioDriverChannel * drvData;
 	AudioChannelCB * drvCBNextFrame;
 	AudioChannelCB * drvCBNextSample;
 	AudioChannelCB * drvCBSampleDone;
+#ifdef RA2_SDL
+	AudioSample * sample;
+	void * frame;
+	void * frameData;
+	int bytesInFrame;
+	int bytesRemaining;
+#else
 	AudioSample * sample;
 	unsigned gap4;
 	void * frameData;
 	int bytesInFrame;
 	unsigned gap5;
+#endif
 	AudioFormat current_format;
 	unsigned gap6;
 	int drv_format_changed;
 	unsigned gap7;
+#ifdef RA2_SDL
+	TimeStamp time_min_frame;
+	TimeStamp time_buffer;
+	char pad1B8[8];
+};
+#else
 	TimeStamp time_min_frame;
 	TimeStamp time_buffer;
 };
+#endif
 
+#ifdef RA2_SDL
+struct AudioSystem
+{
+	ListNode nd;
+	struct AudioSystemMaster * master;
+	AudioLock lock;
+	unsigned Reserved;
+	int numUnits;
+};
+#else
 struct AudioSystem
 {
 	unsigned gap0[6];
 	int numUnits;
 };
+#endif
 
 typedef int(__fastcall AudioDriverChannelFn)(AudioChannel * chan);
 

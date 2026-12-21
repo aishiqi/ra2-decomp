@@ -3,6 +3,7 @@
 // one-shot ring of 8- or 16-bit PCM, resampled to the device rate with gain and pan.
 
 #include "ra2_sdl.h"
+#include <stdio.h>
 #include "media/sdl_media.h"
 #include <math.h>
 #include <stdlib.h>
@@ -137,7 +138,10 @@ void SDLCALL Audio_Callback(void *, Uint8 * stream, int len)
 bool RA2_Audio_Open(int rate, int, int)
 {
 	if (Device != 0) return true;
-	if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return false;
+	if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+		fprintf(stderr, "[audio] no audio: %s\n", SDL_GetError());
+		return false;
+	}
 
 	SDL_AudioSpec want, have;
 	SDL_zero(want);
@@ -148,8 +152,12 @@ bool RA2_Audio_Open(int rate, int, int)
 	want.samples = 1024;
 	want.callback = Audio_Callback;
 	Device = SDL_OpenAudioDevice(NULL, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
-	if (Device == 0) return false;
+	if (Device == 0) {
+		fprintf(stderr, "[audio] the audio device did not open: %s\n", SDL_GetError());
+		return false;
+	}
 	DeviceRate = have.freq;
+	fprintf(stderr, "[audio] %s at %d Hz\n", SDL_GetCurrentAudioDriver(), have.freq);
 	SDL_PauseAudioDevice(Device, 0);
 	return true;
 }

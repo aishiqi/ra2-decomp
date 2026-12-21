@@ -8,10 +8,12 @@
 #include "media/sdl_media.h"
 #include "media/sdl_gpu.h"
 #include "media/sdl_zoom.h"
+#include "media/sdl_ios_scene.h"
 #include <string.h>
 #include <deque>
 #ifdef __APPLE__
 #include <dispatch/dispatch.h>
+#include <TargetConditionals.h>
 #endif
 #include <string>
 
@@ -59,6 +61,7 @@ static void Window_Size(int width, int height, int * w, int * h)
 }
 
 bool Live_Cursor_Pos(POINT * point);
+static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y);
 
 namespace {
 
@@ -77,6 +80,10 @@ bool ScriptActive = false;
 int ScriptX = 0;
 int ScriptY = 0;
 Uint32 ScriptButtons = 0;
+// Touch input drives the same pointer as the script until a real mouse moves or clicks.
+bool TouchActive = false;
+
+bool Virtual_Pointer(void) { return ScriptActive || TouchActive; }
 
 // The screen in game pixels, and the game's own surfaces, which are larger while zoomed out.
 int ModeWidth = 800;
@@ -345,7 +352,7 @@ int VK_Scan(int vk)
 
 WPARAM Mouse_Key_Flags(void)
 {
-	Uint32 buttons = ScriptActive ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
+	Uint32 buttons = Virtual_Pointer() ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
 	SDL_Keymod mod = SDL_GetModState();
 	WPARAM flags = 0;
 	if (buttons & SDL_BUTTON_LMASK) flags |= MK_LBUTTON;
@@ -432,6 +439,153 @@ void Post_Activation(bool active)
 	RA2_Post_Message(&MainWindowObject, WM_ACTIVATEAPP, active ? 1 : 0, 0);
 }
 
+// One finger is the left button, pressed once it moves or is held; two fingers drag and pinch the
+// battlefield, and a two-finger tap is a right click. Positions are window points.
+enum { TOUCH_IDLE, TOUCH_PENDING, TOUCH_PRESSED, TOUCH_GESTURE };
+int TouchState = TOUCH_IDLE;
+int TouchCount = 0;
+SDL_FingerID TouchIds[2];
+float TouchX[2], TouchY[2];
+float TouchStartX = 0, TouchStartY = 0;
+Uint32 TouchStartTick = 0;
+float GestureMidX = 0, GestureMidY = 0, GestureDist = 0, GestureTravel = 0;
+Uint32 GestureTick = 0;
+int const TOUCH_SLOP = 10;
+Uint32 const TOUCH_HOLD_MS = 180;
+Uint32 const TWO_FINGER_TAP_MS = 350;
+
+// Screen pixels for a window point, kept off the outermost pixels so a touch never edge-scrolls.
+void Touch_Screen(float wx, float wy, int * x, int * y)
+{
+	Window_To_Logical((int)wx, (int)wy, x, y);
+	if (*x < 2) *x = 2;
+	if (*y < 2) *y = 2;
+	if (*x > ModeWidth - 3) *x = ModeWidth - 3;
+	if (*y > ModeHeight - 3) *y = ModeHeight - 3;
+}
+
+// Screen pixels per window point.
+float Touch_Scale(void)
+{
+	int ww = 0, wh = 0;
+	SDL_GetWindowSize(Window, &ww, &wh);
+	if (ww <= 0) return 1.0f;
+	int x0, y0, x1, y1;
+	Window_To_Logical(0, wh / 2, &x0, &y0);
+	Window_To_Logical(ww - 1, wh / 2, &x1, &y1);
+	float scale = (float)(x1 - x0) / (float)(ww - 1);
+	return scale > 0 ? scale : 1.0f;
+}
+
+void Touch_Mouse(UINT message, Uint32 button, bool down, float wx, float wy)
+{
+	int x, y;
+	Touch_Screen(wx, wy, &x, &y);
+	Script_Mouse(message, button, down, x, y);
+}
+
+void Touch_Press(void)
+{
+	Touch_Mouse(WM_LBUTTONDOWN, SDL_BUTTON_LMASK, true, TouchStartX, TouchStartY);
+	TouchState = TOUCH_PRESSED;
+}
+
+void Gesture_Measure(float * mx, float * my, float * dist)
+{
+	*mx = (TouchX[0] + TouchX[1]) * 0.5f;
+	*my = (TouchY[0] + TouchY[1]) * 0.5f;
+	*dist = sqrtf((TouchX[0] - TouchX[1]) * (TouchX[0] - TouchX[1]) + (TouchY[0] - TouchY[1]) * (TouchY[0] - TouchY[1]));
+}
+
+void Touch_Event(SDL_TouchFingerEvent const & finger)
+{
+	if (Window == NULL || SDL_GetTouchDeviceType(finger.touchId) != SDL_TOUCH_DEVICE_DIRECT) return;
+	int ww = 0, wh = 0;
+	SDL_GetWindowSize(Window, &ww, &wh);
+	float wx = finger.x * ww, wy = finger.y * wh;
+	int slot = -1;
+	for (int i = 0; i < TouchCount; i++) if (TouchIds[i] == finger.fingerId) slot = i;
+	TouchActive = true;
+
+	if (finger.type == SDL_FINGERDOWN) {
+		if (slot >= 0 || TouchCount >= 2) return;
+		TouchIds[TouchCount] = finger.fingerId;
+		TouchX[TouchCount] = wx;
+		TouchY[TouchCount] = wy;
+		TouchCount++;
+		if (TouchCount == 1 && TouchState == TOUCH_IDLE) {
+			TouchState = TOUCH_PENDING;
+			TouchStartX = wx;
+			TouchStartY = wy;
+			TouchStartTick = SDL_GetTicks();
+			Touch_Mouse(WM_MOUSEMOVE, 0, false, wx, wy);
+		} else if (TouchCount == 2) {
+			if (TouchState == TOUCH_PRESSED) Touch_Mouse(WM_LBUTTONUP, SDL_BUTTON_LMASK, false, TouchX[0], TouchY[0]);
+			TouchState = TOUCH_GESTURE;
+			Gesture_Measure(&GestureMidX, &GestureMidY, &GestureDist);
+			GestureTravel = 0;
+			GestureTick = SDL_GetTicks();
+		}
+		return;
+	}
+	if (slot < 0) return;
+
+	if (finger.type == SDL_FINGERMOTION) {
+		TouchX[slot] = wx;
+		TouchY[slot] = wy;
+		if (TouchState == TOUCH_PENDING) {
+			if (fabsf(wx - TouchStartX) > TOUCH_SLOP || fabsf(wy - TouchStartY) > TOUCH_SLOP) {
+				Touch_Press();
+				Touch_Mouse(WM_MOUSEMOVE, 0, false, wx, wy);
+			}
+		} else if (TouchState == TOUCH_PRESSED) {
+			Touch_Mouse(WM_MOUSEMOVE, 0, false, wx, wy);
+		} else if (TouchState == TOUCH_GESTURE && TouchCount == 2) {
+			float mx, my, dist;
+			Gesture_Measure(&mx, &my, &dist);
+			float scale = Touch_Scale();
+			GestureTravel += fabsf(mx - GestureMidX) + fabsf(my - GestureMidY) + fabsf(dist - GestureDist);
+			RA2_Zoom_Drag((mx - GestureMidX) * scale, (my - GestureMidY) * scale);
+			if (GestureDist > 1.0f && dist > 1.0f) {
+				int sx, sy;
+				Touch_Screen(mx, my, &sx, &sy);
+				RA2_Zoom_Pinch(dist / GestureDist, sx, sy);
+			}
+			GestureMidX = mx;
+			GestureMidY = my;
+			GestureDist = dist;
+		}
+		return;
+	}
+
+	// SDL_FINGERUP
+	TouchX[slot] = wx;
+	TouchY[slot] = wy;
+	if (TouchState == TOUCH_PENDING) {
+		Touch_Press();
+		Touch_Mouse(WM_LBUTTONUP, SDL_BUTTON_LMASK, false, TouchStartX, TouchStartY);
+		TouchState = TOUCH_IDLE;
+	} else if (TouchState == TOUCH_PRESSED) {
+		Touch_Mouse(WM_LBUTTONUP, SDL_BUTTON_LMASK, false, wx, wy);
+		TouchState = TOUCH_IDLE;
+	} else if (TouchState == TOUCH_GESTURE && TouchCount == 2 && GestureTravel < 2 * TOUCH_SLOP && SDL_GetTicks() - GestureTick < TWO_FINGER_TAP_MS) {
+		Touch_Mouse(WM_RBUTTONDOWN, SDL_BUTTON_RMASK, true, GestureMidX, GestureMidY);
+		Touch_Mouse(WM_RBUTTONUP, SDL_BUTTON_RMASK, false, GestureMidX, GestureMidY);
+		GestureTravel = 1e9f;
+	}
+	TouchIds[slot] = TouchIds[TouchCount - 1];
+	TouchX[slot] = TouchX[TouchCount - 1];
+	TouchY[slot] = TouchY[TouchCount - 1];
+	TouchCount--;
+	if (TouchCount == 0) TouchState = TOUCH_IDLE;
+}
+
+// A finger held still long enough becomes a press, so it can drag a selection box.
+void Touch_Update(void)
+{
+	if (TouchState == TOUCH_PENDING && SDL_GetTicks() - TouchStartTick >= TOUCH_HOLD_MS) Touch_Press();
+}
+
 void Translate_Event(SDL_Event const & event)
 {
 	switch (event.type) {
@@ -440,6 +594,9 @@ void Translate_Event(SDL_Event const & event)
 			break;
 
 		case SDL_KEYDOWN:
+#if TARGET_OS_IOS
+			if (!SDL_IsTextInputActive()) SDL_StartTextInput();
+#endif
 			if (RA2_Replay_Key(event.key.keysym.sym)) break;
 			Post_Key(event.key, true);
 			break;
@@ -453,6 +610,16 @@ void Translate_Event(SDL_Event const & event)
 			break;
 
 		case SDL_MOUSEMOTION: {
+			if (event.motion.which == SDL_TOUCH_MOUSEID) break;
+			if (TouchActive && !ScriptActive) {
+				// A mouse taking over from touch starts where the touch pointer was.
+				TouchActive = false;
+				int wx = ScriptX, wy = ScriptY;
+				if (Renderer != NULL) SDL_RenderLogicalToWindow(Renderer, (float)ScriptX, (float)ScriptY, &wx, &wy);
+				SDL_WarpMouseInWindow(Window, wx, wy);
+				break;
+			}
+			TouchActive = false;
 			if (ScriptActive) break;
 			int x, y;
 			if (Event_In_Window(event.motion.x, event.motion.y)) {
@@ -468,6 +635,8 @@ void Translate_Event(SDL_Event const & event)
 		}
 
 		case SDL_MOUSEBUTTONDOWN: {
+			if (event.button.which == SDL_TOUCH_MOUSEID) break;
+			TouchActive = false;
 			if (ScriptActive) break;
 			int x, y;
 			Event_To_Logical(event.button.x, event.button.y, &x, &y);
@@ -479,12 +648,20 @@ void Translate_Event(SDL_Event const & event)
 			break;
 
 		case SDL_MOUSEBUTTONUP: {
+			if (event.button.which == SDL_TOUCH_MOUSEID) break;
+			TouchActive = false;
 			if (ScriptActive) break;
 			int x, y;
 			Event_To_Logical(event.button.x, event.button.y, &x, &y);
 			if (event.button.button == SDL_BUTTON_LEFT && RA2_Zoom_Click(x, y, false)) break;
 			Post_Mouse_Button(event.button, false);
 		}
+			break;
+
+		case SDL_FINGERDOWN:
+		case SDL_FINGERMOTION:
+		case SDL_FINGERUP:
+			Touch_Event(event.tfinger);
 			break;
 
 		case SDL_MOUSEWHEEL: {
@@ -628,6 +805,15 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 		}
 	}
 	if (Window == NULL) return NULL;
+#if TARGET_OS_IOS
+	RA2_iOS_Attach_Window(Window);
+	// An iPhone reports a connected mouse only as movements, which SDL adds up into a position.
+	if (!SDL_IsTablet()) SDL_SetRelativeMouseMode(SDL_TRUE);
+	// The pointer starts as the touch pointer in the centre, away from the scrolling edges.
+	TouchActive = true;
+	ScriptX = ModeWidth / 2;
+	ScriptY = ModeHeight / 2;
+#endif
 	Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_ACCELERATED);
 	if (Renderer == NULL) Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_SOFTWARE);
 	if (Renderer != NULL) {
@@ -645,7 +831,12 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 		SDL_RenderPresent(Renderer);
 	}
 	SDL_ShowCursor(SDL_DISABLE);
+#if TARGET_OS_IOS
+	// Text input would raise the on-screen keyboard; it starts with the first hardware key instead.
+	SDL_StopTextInput();
+#else
 	SDL_StartTextInput();
+#endif
 
 	RA2_Set_Socket_Notify(Socket_Notify);
 
@@ -1036,7 +1227,7 @@ void RA2_Video_Present(void)
 			drawn = true;
 		}
 		if (drawn) {
-			int mouse_x = ScriptActive ? ScriptX : LastMouseX, mouse_y = ScriptActive ? ScriptY : LastMouseY;
+			int mouse_x = Virtual_Pointer() ? ScriptX : LastMouseX, mouse_y = Virtual_Pointer() ? ScriptY : LastMouseY;
 			// The replay buttons are laid out on the game's surfaces; the command bar moves with the zoom.
 			int game_x, game_y;
 			To_Game(mouse_x, mouse_y, &game_x, &game_y);
@@ -1078,7 +1269,7 @@ bool RA2_Cursor_High_Refresh(void)
 static void Refresh_Cursor(void)
 {
 	if (!Cursor_High_Refresh || Renderer == NULL) return;
-	int x = ScriptActive ? ScriptX : LastMouseX, y = ScriptActive ? ScriptY : LastMouseY;
+	int x = Virtual_Pointer() ? ScriptX : LastMouseX, y = Virtual_Pointer() ? ScriptY : LastMouseY;
 	if (x == Presented_Mouse_X && y == Presented_Mouse_Y && !RA2_Zoom_Scrolling()) return;
 	if (RA2_Zoom_Awaiting_Draw()) return;
 	if (Present_Due()) RA2_Video_Present();
@@ -1145,6 +1336,7 @@ void RA2_Pump_Events(void)
 		while (SDL_PollEvent(&event)) {
 			Translate_Event(event);
 		}
+		Touch_Update();
 	}
 	Run_Input_Script();
 	RA2_Inspect_Service();
@@ -1342,7 +1534,7 @@ LRESULT RA2_Def_Window_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 short RA2_Get_Async_Key_State(int vk)
 {
 	if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON) {
-		Uint32 buttons = ScriptActive ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
+		Uint32 buttons = Virtual_Pointer() ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
 		if (Pace_Buttons()) buttons = GameButtons;
 		Uint32 mask = vk == VK_LBUTTON ? SDL_BUTTON_LMASK : (vk == VK_RBUTTON ? SDL_BUTTON_RMASK : SDL_BUTTON_MMASK);
 		return (buttons & mask) ? (short)0x8000 : 0;
@@ -1377,7 +1569,7 @@ bool RA2_Get_Cursor_Pos(POINT * point)
 bool Live_Cursor_Pos(POINT * point)
 {
 	int x, y;
-	if (ScriptActive) {
+	if (Virtual_Pointer()) {
 		To_Game(ScriptX, ScriptY, &x, &y);
 		point->x = x;
 		point->y = y;
@@ -1401,7 +1593,7 @@ bool Live_Cursor_Pos(POINT * point)
 void RA2_Set_Cursor_Pos(int x, int y)
 {
 	RA2_Zoom_Canvas_To_Screen(x, y, &x, &y);
-	if (ScriptActive) {
+	if (Virtual_Pointer()) {
 		ScriptX = x;
 		ScriptY = y;
 		return;

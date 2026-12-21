@@ -9,6 +9,10 @@
 #include <string.h>
 #include <unistd.h>
 #include <string>
+#include <vector>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 bool RA2_Skirmish_Argument(char const * arg);
 bool RA2_Video_Fps_Argument(char const * arg);
@@ -27,9 +31,67 @@ static void Interrupted(int)
 	_exit(130);
 }
 
+#if TARGET_OS_IOS
+// The game's folder: RA2_GAME_DIR, else the app's Documents folder, which Finder can fill.
+static void Enter_Game_Folder(void)
+{
+	char const * dir = SDL_getenv("RA2_GAME_DIR");
+	std::string documents;
+	if (dir == NULL || dir[0] == 0) {
+		char const * home = SDL_getenv("HOME");
+		documents = std::string(home != NULL ? home : ".") + "/Documents";
+		dir = documents.c_str();
+	}
+	if (chdir(dir) != 0) fprintf(stderr, "[main] cannot enter the game folder %s\n", dir);
+	else fprintf(stderr, "[main] game folder %s\n", dir);
+}
+
+// Words of arguments.txt in the game folder, for launches that pass no arguments.
+static void Read_Argument_File(std::vector<std::string> & words)
+{
+	FILE * file = fopen("arguments.txt", "r");
+	if (file == NULL) return;
+	char word[1024];
+	while (fscanf(file, "%1023s", word) == 1) words.push_back(word);
+	fclose(file);
+}
+
+static bool Has_Argument(std::vector<std::string> const & words, char const * prefix)
+{
+	for (size_t i = 0; i < words.size(); i++) {
+		if (strncmp(words[i].c_str(), prefix, strlen(prefix)) == 0) return true;
+	}
+	return false;
+}
+
+// Fills in a landscape game size 608 pixels tall matching the screen, and a 2x drawing scale.
+// The game returns to its 800x600 menus only from a size differing from it in both dimensions.
+static void Add_Phone_Defaults(std::vector<std::string> & words)
+{
+	int const height = 608;
+	if (!Has_Argument(words, "--resolution=")) {
+		SDL_Rect bounds;
+		if (SDL_GetDisplayBounds(0, &bounds) == 0 && bounds.w > 0 && bounds.h > 0) {
+			int longer = bounds.w > bounds.h ? bounds.w : bounds.h;
+			int shorter = bounds.w > bounds.h ? bounds.h : bounds.w;
+			int width = (height * longer / shorter) & ~3;
+			if (width < 808) width = 808;
+			words.push_back("--resolution=" + std::to_string(width) + "x" + std::to_string(height));
+		}
+	}
+	if (!Has_Argument(words, "--high_dpi_scale=")) words.push_back("--high_dpi_scale=2");
+}
+#endif
+
 int main(int argc, char ** argv)
 {
 	SDL_SetMainReady();
+#if TARGET_OS_IOS
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+	Enter_Game_Folder();
+#endif
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_EVENTS) != 0) {
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Yuri's Revenge", SDL_GetError(), NULL);
 		return 1;
@@ -41,21 +103,29 @@ int main(int argc, char ** argv)
 	// --assets[=DIR] (or RA2_ASSETS=DIR) reads the game's archives from an extracted folder.
 	char const * assets = SDL_getenv("RA2_ASSETS");
 	std::string line;
-	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--assets") == 0) {
+	std::vector<std::string> words(argv + (argc > 0 ? 1 : 0), argv + (argc > 0 ? argc : 0));
+#if TARGET_OS_IOS
+	if (words.empty()) Read_Argument_File(words);
+	Add_Phone_Defaults(words);
+#endif
+	std::vector<char *> args;
+	for (size_t i = 0; i < words.size(); i++) args.push_back(&words[i][0]);
+	for (size_t i = 0; i < args.size(); i++) {
+		char * arg = args[i];
+		if (strcmp(arg, "--assets") == 0) {
 			assets = "Assets";
 			continue;
 		}
-		if (strncmp(argv[i], "--assets=", 9) == 0) {
-			assets = argv[i] + 9;
+		if (strncmp(arg, "--assets=", 9) == 0) {
+			assets = arg + 9;
 			continue;
 		}
-		if (RA2_Skirmish_Argument(argv[i])) continue;
-		if (RA2_Replay_Argument(argv[i])) continue;
-		if (RA2_HiDPI_Argument(argv[i])) continue;
-		if (RA2_Video_Fps_Argument(argv[i])) continue;
+		if (RA2_Skirmish_Argument(arg)) continue;
+		if (RA2_Replay_Argument(arg)) continue;
+		if (RA2_HiDPI_Argument(arg)) continue;
+		if (RA2_Video_Fps_Argument(arg)) continue;
 		if (!line.empty()) line += ' ';
-		line += argv[i];
+		line += arg;
 	}
 	RA2_HiDPI_Configure();
 	if (assets != NULL && assets[0] != 0 && !RA2_Assets_Load(assets)) {

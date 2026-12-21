@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
-# Native macOS (Apple Silicon) build of gamemd on SDL2. The matching VC6 build and the modern
-# MSVC build are driven by tools/ and never read this file.
+# Native macOS (Apple Silicon) build of gamemd on SDL2, and an iOS app with
+# -DCMAKE_SYSTEM_NAME=iOS. The matching VC6 build and the modern MSVC build never read this file.
 cmake_minimum_required(VERSION 3.20)
 project(ra2_gamemd LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -14,7 +14,20 @@ if(NOT IS_DIRECTORY "${TIBSUN_CODE}")
   message(FATAL_ERROR "The TibSun archive is missing at reference/tibsun: run tools/setup_toolchain.sh or clone it at the commit that script pins")
 endif()
 
-find_package(SDL2 REQUIRED)
+set(RA2_IOS OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  set(RA2_IOS ON)
+endif()
+
+if(RA2_IOS)
+  # SDL2 built for the same SDK, found through SDL2_DIR.
+  set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+  find_package(SDL2 REQUIRED CONFIG)
+  set(RA2_SDL_LIBS SDL2::SDL2main SDL2::SDL2-static)
+else()
+  find_package(SDL2 REQUIRED)
+  set(RA2_SDL_LIBS SDL2::SDL2)
+endif()
 find_package(ZLIB REQUIRED)
 
 # One header directory, as the checker builds it: the archive's headers with include/ over them,
@@ -32,7 +45,27 @@ endforeach()
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 file(GLOB_RECURSE PORT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.cpp")
 
-add_executable(gamemd ${GAME_SOURCES} ${PORT_SOURCES})
+if(RA2_IOS)
+  add_executable(gamemd MACOSX_BUNDLE ${GAME_SOURCES} ${PORT_SOURCES})
+  set_target_properties(gamemd PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/port/ios/Info.plist.in"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "org.ra2decomp.gamemd"
+    MACOSX_BUNDLE_BUNDLE_NAME "Yuri's Revenge"
+    MACOSX_BUNDLE_BUNDLE_VERSION "1.001"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "1.001")
+  target_compile_definitions(gamemd PRIVATE RA2_IOS=1)
+  # The app icon comes from the player's RA2MD.ico, named by RA2_GAME_ICON; without it the app has none.
+  set(RA2_GAME_ICON "" CACHE FILEPATH "The game's RA2MD.ico, for the iOS app icon")
+  if(RA2_GAME_ICON)
+    add_custom_command(TARGET gamemd POST_BUILD
+      COMMAND python3 "${CMAKE_SOURCE_DIR}/port/ios/add_icon.py" "${RA2_GAME_ICON}" "$<TARGET_BUNDLE_DIR:gamemd>"
+              "${CMAKE_OSX_SYSROOT}" "${CMAKE_OSX_DEPLOYMENT_TARGET}" "${CMAKE_CURRENT_BINARY_DIR}/icon"
+      COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:gamemd>"
+      VERBATIM)
+  endif()
+else()
+  add_executable(gamemd ${GAME_SOURCES} ${PORT_SOURCES})
+endif()
 
 # The Win32 layer works with the host's types; everything that sees game structures gets the
 # 32-bit long the game was written for (see port/sdl/prefix.h).
@@ -61,5 +94,6 @@ enable_language(OBJCXX)
 file(GLOB_RECURSE GPU_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.mm")
 add_library(ra2gpu STATIC ${GPU_SOURCES})
 target_compile_options(ra2gpu PRIVATE -fobjc-arc)
-target_link_libraries(ra2gpu PRIVATE SDL2::SDL2 "-framework Metal" "-framework QuartzCore" "-framework Foundation")
-target_link_libraries(gamemd PRIVATE SDL2::SDL2 ZLIB::ZLIB ra2inspect ra2gpu)
+target_include_directories(ra2gpu PRIVATE "${CMAKE_SOURCE_DIR}/port/sdl")
+target_link_libraries(ra2gpu PRIVATE ${RA2_SDL_LIBS} "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+target_link_libraries(gamemd PRIVATE ${RA2_SDL_LIBS} ZLIB::ZLIB ra2inspect ra2gpu)

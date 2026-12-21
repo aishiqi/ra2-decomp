@@ -847,6 +847,33 @@ bool RA2_Zoom_Wheel(float steps, int sx, int sy)
 	return true;
 }
 
+// Whole pixels of a drag not yet handed to the view, in canvas pixels.
+static double DragLeftX = 0.0, DragLeftY = 0.0;
+
+bool RA2_Zoom_Drag(float dx, float dy)
+{
+	if (!Battle_View()) return false;
+	DragLeftX -= dx / Shown;
+	DragLeftY -= dy / Shown;
+	double wx = trunc(DragLeftX), wy = trunc(DragLeftY);
+	DragLeftX -= wx;
+	DragLeftY -= wy;
+	if (wx != 0.0 || wy != 0.0) {
+		OffX += wx;
+		OffY += wy;
+		Pan(false);
+	}
+	return true;
+}
+
+bool RA2_Zoom_Pinch(float ratio, int sx, int sy)
+{
+	if (!Battle_View() || !(ratio > 0.0f)) return false;
+	Anchor_At(sx, sy);
+	Set_Target(Target * ratio);
+	return true;
+}
+
 bool RA2_Zoom_Click(int sx, int sy, bool down)
 {
 	if (down) {

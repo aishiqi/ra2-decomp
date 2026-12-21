@@ -33,6 +33,10 @@ int RA2_Zoom_Command_Bar_Shift(void);
 
 // Command and the wheel at a screen point: zooms by steps (positive in) and returns true when in a game.
 bool RA2_Zoom_Wheel(float steps, int sx, int sy);
+// A drag of the battlefield by screen pixels, moving the map with it; true when in a game.
+bool RA2_Zoom_Drag(float dx, float dy);
+// A pinch at a screen point: zooms by the ratio of the fingers' new spread to their old one.
+bool RA2_Zoom_Pinch(float ratio, int sx, int sy);
 // A left button press or release at a screen point; true when the zoom buttons took it.
 bool RA2_Zoom_Click(int sx, int sy, bool down);
 // Commands for input scripts: "in", "out", "reset", or a zoom level such as "0.5".
