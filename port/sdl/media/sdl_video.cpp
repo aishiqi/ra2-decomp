@@ -831,8 +831,8 @@ static void Dump_Frame(void * pixels)
 static int Game_Frames = 0;
 static int Shown_Fps = 0;
 
-// Game frames are shown at most at the display's refresh rate: beyond it Metal stalls the game
-// until the window server takes the next picture. A frame not shown stays dirty for a later present.
+// Game frames are shown just under the display's refresh rate: at it Metal stalls the game until
+// the window server frees a picture. A frame not shown stays dirty for a later present.
 static bool Present_Due(void)
 {
 	static Uint64 last = 0, checked = 0;
@@ -849,8 +849,8 @@ static bool Present_Due(void)
 	double elapsed = last != 0 ? (double)(now - last) / frequency : 1.0;
 	last = now;
 	if (refresh <= 0) return true;
-	credit += elapsed * refresh;
-	if (credit > 2.0) credit = 2.0;
+	credit += elapsed * refresh * 0.95;
+	if (credit > 1.5) credit = 1.5;
 	if (credit < 1.0) return false;
 	credit -= 1.0;
 	return true;

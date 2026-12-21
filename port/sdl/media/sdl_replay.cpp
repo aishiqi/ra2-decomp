@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 ra2-decomp contributors
 
-// Skirmish recording and playback on the game's own RECORD.BIN machinery: every skirmish is
-// written to Replays/, and --replay plays one back in an inspector mode that gives no orders.
+// Skirmish recording and playback on the game's own RECORD.BIN machinery: with --record a skirmish
+// is written to Replays/, and --replay plays one back in an inspector mode that gives no orders.
 
 #include "always.h"
 #include "ccfile.h"
@@ -52,7 +52,7 @@ static int const SPEED_STEPS = sizeof(SPEEDS) / sizeof(SPEEDS[0]);
 static int const NORMAL_SPEED = 2;
 
 static struct {
-	bool NoRecord;
+	bool Record;
 	char RecordPath[512];
 	bool Pending;
 	char ReplayPath[512];
@@ -113,10 +113,11 @@ bool RA2_Replay_Argument(char const * arg)
 {
 	char const * value = strchr(arg, '=');
 	value = value != NULL ? value + 1 : "";
-	if (strncmp(arg, "--record=", 9) == 0) {
+	if (strcmp(arg, "--record") == 0 || strncmp(arg, "--record=", 9) == 0) {
+		Replay.Record = true;
 		snprintf(Replay.RecordPath, sizeof(Replay.RecordPath), "%s", value);
 	} else if (strcmp(arg, "--no-record") == 0) {
-		Replay.NoRecord = true;
+		Replay.Record = false;
 	} else if (strcmp(arg, "--replay") == 0 || strncmp(arg, "--replay=", 9) == 0) {
 		Replay.Pending = true;
 		snprintf(Replay.ReplayPath, sizeof(Replay.ReplayPath), "%s", value);
@@ -138,12 +139,12 @@ bool RA2_Replay_Pending(void)
 }
 
 /*
-** Called when the skirmish screen starts a game: keeps the setup the game is about to be built
-** from, and turns on the game's recording into a new file.
+** Called when the skirmish screen starts a game: with --record, keeps the setup the game is about
+** to be built from and turns on the game's recording into a new file.
 */
 void RA2_Replay_Begin_Recording(void)
 {
-	if (Replay.NoRecord) return;
+	if (!Replay.Record) return;
 	if (Replay.RecordPath[0] != 0) {
 		snprintf(Replay.ActivePath, sizeof(Replay.ActivePath), "%s", Replay.RecordPath);
 	} else {

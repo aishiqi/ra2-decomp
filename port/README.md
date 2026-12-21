@@ -71,10 +71,11 @@ second.
 
 ## Recording and replaying skirmishes
 
-Every skirmish is recorded to `Replays/<date>-<time>.rec` in the game folder, through the game's
-own record and playback code: the scenario, random seed and options, the skirmish setup, then each
-frame's events, camera position and selection. `--record=PATH` names the file and `--no-record`
-turns recording off. `--replay` plays back the newest recording, and `--replay=PATH` a given one.
+With `--record` a skirmish is recorded to `Replays/<date>-<time>.rec` in the game folder, through
+the game's own record and playback code: the scenario, random seed and options, the skirmish setup,
+then each frame's events, camera position and selection. `--record=PATH` records to a given file;
+without either, nothing is recorded. `--replay` plays back the newest recording, and
+`--replay=PATH` a given one.
 
 A replay runs in an inspector mode: the camera is free (scroll at the screen edge, `F` centres on
 the selection), any unit or building can be selected to see it, and no order can be given, because

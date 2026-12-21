@@ -6,6 +6,7 @@
 #include "always.h"
 #ifdef RA2_SDL
 #include "media/sdl_media.h"
+#include <vector>
 #endif
 #include "mainloop.h"
 #include "_bench.h"
@@ -375,6 +376,27 @@ static inline void Do_Record_Playback()
 	unsigned int ltgt;
 
 	if (Session.Record) {
+#ifdef RA2_SDL
+		// The same bytes as below, gathered so the frame costs one write.
+		std::vector<unsigned char> frame;
+		coord = TacticalMap->Get_Tactical_Position();
+		frame.insert(frame.end(), (unsigned char *)&coord, (unsigned char *)&coord + sizeof(coord));
+		count = CurrentObject.Count();
+		frame.insert(frame.end(), (unsigned char *)&count, (unsigned char *)&count + sizeof(count));
+		sum = 0;
+		for (i = 0; i < count; i++) {
+			ltgt = TargetClass(CurrentObject[i]).Encode();
+			sum += ltgt;
+		}
+		frame.insert(frame.end(), (unsigned char *)&sum, (unsigned char *)&sum + sizeof(sum));
+		for (i = 0; i < count; i++) {
+			tgt = TargetClass(CurrentObject[i]).Encode();
+			frame.insert(frame.end(), (unsigned char *)&tgt, (unsigned char *)&tgt + sizeof(tgt));
+		}
+		frame.insert(frame.end(), (unsigned char *)&TeamEvent, (unsigned char *)&TeamEvent + sizeof(TeamEvent));
+		frame.insert(frame.end(), (unsigned char *)&TeamNumber, (unsigned char *)&TeamNumber + sizeof(TeamNumber));
+		Session.RecordFile.Write(&frame[0], (int)frame.size());
+#else
 		coord = TacticalMap->Get_Tactical_Position();
 		Session.RecordFile.Write(&coord, sizeof(coord));
 
@@ -395,6 +417,7 @@ static inline void Do_Record_Playback()
 
 		Session.RecordFile.Write(&TeamEvent, sizeof(TeamEvent));
 		Session.RecordFile.Write(&TeamNumber, sizeof(TeamNumber));
+#endif
 		TeamEvent = 0;
 		TeamNumber = 0;
 	}
