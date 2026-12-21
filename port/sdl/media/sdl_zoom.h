@@ -24,6 +24,10 @@ int RA2_Zoom_Regions(RA2_Zoom_Region * regions, int max);
 
 void RA2_Zoom_Screen_To_Canvas(int sx, int sy, int * cx, int * cy);
 void RA2_Zoom_Canvas_To_Screen(int cx, int cy, int * sx, int * sy);
+// True when a screen point is on the shown battlefield.
+bool RA2_Zoom_In_Field(int sx, int sy);
+// The battlefield's canvas point for a screen point, held to the shown battlefield's edges.
+void RA2_Zoom_Field_Point(int sx, int sy, int * cx, int * cy);
 // The canvas's command bar top less the screen's, for overlays laid out in canvas coordinates.
 int RA2_Zoom_Command_Bar_Shift(void);
 
@@ -42,3 +46,11 @@ void RA2_Zoom_Primary(int width, int height);
 bool RA2_Zoom_Changing_Mode(void);
 // Called when the game has drawn a frame.
 void RA2_Zoom_Frame_Drawn(void);
+// The game's request to move its view; true when the screen shows it between game frames instead.
+bool RA2_Zoom_Scroll(int dx, int dy);
+// Moves the view by the scrolling due since the last call, before each present.
+void RA2_Zoom_Step_Scroll(void);
+// True while there is scrolling left to show.
+bool RA2_Zoom_Scrolling(void);
+// True between handing the view to the game and the game drawing it there.
+bool RA2_Zoom_Awaiting_Draw(void);

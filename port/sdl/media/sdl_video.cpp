@@ -50,6 +50,8 @@ static void Window_Size(int width, int height, int * w, int * h)
 	*h = (int)(height * scale + 0.5);
 }
 
+bool Live_Cursor_Pos(POINT * point);
+
 namespace {
 
 struct HWND__ MainWindowObject;
@@ -161,9 +163,28 @@ static void Event_To_Logical(int ex, int ey, int * x, int * y)
 }
 
 // A screen point as the game sees it on its own surfaces.
+// A left drag that began on the battlefield, as the game knows it, stays on the battlefield's edge
+// when the pointer leaves it, so a release over the sidebar ends the selection box beside it.
+static bool FieldDrag = false;
+
 static void To_Game(int sx, int sy, int * x, int * y)
 {
+	if (FieldDrag) {
+		RA2_Zoom_Field_Point(sx, sy, x, y);
+		return;
+	}
 	RA2_Zoom_Screen_To_Canvas(sx, sy, x, y);
+}
+
+// Called with each left button change at its screen point, before the point is converted.
+static void Left_Button_Posting(bool down, int sx, int sy)
+{
+	if (down) FieldDrag = RA2_Zoom_In_Field(sx, sy);
+}
+
+static void Left_Button_Posted(bool down)
+{
+	if (!down) FieldDrag = false;
 }
 
 static bool Event_In_Window(int ex, int ey)
@@ -391,8 +412,10 @@ void Post_Mouse_Button(SDL_MouseButtonEvent const & button, bool down)
 	}
 	int x, y;
 	Event_To_Logical(button.x, button.y, &x, &y);
+	if (button.button == SDL_BUTTON_LEFT) Left_Button_Posting(down, x, y);
 	To_Game(x, y, &x, &y);
 	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
+	if (button.button == SDL_BUTTON_LEFT) Left_Button_Posted(down);
 }
 
 void Post_Activation(bool active)
@@ -469,7 +492,7 @@ void Translate_Event(SDL_Event const & event)
 			}
 			if (delta != 0) {
 				POINT pt;
-				RA2_Get_Cursor_Pos(&pt);
+				Live_Cursor_Pos(&pt);
 				WPARAM wparam = (WPARAM)(DWORD)MAKELONG(Mouse_Key_Flags(), (WORD)(short)(delta * WHEEL_DELTA));
 				RA2_Post_Message(&MainWindowObject, WM_MOUSEWHEEL, wparam, MAKELONG(pt.x, pt.y));
 			}
@@ -850,6 +873,11 @@ void RA2_Video_Game_Frame(void)
 // The game logic rate given by --fps=N, or 0 to leave the game speed as set.
 static int Target_Fps = 0;
 
+// With --cursor_high_refresh the port draws the cursor and the selection box over the last game
+// frame and shows them at the display's refresh rate, between the game's frames too.
+static bool Cursor_High_Refresh = false;
+static int Presented_Mouse_X = -1, Presented_Mouse_Y = -1;
+
 // With --gpu the primary goes to the GPU as RGB565 and a shader converts and scales it.
 static bool Use_Gpu = false;
 
@@ -857,6 +885,11 @@ bool RA2_Video_Fps_Argument(char const * arg)
 {
 	if (strcmp(arg, "--gpu") == 0) {
 		Use_Gpu = true;
+		return true;
+	}
+	if (strcmp(arg, "--cursor_high_refresh") == 0) {
+		Cursor_High_Refresh = true;
+		fprintf(stderr, "[video] cursor drawn at the display's refresh rate\n");
 		return true;
 	}
 	if (strncmp(arg, "--fps=", 6) != 0) return false;
@@ -906,6 +939,7 @@ void RA2_Video_Present(void)
 	SDL_AtomicSet(&Dirty, 0);
 	LastPresent = SDL_GetTicks();
 	Count_Frame();
+	RA2_Zoom_Step_Scroll();
 
 	// Overlays leave their own draw colour behind; the area around the game is always black.
 	SDL_SetRenderDrawColor(Renderer, 0, 0, 0, 255);
@@ -1006,6 +1040,8 @@ void RA2_Video_Present(void)
 			RA2_Replay_Draw_Overlay(Renderer, game_x, game_y);
 			if (shift != 0) SDL_RenderSetViewport(Renderer, &view);
 			RA2_Zoom_Draw_Overlay(Renderer, mouse_x, mouse_y);
+			Presented_Mouse_X = mouse_x;
+			Presented_Mouse_Y = mouse_y;
 			char fps[16];
 			snprintf(fps, sizeof(fps), "%d", Shown_Fps);
 			RA2_Draw_Corner_Text(Renderer, fps, shown_width - 4, 4, 2);
@@ -1020,6 +1056,35 @@ void RA2_Video_Present_If_Dirty(void)
 	if (SDL_AtomicGet(&Dirty) && !Frames_Running() && SDL_GetTicks() - LastPresent >= 8) {
 		RA2_Video_Present();
 	}
+}
+
+bool RA2_Cursor_High_Refresh(void)
+{
+	return Cursor_High_Refresh;
+}
+
+// Shows the last frame again with the cursor where the pointer is now, when it or the view has
+// moved and the display is due a new picture.
+static void Refresh_Cursor(void)
+{
+	if (!Cursor_High_Refresh || Renderer == NULL) return;
+	int x = ScriptActive ? ScriptX : LastMouseX, y = ScriptActive ? ScriptY : LastMouseY;
+	if (x == Presented_Mouse_X && y == Presented_Mouse_Y && !RA2_Zoom_Scrolling()) return;
+	if (RA2_Zoom_Awaiting_Draw()) return;
+	if (Present_Due()) RA2_Video_Present();
+}
+
+// The game's waits between frames: picks up pointer moves and refreshes the cursor meanwhile.
+extern "C" void RA2_Video_Idle(void)
+{
+	if (!Cursor_High_Refresh || Window == NULL || !On_Main_Thread() || Pumping) return;
+	Pumping = true;
+	SDL_Event event;
+	while (SDL_PollEvent(&event)) {
+		Translate_Event(event);
+	}
+	Pumping = false;
+	Refresh_Cursor();
 }
 
 void RA2_Video_Set_Palette(unsigned char const * palette)
@@ -1045,7 +1110,7 @@ void RA2_Post_Message(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 	msg.lParam = lparam;
 	msg.time = SDL_GetTicks();
 	POINT pt = { 0, 0 };
-	if (Window != NULL && On_Main_Thread()) RA2_Get_Cursor_Pos(&pt);
+	if (Window != NULL && On_Main_Thread()) Live_Cursor_Pos(&pt);
 	msg.pt = pt;
 	SDL_LockMutex(QueueLock);
 	Queue.push_back(msg);
@@ -1076,6 +1141,94 @@ void RA2_Pump_Events(void)
 	RA2_Poll_Sockets();
 	RA2_Video_Present_If_Dirty();
 	Pumping = false;
+	Refresh_Cursor();
+}
+
+// The mouse buttons as the game was last told by its messages, the game frames begun since it
+// was last told of a change, and a change still waiting: its point and the frames it has waited.
+static Uint32 GameButtons = 0;
+static int ButtonSteps = 1;
+static bool HoldingButton = false;
+static POINT HeldPoint;
+static int HeldSteps = 0;
+static POINT PressPoint;
+static Uint32 LastGameStep = 0;
+
+void RA2_Video_Game_Step(void)
+{
+	if (ButtonSteps < 1) ButtonSteps++;
+	if (HoldingButton && HeldSteps < 3) HeldSteps++;
+	LastGameStep = SDL_GetTicks();
+	if (LastGameStep == 0) LastGameStep = 1;
+}
+
+// While the cursor runs ahead of the game, each game frame sees at most one button change, and the
+// end of a drag waits three frames at its point so the game's selection box reaches it first.
+static bool Pace_Buttons(void)
+{
+	return Cursor_High_Refresh && LastGameStep != 0 && SDL_GetTicks() - LastGameStep < 250;
+}
+
+static Uint32 Button_Change(UINT message, Uint32 buttons)
+{
+	switch (message) {
+		case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: return buttons | SDL_BUTTON_LMASK;
+		case WM_LBUTTONUP: return buttons & ~SDL_BUTTON_LMASK;
+		case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: return buttons | SDL_BUTTON_RMASK;
+		case WM_RBUTTONUP: return buttons & ~SDL_BUTTON_RMASK;
+		case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: return buttons | SDL_BUTTON_MMASK;
+		case WM_MBUTTONUP: return buttons & ~SDL_BUTTON_MMASK;
+	}
+	return buttons;
+}
+
+static bool Is_Button_Message(UINT message)
+{
+	return message >= WM_LBUTTONDOWN && message <= WM_MBUTTONDBLCLK;
+}
+
+// The keys as of the key messages the game has taken, which GetKeyState reports on Windows.
+static Uint8 MessageKeys[256];
+
+static void Take_Key_Message(MSG const & msg)
+{
+	if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) MessageKeys[msg.wParam & 0xFF] = 1;
+	if (msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP) MessageKeys[msg.wParam & 0xFF] = 0;
+}
+
+// A key as of the messages taken so far, or as it is now when no message waits.
+static bool Message_Key_Down(int vk, bool * known)
+{
+	*known = false;
+	if (QueueLock == NULL) return false;
+	SDL_LockMutex(QueueLock);
+	bool waiting = !Queue.empty();
+	SDL_UnlockMutex(QueueLock);
+	if (!waiting) return false;
+	*known = true;
+	switch (vk) {
+		case VK_LCONTROL: case VK_RCONTROL: vk = VK_CONTROL; break;
+		case VK_LSHIFT: case VK_RSHIFT: vk = VK_SHIFT; break;
+		case VK_LMENU: case VK_RMENU: vk = VK_MENU; break;
+	}
+	return MessageKeys[vk & 0xFF] != 0;
+}
+
+bool RA2_Video_Left_Release(int * x, int * y)
+{
+	if (QueueLock == NULL) return false;
+	bool found = false;
+	SDL_LockMutex(QueueLock);
+	for (std::deque<MSG>::iterator it = Queue.begin(); it != Queue.end(); ++it) {
+		if (it->message == WM_LBUTTONUP) {
+			*x = (short)LOWORD(it->lParam);
+			*y = (short)HIWORD(it->lParam);
+			found = true;
+			break;
+		}
+	}
+	SDL_UnlockMutex(QueueLock);
+	return found;
 }
 
 bool RA2_Peek_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max, bool remove)
@@ -1083,10 +1236,32 @@ bool RA2_Peek_Message(MSG * msg, HWND window, UINT filter_min, UINT filter_max, 
 	Ensure_Queue();
 	RA2_Pump_Events();
 	bool found = false;
+	bool pace = Pace_Buttons();
+	HoldingButton = false;
 	SDL_LockMutex(QueueLock);
 	for (std::deque<MSG>::iterator it = Queue.begin(); it != Queue.end(); ++it) {
+		// A second button change waits for the next game frame, and everything after it too.
+		if (pace && Is_Button_Message(it->message)) {
+			int x = (short)LOWORD(it->lParam), y = (short)HIWORD(it->lParam);
+			bool drag_end = (it->message == WM_LBUTTONUP || it->message == WM_RBUTTONUP || it->message == WM_MBUTTONUP)
+				&& (x - PressPoint.x) * (x - PressPoint.x) + (y - PressPoint.y) * (y - PressPoint.y) > 4 * 4;
+			if (ButtonSteps < 1 || (drag_end && HeldSteps < 3)) {
+				HoldingButton = true;
+				HeldPoint.x = x;
+				HeldPoint.y = y;
+				break;
+			}
+		}
 		if (Message_Matches(*it, window, filter_min, filter_max)) {
 			*msg = *it;
+			if (remove && Is_Button_Message(it->message)) {
+				GameButtons = Button_Change(it->message, GameButtons);
+				ButtonSteps = 0;
+				HeldSteps = 0;
+				PressPoint.x = (short)LOWORD(it->lParam);
+				PressPoint.y = (short)HIWORD(it->lParam);
+			}
+			if (remove) Take_Key_Message(*it);
 			if (remove) Queue.erase(it);
 			found = true;
 			break;
@@ -1158,6 +1333,7 @@ short RA2_Get_Async_Key_State(int vk)
 {
 	if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON) {
 		Uint32 buttons = ScriptActive ? ScriptButtons : SDL_GetMouseState(NULL, NULL);
+		if (Pace_Buttons()) buttons = GameButtons;
 		Uint32 mask = vk == VK_LBUTTON ? SDL_BUTTON_LMASK : (vk == VK_RBUTTON ? SDL_BUTTON_RMASK : SDL_BUTTON_MMASK);
 		return (buttons & mask) ? (short)0x8000 : 0;
 	}
@@ -1168,6 +1344,9 @@ short RA2_Get_Async_Key_State(int vk)
 short RA2_Get_Key_State(int vk)
 {
 	short state = RA2_Get_Async_Key_State(vk);
+	bool known = false;
+	bool down = vk != VK_LBUTTON && vk != VK_RBUTTON && vk != VK_MBUTTON && Message_Key_Down(vk, &known);
+	if (known) state = down ? (short)0x8000 : 0;
 	SDL_Keymod mod = SDL_GetModState();
 	if ((vk == VK_CAPITAL && (mod & KMOD_CAPS)) || (vk == VK_NUMLOCK && (mod & KMOD_NUM)) || (vk == VK_SCROLL && (mod & KMOD_SCROLL))) {
 		state |= 1;
@@ -1175,7 +1354,17 @@ short RA2_Get_Key_State(int vk)
 	return state;
 }
 
+// While a button change waits for the game, the game sees the pointer where that change happened.
 bool RA2_Get_Cursor_Pos(POINT * point)
+{
+	if (HoldingButton && Pace_Buttons()) {
+		*point = HeldPoint;
+		return true;
+	}
+	return Live_Cursor_Pos(point);
+}
+
+bool Live_Cursor_Pos(POINT * point)
 {
 	int x, y;
 	if (ScriptActive) {
@@ -1401,6 +1590,8 @@ static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
 	ScriptY = y;
 	if (message == WM_LBUTTONDOWN && RA2_Zoom_Click(x, y, true)) return;
 	if (message == WM_LBUTTONUP && RA2_Zoom_Click(x, y, false)) return;
+	bool left = message == WM_LBUTTONDOWN || message == WM_LBUTTONUP;
+	if (left) Left_Button_Posting(down, x, y);
 	To_Game(x, y, &x, &y);
 	if (message == WM_LBUTTONDOWN && RA2_Replay_Click(x, y)) return;
 	if (button != 0) {
@@ -1408,6 +1599,7 @@ static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
 		else ScriptButtons &= ~button;
 	}
 	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
+	if (left) Left_Button_Posted(down);
 }
 
 static void Script_Key(char const * name, bool down)

@@ -2134,6 +2134,10 @@ void Tactical::Scroll_Map(FacingType facing, int distance)
 	if (old_x != new_x || old_y != new_y) {
 		new_x = new_x - old_x;
 		new_y = new_y - old_y;
+#ifdef RA2_SDL
+		bool RA2_Zoom_Scroll(int dx, int dy);
+		if (RA2_Zoom_Scroll(new_x, new_y)) return;
+#endif
 		DesiredTacticalCoord.X += new_x;
 		DesiredTacticalCoord.Y += new_y;
 	}
@@ -2610,6 +2614,10 @@ void Tactical::End_Rubber_Band(void)
 // FUNCTION: GAMEMD 0x006DA180
 void Tactical::Draw_Rubber_Band(void)
 {
+#ifdef RA2_SDL
+	bool RA2_Port_Draws_Rubber_Band(void);
+	if (RA2_Port_Draws_Rubber_Band()) return;
+#endif
 	if (RubberBandStart != Point2D(0, 0)) {
 
 		Point2D start = RubberBandStart;

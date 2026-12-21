@@ -384,6 +384,11 @@ void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 void RA2_HiDPI_Lend_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
+	// Still lent means nothing was drawn scaled since, so the proxy is current: it only lends wider.
+	if (surface->ProxyLent && surface->ProxyPendingCount == 0) {
+		Lend_Area(*surface);
+		return;
+	}
 	if (surface->ProxyLent) RA2_HiDPI_Close_Proxy(surface);
 	surface->ProxyLent = false;
 	for (int i = 0; i < surface->ProxyPendingCount; i++) Sync_Proxy(*surface, surface->ProxyPending[i]);
@@ -439,10 +444,23 @@ bool RA2_HiDPI_Fill_Rect(Surface & surface, Rect const & cliprect, Rect const & 
 
 	DSurface & dest = Scaled(surface);
 	int scale = dest.HiScale;
-	Before_Write(dest);
+	// With the proxy handed out, the fill goes into it and its mirror as well, so the proxy stays
+	// lent and nothing is left to fold.
+	bool through = dest.Is_Locked() && dest.ProxyLent && dest.ProxyPtr != NULL;
+	if (!through) Before_Write(dest);
 	for (int y = crect.Y * scale; y < (crect.Y + crect.Height) * scale; y++) {
 		unsigned short * pixel = Row(dest, y) + crect.X * scale;
 		for (int x = 0; x < crect.Width * scale; x++) pixel[x] = (unsigned short)color;
+	}
+	if (through) {
+		int width = dest.Get_Width();
+		for (int y = crect.Y; y < crect.Y + crect.Height; y++) {
+			unsigned short * proxy = (unsigned short *)dest.ProxyPtr + (size_t)y * width + crect.X;
+			unsigned short * mirror = (unsigned short *)dest.MirrorPtr + (size_t)y * width + crect.X;
+			for (int x = 0; x < crect.Width; x++) proxy[x] = mirror[x] = (unsigned short)color;
+		}
+		if (dest.Is_Primary()) RA2_Video_Mark_Dirty();
+		return(true);
 	}
 	Touched(dest, crect);
 	return(true);

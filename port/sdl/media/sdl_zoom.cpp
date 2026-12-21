@@ -10,6 +10,8 @@
 #include "dsurface.h"
 #include "globals.h"
 #include "goptions.h"
+#include "convert.h"
+#include "_convert.h"
 #include "mouse.h"
 #include "msanim.h"
 #include "rect.h"
@@ -38,6 +40,10 @@ bool Change_Display_Mode(int width, int height);
 void __fastcall Relayout_Sidebar_Art(int width, int height);
 bool FUN_0072F430(void);
 bool RA2_Mouse_Draw_Frame(DSurface * surface, Rect * frame);
+bool RA2_Cursor_High_Refresh(void);
+bool RA2_Port_Draws_Rubber_Band(void);
+void RA2_Video_Game_Step(void);
+bool RA2_Video_Left_Release(int * x, int * y);
 
 namespace {
 
@@ -87,6 +93,19 @@ Rect CursorFrame;
 DSurface * CursorBlack = NULL;
 DSurface * CursorWhite = NULL;
 
+// Canvas pixels drawn beyond each side of the screen's battlefield, which the view slides over
+// between game frames while the cursor is drawn at the display's rate.
+int const SCROLL_MARGIN = 160;
+int Margin = 0;
+// Map scrolling the game asked for that the screen has not shown yet, and how fast to show it.
+double ScrollLeftX = 0.0, ScrollLeftY = 0.0, ScrollRateX = 0.0, ScrollRateY = 0.0;
+Uint64 ScrollTick = 0, FrameStart = 0;
+double FramePeriod = 1.0 / 30.0;
+// The game's view when scrolling was last handed to it, and whether its redraw is still to come.
+Point2D HandedAt(0, 0);
+bool AwaitingDraw = false;
+bool Scrolled = false;
+
 SDL_Texture * TipTexture = NULL;
 int TipTextureW = 0, TipTextureH = 0;
 
@@ -107,6 +126,11 @@ bool In_Battle(void)
 bool Battle_View(void)
 {
 	return In_Battle() && _dialog_count == 0 && SuspendDepth == 0;
+}
+
+int Want_Margin(void)
+{
+	return RA2_Cursor_High_Refresh() && In_Battle() ? SCROLL_MARGIN : 0;
 }
 
 bool Canvas_Differs(void)
@@ -221,13 +245,17 @@ void Apply_Canvas(float z, int density)
 	double wy = cy + TacticalMap->TacPixelY;
 
 	int fw = Screen_Field_W(), fh = Screen_Field_H();
+	int margin = Want_Margin();
 	if (z < 1.0f) {
 		fw = (int)ceil(fw / z);
 		fh = (int)ceil(fh / z);
-		// Rows of whole 16-pixel groups keep the primary's rows aligned for the GPU.
-		fw += (16 - (fw + SIDEBAR_WIDTH) % 16) % 16;
 	}
+	fw += 2 * margin;
+	fh += 2 * margin;
+	// Rows of whole 16-pixel groups keep the primary's rows aligned for the GPU.
+	if (fw != Screen_Field_W()) fw += (16 - (fw + SIDEBAR_WIDTH) % 16) % 16;
 	Canvas = z;
+	Margin = margin;
 	CanvasShift = fh + BAR_HEIGHT - BaseH;
 	fprintf(stderr, "[zoom] the game draws a %dx%d battlefield at %dx for %.3gx\n", fw, fh, density, z);
 
@@ -275,9 +303,29 @@ void Pan(bool all)
 	}
 }
 
+// Hands the scrolling the screen has shown, and any it has yet to show, to the game's view.
+void Hand_Scroll_To_Game(void)
+{
+	if (TacticalMap == NULL) return;
+	Point2D at = TacticalMap->Get_Tactical_Position();
+	// The game moved its view itself, so what was still to show no longer applies.
+	if (at.X != HandedAt.X || at.Y != HandedAt.Y) ScrollLeftX = ScrollLeftY = 0.0;
+	if (Scrolled) {
+		Scrolled = false;
+		OffX += ScrollLeftX;
+		OffY += ScrollLeftY;
+		ScrollLeftX = ScrollLeftY = ScrollRateX = ScrollRateY = 0.0;
+		Pan(true);
+		Point2D now = TacticalMap->Get_Tactical_Position();
+		if (now.X != at.X || now.Y != at.Y) AwaitingDraw = true;
+	}
+}
+
 void Reset_Levels(void)
 {
 	Target = Shown = Canvas = 1.0f;
+	ScrollLeftX = ScrollLeftY = ScrollRateX = ScrollRateY = 0.0;
+	AwaitingDraw = false;
 	OffX = OffY = 0.0;
 	Recentre = false;
 	Pressed = -1;
@@ -463,6 +511,29 @@ void Draw_Cursor(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 	SDL_RenderCopy(renderer, CursorTexture, &src, &dst);
 }
 
+// The selection box from where the game started it to where the pointer is now, on the battlefield.
+void Draw_Rubber_Band(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
+{
+	if (!In_Battle() || _dialog_count != 0 || TacticalMap == NULL || NormalDrawer == NULL) return;
+	Point2D start = TacticalMap->RubberBandStart;
+	if (start == Point2D(0, 0)) return;
+	int x0, y0;
+	RA2_Zoom_Canvas_To_Screen(start.X, start.Y, &x0, &y0);
+	// Once the button is up the box stays where it was released while the game catches up.
+	int rx, ry;
+	if (RA2_Video_Left_Release(&rx, &ry)) RA2_Zoom_Canvas_To_Screen(rx, ry, &mouse_sx, &mouse_sy);
+	int right = Screen_Field_W() - 1, bottom = Screen_Field_H() - 1;
+	int x1 = mouse_sx < 0 ? 0 : (mouse_sx > right ? right : mouse_sx);
+	int y1 = mouse_sy < 0 ? 0 : (mouse_sy > bottom ? bottom : mouse_sy);
+	if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
+	if (y1 < y0) { int t = y0; y0 = y1; y1 = t; }
+	Uint32 color = Pixel((unsigned short)NormalDrawer->Convert_Pixel(15));
+	SDL_SetRenderDrawColor(renderer, (color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, 255);
+	int w = x1 - x0 + 1, h = y1 - y0 + 1;
+	SDL_Rect edges[4] = { { x0, y0, w, 1 }, { x0, y1, w, 1 }, { x0, y0, 1, h }, { x1, y0, 1, h } };
+	SDL_RenderFillRects(renderer, edges, 4);
+}
+
 void Draw_Tooltip(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 {
 	if (!TipVisible || TipSurface == NULL || !Battle_View()) return;
@@ -496,7 +567,16 @@ void Draw_Tooltip(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 // Each pass of the main loop: steps the zoom animation, sizes the canvas and moves the view.
 void RA2_Zoom_Main_Loop(void)
 {
+	RA2_Video_Game_Step();
 	if (BaseW <= 0) return;
+	Uint64 start = SDL_GetPerformanceCounter();
+	if (FrameStart != 0) {
+		double period = (start - FrameStart) / (double)SDL_GetPerformanceFrequency();
+		if (period > 0.25) period = 0.25;
+		if (period < 1.0 / 480.0) period = 1.0 / 480.0;
+		FramePeriod += (period - FramePeriod) * 0.25;
+	}
+	FrameStart = start;
 	Uint32 now = SDL_GetTicks();
 	float dt = LastTick != 0 ? (now - LastTick) / 1000.0f : 0.0f;
 	if (dt > 0.1f) dt = 0.1f;
@@ -536,11 +616,18 @@ void RA2_Zoom_Main_Loop(void)
 		want = Canvas_For(Target);
 		density = Density_For(Target);
 	}
-	if (fabsf(want - Canvas) > 1e-4f || density != Density) Apply_Canvas(want, density);
+	if (fabsf(want - Canvas) > 1e-4f || density != Density || Want_Margin() != Margin) Apply_Canvas(want, density);
 
 	bool all = Recentre && Shown == Target;
-	Pan(all);
-	if (all) Recentre = false;
+	if (Margin != 0 && Shown == Target) {
+		Hand_Scroll_To_Game();
+		Pan(all);
+		Recentre = false;
+	} else {
+		Pan(all);
+		if (all) Recentre = false;
+	}
+	HandedAt = TacticalMap->Get_Tactical_Position();
 }
 
 // The command bar's top on the canvas for a screen of this height.
@@ -583,7 +670,13 @@ void RA2_Zoom_Resume(void)
 
 bool RA2_Zoom_Draws_Cursor(void)
 {
-	return RA2_Zoom_Active();
+	return RA2_Zoom_Active() || RA2_Cursor_High_Refresh();
+}
+
+// The game leaves the selection box to the port when the port draws the cursor between frames.
+bool RA2_Port_Draws_Rubber_Band(void)
+{
+	return RA2_Cursor_High_Refresh();
 }
 
 // A surface for a battlefield tooltip of this canvas rectangle, drawn at its top left, or NULL
@@ -685,6 +778,28 @@ void RA2_Zoom_Screen_To_Canvas(int sx, int sy, int * cx, int * cy)
 	}
 }
 
+bool RA2_Zoom_In_Field(int sx, int sy)
+{
+	return Battle_View() && sx >= 0 && sy >= 0 && sx < Screen_Field_W() && sy < Screen_Field_H();
+}
+
+void RA2_Zoom_Field_Point(int sx, int sy, int * cx, int * cy)
+{
+	int sw = Screen_Field_W(), sh = Screen_Field_H();
+	sx = sx < 0 ? 0 : (sx >= sw ? sw - 1 : sx);
+	sy = sy < 0 ? 0 : (sy >= sh ? sh - 1 : sy);
+	if (!RA2_Zoom_Active()) {
+		*cx = sx;
+		*cy = sy;
+		return;
+	}
+	int fw = Field_W(), fh = Field_H();
+	int ix = (int)floor(fw / 2.0 + OffX + (sx + 0.5 - sw / 2.0) / Shown);
+	int iy = (int)floor(fh / 2.0 + OffY + (sy + 0.5 - sh / 2.0) / Shown);
+	*cx = ix < 0 ? 0 : (ix >= fw ? fw - 1 : ix);
+	*cy = iy < 0 ? 0 : (iy >= fh ? fh - 1 : iy);
+}
+
 void RA2_Zoom_Canvas_To_Screen(int cx, int cy, int * sx, int * sy)
 {
 	*sx = cx;
@@ -773,7 +888,8 @@ void RA2_Zoom_Draw_Overlay(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 	if (RA2_Zoom_Active()) Draw_Tooltip(renderer, mouse_sx, mouse_sy);
 	if (Battle_View()) Draw_Buttons(renderer, mouse_sx, mouse_sy);
-	if (RA2_Zoom_Active()) Draw_Cursor(renderer, mouse_sx, mouse_sy);
+	if (RA2_Port_Draws_Rubber_Band()) Draw_Rubber_Band(renderer, mouse_sx, mouse_sy);
+	if (RA2_Zoom_Draws_Cursor()) Draw_Cursor(renderer, mouse_sx, mouse_sy);
 }
 
 void RA2_Zoom_Primary(int width, int height)
@@ -784,6 +900,7 @@ void RA2_Zoom_Primary(int width, int height)
 	BaseH = height;
 	CanvasShift = 0;
 	Density = RA2_HiDPI_Scale;
+	Margin = 0;
 	Suspended = false;
 	Reset_Levels();
 	if (shifted && FUN_0072F430()) {
@@ -797,8 +914,65 @@ bool RA2_Zoom_Changing_Mode(void)
 	return Changing;
 }
 
+bool RA2_Zoom_Scroll(int dx, int dy)
+{
+	if (Margin == 0 || Changing || !Battle_View() || Shown != Target || TacticalMap == NULL) return false;
+	// The screen's view may reach the map's edges, a margin past where the canvas's view stops.
+	double limx = fmax(0.0, Field_W() / 2.0 - Screen_Field_W() / (2.0 * Shown));
+	double limy = fmax(0.0, Field_H() / 2.0 - Screen_Field_H() / (2.0 * Shown));
+	Point2D lo(-0x3FFFFFFF, -0x3FFFFFFF), hi(0x3FFFFFFF, 0x3FFFFFFF);
+	TacticalMap->Clamp_To_Tactical_Rect(lo);
+	TacticalMap->Clamp_To_Tactical_Rect(hi);
+	// Scrolling that starts from rest is shown from now, not from the last present.
+	if (fabs(ScrollLeftX) < 0.01 && fabs(ScrollLeftY) < 0.01) ScrollTick = SDL_GetPerformanceCounter();
+	Point2D at = TacticalMap->Get_Tactical_Position();
+	double bx = at.X + OffX + ScrollLeftX, by = at.Y + OffY + ScrollLeftY;
+	double x = floor(bx + dx + 0.5), y = floor(by + dy + 0.5);
+	if (!Debug_Map) {
+		x = fmax(lo.X - limx, fmin(hi.X + limx, x));
+		y = fmax(lo.Y - limy, fmin(hi.Y + limy, y));
+	}
+	ScrollLeftX += x - bx;
+	ScrollLeftY += y - by;
+	ScrollRateX = ScrollLeftX / FramePeriod;
+	ScrollRateY = ScrollLeftY / FramePeriod;
+	Scrolled = true;
+	return true;
+}
+
+void RA2_Zoom_Step_Scroll(void)
+{
+	Uint64 now = SDL_GetPerformanceCounter();
+	double dt = ScrollTick != 0 ? (now - ScrollTick) / (double)SDL_GetPerformanceFrequency() : 0.0;
+	ScrollTick = now;
+	if (AwaitingDraw || Margin == 0 || !Battle_View()) return;
+	if (dt > 0.1) dt = 0.1;
+	double limx = fmax(0.0, Field_W() / 2.0 - Screen_Field_W() / (2.0 * Shown));
+	double limy = fmax(0.0, Field_H() / 2.0 - Screen_Field_H() / (2.0 * Shown));
+	double sx = ScrollRateX * dt, sy = ScrollRateY * dt;
+	if (fabs(sx) > fabs(ScrollLeftX)) sx = ScrollLeftX;
+	if (fabs(sy) > fabs(ScrollLeftY)) sy = ScrollLeftY;
+	sx = fmax(-limx, fmin(limx, OffX + sx)) - OffX;
+	sy = fmax(-limy, fmin(limy, OffY + sy)) - OffY;
+	OffX += sx;
+	OffY += sy;
+	ScrollLeftX -= sx;
+	ScrollLeftY -= sy;
+}
+
+bool RA2_Zoom_Scrolling(void)
+{
+	return !AwaitingDraw && Margin != 0 && (fabs(ScrollLeftX) > 0.01 || fabs(ScrollLeftY) > 0.01);
+}
+
+bool RA2_Zoom_Awaiting_Draw(void)
+{
+	return AwaitingDraw;
+}
+
 void RA2_Zoom_Frame_Drawn(void)
 {
+	AwaitingDraw = false;
 	TipVisible = TipFrame == Serial;
 	Serial++;
 }

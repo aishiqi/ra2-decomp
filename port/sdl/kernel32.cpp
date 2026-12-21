@@ -479,8 +479,11 @@ extern "C" DWORD_PTR SetThreadAffinityMask(HANDLE h, DWORD_PTR mask)
 	return mask ? 1 : 0;
 }
 
+extern "C" void RA2_Video_Idle(void);
+
 extern "C" void Sleep(DWORD ms)
 {
+	RA2_Video_Idle();
 	if (ms == 0) {
 		sched_yield();
 		return;
