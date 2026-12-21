@@ -402,9 +402,34 @@ void WWMouseClass::Erase_Mouse(::Surface * surface, bool issidebarsurface)
 	}
 }
 
+#ifdef RA2_SDL
+bool RA2_Zoom_Draws_Cursor(void);
+
+// Draws the cursor's frame at the top left of surface, if given, and gives the frame's place
+// from the mouse point; false when no cursor shows.
+bool RA2_Mouse_Draw_Frame(DSurface * surface, Rect * frame)
+{
+	WWMouseClass * mouse = _Mouse;
+	if (mouse == 0 || mouse->Image == 0 || MouseDrawer == 0 || mouse->Is_Hidden()) return false;
+	Rect bounds = mouse->Image->GetFrameBounds(mouse->ImageFrameIndex);
+	frame->X = bounds.X - mouse->MouseXHot;
+	frame->Y = bounds.Y - mouse->MouseYHot;
+	frame->Width = bounds.Width;
+	frame->Height = bounds.Height;
+	if (surface != 0) {
+		BSurface mdata(bounds.Width, bounds.Height, 1, mouse->Image->GetPixels(mouse->ImageFrameIndex));
+		Blit_Block(*surface, *MouseDrawer, mdata, Rect(0, 0, bounds.Width, bounds.Height), Point2D(0, 0), surface->Get_Rect());
+	}
+	return true;
+}
+#endif
+
 // FUNCTION: GAMEMD 0x007B93F0
 void WWMouseClass::Raw_Draw_Mouse(DSurface * surface, int xoffset, int yoffset)
 {
+#ifdef RA2_SDL
+	if (RA2_Zoom_Draws_Cursor()) return;
+#endif
 	if (Image != 0 && surface != 0 && MouseDrawer != 0) {
 		Rect rect = Rect1;
 		rect.X += xoffset;

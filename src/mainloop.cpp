@@ -360,6 +360,7 @@ void Planning_Update(void);
 #ifdef RA2_SDL
 bool RA2_Replay_Inspecting(void);
 void RA2_Replay_Idle(void);
+void RA2_Zoom_Main_Loop(void);
 #endif
 
 static inline void Do_Record_Playback()
@@ -454,6 +455,10 @@ bool Main_Loop(void)
 	KeyNumType input;
 	int y;
 	int x;
+
+#ifdef RA2_SDL
+	RA2_Zoom_Main_Loop();
+#endif
 
 	if (!GameActive) {
 		return !GameActive;

@@ -29,7 +29,8 @@
 #include <zlib.h>
 
 extern int RA2_HiDPI_Scale;
-void RA2_HiDPI_Register_Shape(unsigned char const * original, size_t original_size, unsigned char const * scaled, size_t scaled_size);
+extern int RA2_HiDPI_Base_Scale;
+void RA2_HiDPI_Register_Shape(unsigned char const * original, size_t original_size, unsigned char const * scaled, size_t scaled_size, int scale);
 void * RA2_HiDPI_Begin_Tiles(unsigned char const * original, size_t original_size, int scale);
 void RA2_HiDPI_Add_Tile(void * set, int offset, unsigned char const * diamond, unsigned char const * extra, size_t extra_size);
 void RA2_HiDPI_Register_Picture(char const * name, int scale, int width, int height, int channels, unsigned char const * pixels);
@@ -47,7 +48,8 @@ struct Node {
 	std::string Path;
 	std::string Name;
 	std::string Convert;
-	std::string Scaled;
+	// Pre-scaled art by scale, 2 to 4.
+	std::string Scaled[5];
 	Bytes Data;
 	Archive * Child;
 	uint64_t Offset;
@@ -792,35 +794,34 @@ bool Build_Palette(Bytes const & file, Bytes & out, std::string & error)
 }
 
 // Builds the pre-scaled art for a shape and hands it to the high-DPI drawing.
-void Register_Scaled(Node const & node)
+void Register_Scaled(Node const & node, int scale)
 {
 	Bytes file, data;
 	Png png;
 	std::string error;
-	if (Read_File(node.Scaled, file) && Decode_Png(file, png, error)) {
+	if (Read_File(node.Scaled[scale], file) && Decode_Png(file, png, error)) {
 		Meta meta(png.Meta);
 		if (!meta.Lines.empty() && meta.Lines[0][0] == "shp" && Build_Shape(png, meta, data, error)) {
 			std::lock_guard<std::mutex> hold(ScaledLock);
-			RA2_HiDPI_Register_Shape(node.Data.data(), node.Data.size(), data.data(), data.size());
+			RA2_HiDPI_Register_Shape(node.Data.data(), node.Data.size(), data.data(), data.size(), scale);
 			ScaledCount++;
 			return;
 		}
 	}
 	std::lock_guard<std::mutex> hold(ScaledLock);
-	fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled.c_str(), error.empty() ? "not a shape" : error.c_str());
+	fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled[scale].c_str(), error.empty() ? "not a shape" : error.c_str());
 }
 
 // Hands the pre-scaled art of a tile set to the high-DPI drawing: the sheet is the game-sized
 // sheet enlarged N times, so the game-sized sheet's layout finds each tile in it.
-void Register_Scaled_Tiles(Node const & node, Meta const & meta)
+void Register_Scaled_Tiles(Node const & node, Meta const & meta, int scale)
 {
 	Bytes file;
 	Png png;
 	std::string error;
-	int scale = RA2_HiDPI_Scale;
-	if (!Read_File(node.Scaled, file) || !Decode_Png(file, png, error, false)) {
+	if (!Read_File(node.Scaled[scale], file) || !Decode_Png(file, png, error, false)) {
 		std::lock_guard<std::mutex> hold(ScaledLock);
-		fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled.c_str(), error.c_str());
+		fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled[scale].c_str(), error.c_str());
 		return;
 	}
 	int bw = (int)meta.Int("blocks", 2), bh = (int)meta.Int("blocks", 3);
@@ -828,7 +829,7 @@ void Register_Scaled_Tiles(Node const & node, Meta const & meta)
 	auto offsets_line = meta.Find("offsets");
 	if (png.Channels != 1 || offsets_line == NULL) {
 		std::lock_guard<std::mutex> hold(ScaledLock);
-		fprintf(stderr, "[assets] %s: not an indexed tile sheet; drawing the game-sized art instead\n", node.Scaled.c_str());
+		fprintf(stderr, "[assets] %s: not an indexed tile sheet; drawing the game-sized art instead\n", node.Scaled[scale].c_str());
 		return;
 	}
 	auto block = [&](int left, int top, int w, int h, Bytes & out) -> bool {
@@ -869,11 +870,11 @@ void Register_Scaled_Picture(Node const & node, Png const & original)
 	Bytes file;
 	Png png;
 	std::string error;
-	int scale = RA2_HiDPI_Scale;
-	bool read = Read_File(node.Scaled, file) && Decode_Png(file, png, error, false);
+	int scale = RA2_HiDPI_Base_Scale;
+	bool read = Read_File(node.Scaled[scale], file) && Decode_Png(file, png, error, false);
 	std::lock_guard<std::mutex> hold(ScaledLock);
 	if (!read || png.Channels != original.Channels || png.Width != original.Width * scale || png.Height != original.Height * scale) {
-		fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled.c_str(), error.empty() ? "not the picture enlarged by the scale" : error.c_str());
+		fprintf(stderr, "[assets] %s: %s; drawing the game-sized art instead\n", node.Scaled[scale].c_str(), error.empty() ? "not the picture enlarged by the scale" : error.c_str());
 		return;
 	}
 	RA2_HiDPI_Register_Picture(node.Name.c_str(), scale, png.Width, png.Height, png.Channels, png.Pixels.data());
@@ -899,17 +900,21 @@ bool Rebuild(Node & node, std::string & error)
 	std::string const & kind = meta.Lines[0][0];
 	if (kind == "shp") {
 		if (!Build_Shape(png, meta, node.Data, error)) return false;
-		if (!node.Scaled.empty()) Register_Scaled(node);
+		for (int scale = 2; scale <= 4; scale++) {
+			if (!node.Scaled[scale].empty()) Register_Scaled(node, scale);
+		}
 		return true;
 	}
 	if (kind == "tmp") {
 		if (!Build_Tiles(png, meta, node.Data, error)) return false;
-		if (!node.Scaled.empty()) Register_Scaled_Tiles(node, meta);
+		for (int scale = 2; scale <= 4; scale++) {
+			if (!node.Scaled[scale].empty()) Register_Scaled_Tiles(node, meta, scale);
+		}
 		return true;
 	}
 	if (kind == "pcx") {
 		if (!Build_Pcx(png, meta, node.Data, error)) return false;
-		if (!node.Scaled.empty()) Register_Scaled_Picture(node, png);
+		if (!node.Scaled[RA2_HiDPI_Base_Scale].empty()) Register_Scaled_Picture(node, png);
 		return true;
 	}
 	error = "unknown picture kind " + kind;
@@ -989,10 +994,10 @@ Archive * Scan(std::string const & path, std::string const & name, std::vector<N
 	}
 	closedir(dir);
 	std::sort(files.begin(), files.end());
-	std::map<std::string, std::string> scaled;
+	std::map<std::string, std::string> scaled[5];
 	for (auto const & file : files) {
 		if (int scale = Scaled_Suffix(file)) {
-			if (scale == RA2_HiDPI_Scale) scaled[Lower(file.substr(0, file.size() - 7))] = path + "/" + file;
+			scaled[scale][Lower(file.substr(0, file.size() - 7))] = path + "/" + file;
 			continue;
 		}
 		if (file == "_unnamed") {
@@ -1012,8 +1017,10 @@ Archive * Scan(std::string const & path, std::string const & name, std::vector<N
 	}
 	for (Node & node : archive->Nodes) {
 		if (node.Type != Node::MEMORY || node.Convert != "image") continue;
-		auto found = scaled.find(Lower(node.Name));
-		if (found != scaled.end()) node.Scaled = found->second;
+		for (int scale = 2; scale <= 4; scale++) {
+			auto found = scaled[scale].find(Lower(node.Name));
+			if (found != scaled[scale].end()) node.Scaled[scale] = found->second;
+		}
 	}
 	return archive;
 }
@@ -1225,7 +1232,7 @@ extern "C" bool RA2_Assets_Load(char const * folder)
 			fclose(out);
 		}
 	}
-	if (ScaledCount > 0) fprintf(stderr, "[assets] %zu files have art drawn at %dx\n", ScaledCount, RA2_HiDPI_Scale);
+	if (ScaledCount > 0) fprintf(stderr, "[assets] %zu pre-scaled pictures loaded\n", ScaledCount);
 	fprintf(stderr, "[assets] serving %zu archives (%zu files, %zu rebuilt from PNG or text) from %s in %.1f s\n",
 		Top.size(), files, jobs.size() - failed, folder,
 		std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());

@@ -1548,6 +1548,9 @@ void IsometricTileTypeClass::Draw_Tile(LightConvertClass * drawer, int subtile, 
 					IsoDrawData.RowStartCol = (unsigned char *)&_iso_start_cols[table_off];
 					IsoDrawData.RowRunLength = (unsigned char *)&_iso_run_lengths[MAX(0, right_clip)][table_off];
 					IsoDrawData.SurfacePitch = surface.Stride();
+#ifdef RA2_SDL
+					RA2_HiDPI_Lock_Hint(surface, Rect(lock_x, lock_y, MAX((int)IsoDrawData.SpanWidth, (int)ISO_DRAW_WIDTH), IsoDrawData.SpanHeight));
+#endif
 					IsoDrawData.DestPtr = (unsigned short *)surface.Lock(Point2D(lock_x, lock_y));
 					if (IsoDrawData.DestPtr == NULL) {
 						skip_extra = true;
@@ -1978,6 +1981,9 @@ void IsometricTileTypeClass::Draw_Tile(LightConvertClass * drawer, int subtile, 
 							IsoDrawData.AlphaPtr = (unsigned short *)AlphaBuffer->Get_Buffer_Offset(Point2D(lock_x, lock_y - TacticalRect.Y));
 							IsoDrawData.AlphaWidth = AlphaBuffer->Get_Buffer_Width() - IsoDrawData.SpanWidth;
 
+#ifdef RA2_SDL
+							RA2_HiDPI_Lock_Hint(surface, Rect(lock_x, lock_y, IsoDrawData.SpanWidth, IsoDrawData.SpanHeight));
+#endif
 							IsoDrawData.DestPtr = (unsigned short *)surface.Lock(Point2D(lock_x, lock_y));
 							if (IsoDrawData.DestPtr != NULL) {
 								IsoDrawData.SrcPixel = (unsigned char const *)record + record->ExtraOffset + IsoDrawData.ClipLeft;

@@ -31,6 +31,9 @@
 
 #include "dialog_templates.inc"
 
+void RA2_Zoom_Suspend(void);
+void RA2_Zoom_Resume(void);
+
 void ODInitMasks(void);
 void ODCacheImages(void);
 
@@ -391,6 +394,8 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 	LastKey(0)
 {
 	if (SDL_getenv("RA2_TRACE_MENU") != NULL) fprintf(stderr, "[menu] dialog %d%s\n", resource, Template == NULL ? " (no template)" : "");
+	// A dialog lays itself out for the screen, so a zoomed-out battlefield returns to its size first.
+	RA2_Zoom_Suspend();
 	static bool images_cached = false;
 	OwnerDraw::Initialize();
 	if (!images_cached) {
@@ -488,6 +493,7 @@ RA2MenuDialog::~RA2MenuDialog(void)
 	Controls.clear();
 	delete Behind;
 	Keyboard->Clear();
+	RA2_Zoom_Resume();
 }
 
 // In game, a shell dialog's right column moves onto the sidebar: buttons snap to the side-button

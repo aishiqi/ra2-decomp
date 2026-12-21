@@ -3342,7 +3342,12 @@ void __fastcall Layout_Sidebar_Art(int width, int height)
 	h += DAT_00B0FC48->Height * DAT_00B0FADC;
 	DAT_00B0FC4C->Y = h;
 	DAT_00B0FC50->Y = DAT_00B0FC4C->Height + h;
+#ifdef RA2_SDL
+	int RA2_Zoom_Canvas_Bottom(int height);
+	int bottom = RA2_Zoom_Canvas_Bottom(height) - 0x20;
+#else
 	int bottom = height - 0x20;
+#endif
 	int bar = FUN_0072AD90().Width;
 	DAT_00B0FC58 = new Rect(0, bottom, bar, 0x20);
 	w = DAT_00B0FA3C->Width;

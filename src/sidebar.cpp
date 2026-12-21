@@ -333,7 +333,12 @@ void SidebarClass::FUN_006A5130(bool full)
 			SidebarRect.X = TacticalRect.X + TacticalRect.Width;
 			SidebarRect.Y = 158;
 			SidebarRect.Width = SidebarWidth;
+#ifdef RA2_SDL
+			int RA2_Zoom_Screen_Bottom(int bottom);
+			SidebarRect.Height = RA2_Zoom_Screen_Bottom(TacticalRect.Y + TacticalRect.Height + DAT_007F5BFC) - 158;
+#else
 			SidebarRect.Height = TacticalRect.Y + TacticalRect.Height + DAT_007F5BFC - 158;
+#endif
 		}
 	} else {
 		Rect bounds = FUN_0072AD90();

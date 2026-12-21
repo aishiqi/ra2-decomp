@@ -8,6 +8,7 @@
 #include <dispatch/dispatch.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include <unistd.h>
 
 #include "sdl_gpu.h"
@@ -33,15 +34,32 @@ id<MTLBuffer> SharedBuffer = nil;
 id<MTLTexture> SharedTexture = nil;
 int SharedWidth = 0, SharedHeight = 0;
 
+// A quad's corners in clip space and texture coordinates; how its texels are filtered.
+struct Quad_Corners { float Dst[4]; float Src[4]; };
+struct Quad_Filter { float Size[2]; float Footprint[2]; int Average; int Pad[3]; };
+
+// Shrinking averages every texel under an output pixel, so whole fractions such as 1/2 and 1/3
+// are exact box filters; otherwise the sampler filters.
 char const Shader[] =
 	"#include <metal_stdlib>\n"
 	"using namespace metal;\n"
 	"struct V { float4 pos [[position]]; float2 uv; };\n"
-	"vertex V cover(uint id [[vertex_id]]) {\n"
+	"struct Q { float4 dst; float4 src; };\n"
+	"struct F { float2 size; float2 foot; int average; int pad[3]; };\n"
+	"vertex V cover(uint id [[vertex_id]], constant Q & q [[buffer(0)]]) {\n"
 	"  float2 p = float2((id & 1) ? 1.0 : 0.0, (id & 2) ? 1.0 : 0.0);\n"
-	"  V v; v.pos = float4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0); v.uv = p; return v;\n"
+	"  V v; v.pos = float4(mix(q.dst.x, q.dst.z, p.x), mix(q.dst.y, q.dst.w, p.y), 0.0, 1.0);\n"
+	"  v.uv = mix(q.src.xy, q.src.zw, p); return v;\n"
 	"}\n"
-	"fragment float4 shade(V in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) {\n"
+	"fragment float4 shade(V in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], constant F & f [[buffer(0)]]) {\n"
+	"  if (f.average != 0) {\n"
+	"    int nx = clamp(int(ceil(f.foot.x - 0.01)), 1, 8), ny = clamp(int(ceil(f.foot.y - 0.01)), 1, 8);\n"
+	"    float2 step = f.foot / float2(nx, ny);\n"
+	"    float2 start = in.uv * f.size - f.foot * 0.5 + step * 0.5;\n"
+	"    float3 sum = float3(0.0);\n"
+	"    for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) sum += t.sample(s, (start + float2(i, j) * step) / f.size).rgb;\n"
+	"    return float4(sum / float(nx * ny), 1.0);\n"
+	"  }\n"
 	"  return float4(t.sample(s, in.uv).rgb, 1.0);\n"
 	"}\n";
 
@@ -166,7 +184,7 @@ void RA2_Gpu_Forget_Primary(void)
 	SharedTexture = nil;
 }
 
-bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int rows, int width, int height, bool nearest)
+bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int rows, int width, int height, RA2_Gpu_Quad const * quads, int count, bool nearest)
 {
 	if (Failed || renderer == NULL || pixels == NULL || width <= 0 || height <= 0) return false;
 	@autoreleasepool {
@@ -197,14 +215,32 @@ bool RA2_Gpu_Draw(SDL_Renderer * renderer, void const * pixels, int pitch, int r
 			texture = Textures[index];
 		}
 
-		MTLViewport viewport = { view.x * sx, view.y * sy, view.w * sx, view.h * sy, 0.0, 1.0 };
+		if (output_w <= 0 || output_h <= 0) return true;
+		MTLViewport viewport = { 0.0, 0.0, (double)output_w, (double)output_h, 0.0, 1.0 };
 		MTLScissorRect scissor = { 0, 0, (NSUInteger)output_w, (NSUInteger)output_h };
 		[encoder setRenderPipelineState:Pipeline];
 		[encoder setViewport:viewport];
 		[encoder setScissorRect:scissor];
 		[encoder setFragmentTexture:texture atIndex:0];
-		[encoder setFragmentSamplerState:(nearest ? Nearest : Linear) atIndex:0];
-		[encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+		for (int i = 0; i < count; i++) {
+			RA2_Gpu_Quad const & q = quads[i];
+			if (q.SrcW <= 0 || q.SrcH <= 0 || q.DstW <= 0 || q.DstH <= 0) continue;
+			float x0 = (view.x + q.DstX) * sx, y0 = (view.y + q.DstY) * sy;
+			float x1 = (view.x + q.DstX + q.DstW) * sx, y1 = (view.y + q.DstY + q.DstH) * sy;
+			Quad_Corners corners = {
+				{ x0 / output_w * 2.0f - 1.0f, 1.0f - y0 / output_h * 2.0f, x1 / output_w * 2.0f - 1.0f, 1.0f - y1 / output_h * 2.0f },
+				{ q.SrcX / width, q.SrcY / height, (q.SrcX + q.SrcW) / width, (q.SrcY + q.SrcH) / height },
+			};
+			// Output pixels per texel decide the filter: the battlefield at a whole ratio stays sharp.
+			float ratio = fminf((x1 - x0) / q.SrcW, (y1 - y0) / q.SrcH);
+			bool whole = fabsf(ratio - roundf(ratio)) < 0.01f;
+			Quad_Filter filter = { { (float)width, (float)height }, { q.SrcW / (x1 - x0), q.SrcH / (y1 - y0) }, ratio < 0.995f ? 1 : 0, { 0, 0, 0 } };
+			bool sharp = filter.Average != 0 || (q.Scaled ? whole : nearest);
+			[encoder setVertexBytes:&corners length:sizeof(corners) atIndex:0];
+			[encoder setFragmentBytes:&filter length:sizeof(filter) atIndex:0];
+			[encoder setFragmentSamplerState:(sharp ? Nearest : Linear) atIndex:0];
+			[encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+		}
 	}
 	return true;
 }

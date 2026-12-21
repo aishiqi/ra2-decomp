@@ -195,6 +195,19 @@ void CCToolTip::Draw(ToolTipText const * text)
 		bounds.Bottom = bounds.Top + height;
 		int color = DSurface::Build_Hicolor_Pixel(DAT_00B0FA1C);
 		drawrect.Set(bounds.Left, bounds.Top, width, height);
+#ifdef RA2_SDL
+		Surface * RA2_Zoom_Tooltip_Surface(Rect const & where);
+		Surface * own = surface == CompositeSurface ? RA2_Zoom_Tooltip_Surface(drawrect) : NULL;
+		if (own != NULL) {
+			surface = own;
+			bounds.Left -= drawrect.X;
+			bounds.Right -= drawrect.X;
+			bounds.Top -= drawrect.Y;
+			bounds.Bottom -= drawrect.Y;
+			drawrect.X = 0;
+			drawrect.Y = 0;
+		}
+#endif
 		surface->Fill_Rect(drawrect, TBLACK);
 		surface->Draw_Rect(drawrect, color);
 		font->SetClipMode(true);

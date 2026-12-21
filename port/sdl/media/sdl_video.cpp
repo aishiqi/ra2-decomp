@@ -3,9 +3,11 @@
 // keyboard and mouse state, on SDL2.
 
 #include "ra2_sdl.h"
+#include <math.h>
 #include <stdio.h>
 #include "media/sdl_media.h"
 #include "media/sdl_gpu.h"
+#include "media/sdl_zoom.h"
 #include <string.h>
 #include <deque>
 #ifdef __APPLE__
@@ -22,6 +24,7 @@ void RA2_Replay_Draw_Overlay(SDL_Renderer * renderer, int mouse_x, int mouse_y);
 void RA2_Draw_Corner_Text(SDL_Renderer * renderer, char const * text, int right, int y, int scale);
 
 extern int RA2_HiDPI_Scale;
+extern int RA2_HiDPI_Base_Scale;
 extern float RA2_Window_Scale;
 extern bool RA2_Native_Fullscreen;
 extern int RA2_Fullscreen_Scaling;
@@ -56,6 +59,7 @@ SDL_Renderer * Renderer = NULL;
 SDL_Texture * Texture = NULL;
 int TextureWidth = 0;
 int TextureHeight = 0;
+int TextureScale = 0;
 bool Windowed = true;
 
 // With RA2_INPUT_SCRIPT set, input comes only from that file; the real mouse is ignored.
@@ -64,13 +68,20 @@ int ScriptX = 0;
 int ScriptY = 0;
 Uint32 ScriptButtons = 0;
 
+// The screen in game pixels, and the game's own surfaces, which are larger while zoomed out.
 int ModeWidth = 800;
 int ModeHeight = 600;
+int GameWidth = 800;
+int GameHeight = 600;
+int LayoutWidth = 0;
+int LayoutHeight = 0;
 
 void * volatile PrimaryPixels = NULL;
 int PrimaryWidth = 0;
 int PrimaryHeight = 0;
 int PrimaryPitch = 0;
+// Pixels per game pixel in the primary on each axis.
+int PrimaryScale = 1;
 SDL_atomic_t Dirty;
 Uint32 LastPresent = 0;
 
@@ -101,8 +112,8 @@ void Socket_Notify(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 	RA2_Post_Message(window, message, wparam, lparam);
 }
 
-// The last cursor position seen inside the window, which the game keeps seeing while the
-// pointer is outside it; the centre of the screen until the pointer first enters.
+// The last cursor position seen inside the window, in screen pixels, which the game keeps seeing
+// while the pointer is outside it; the centre of the screen until the pointer first enters.
 static int LastMouseX = -1;
 static int LastMouseY = -1;
 
@@ -142,11 +153,17 @@ void Window_To_Logical(int wx, int wy, int * x, int * y)
 	*y = wy;
 }
 
-// Mouse events arrive already in game coordinates, since the renderer has a logical size.
+// Mouse events arrive already in screen pixels, since the renderer has a logical size.
 static void Event_To_Logical(int ex, int ey, int * x, int * y)
 {
 	*x = ex < 0 ? 0 : (ex >= ModeWidth ? ModeWidth - 1 : ex);
 	*y = ey < 0 ? 0 : (ey >= ModeHeight ? ModeHeight - 1 : ey);
+}
+
+// A screen point as the game sees it on its own surfaces.
+static void To_Game(int sx, int sy, int * x, int * y)
+{
+	RA2_Zoom_Screen_To_Canvas(sx, sy, x, y);
 }
 
 static bool Event_In_Window(int ex, int ey)
@@ -374,6 +391,7 @@ void Post_Mouse_Button(SDL_MouseButtonEvent const & button, bool down)
 	}
 	int x, y;
 	Event_To_Logical(button.x, button.y, &x, &y);
+	To_Game(x, y, &x, &y);
 	RA2_Post_Message(&MainWindowObject, message, Mouse_Key_Flags(), MAKELONG(x, y));
 }
 
@@ -413,6 +431,7 @@ void Translate_Event(SDL_Event const & event)
 			} else {
 				Remembered_Mouse(&x, &y);
 			}
+			To_Game(x, y, &x, &y);
 			RA2_Post_Message(&MainWindowObject, WM_MOUSEMOVE, Mouse_Key_Flags(), MAKELONG(x, y));
 			break;
 		}
@@ -421,19 +440,33 @@ void Translate_Event(SDL_Event const & event)
 			if (ScriptActive) break;
 			int x, y;
 			Event_To_Logical(event.button.x, event.button.y, &x, &y);
+			if (event.button.button == SDL_BUTTON_LEFT && RA2_Zoom_Click(x, y, true)) break;
+			To_Game(x, y, &x, &y);
 			if (event.button.button == SDL_BUTTON_LEFT && RA2_Replay_Click(x, y)) break;
 			Post_Mouse_Button(event.button, true);
 		}
 			break;
 
-		case SDL_MOUSEBUTTONUP:
+		case SDL_MOUSEBUTTONUP: {
 			if (ScriptActive) break;
+			int x, y;
+			Event_To_Logical(event.button.x, event.button.y, &x, &y);
+			if (event.button.button == SDL_BUTTON_LEFT && RA2_Zoom_Click(x, y, false)) break;
 			Post_Mouse_Button(event.button, false);
+		}
 			break;
 
 		case SDL_MOUSEWHEEL: {
 			int delta = event.wheel.y;
 			if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) delta = -delta;
+			// Command and the wheel zoom the battlefield instead of reaching the game.
+			if (SDL_GetModState() & KMOD_GUI) {
+				float steps = event.wheel.preciseY;
+				if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) steps = -steps;
+				int sx, sy;
+				Remembered_Mouse(&sx, &sy);
+				if (RA2_Zoom_Wheel(steps, sx, sy)) break;
+			}
 			if (delta != 0) {
 				POINT pt;
 				RA2_Get_Cursor_Pos(&pt);
@@ -503,7 +536,7 @@ void Apply_Layout(int width, int height)
 	if (Fullscreen_Pixel()) {
 		int output_w = 0, output_h = 0;
 		SDL_GetRendererOutputSize(Renderer, &output_w, &output_h);
-		int scale = RA2_HiDPI_Scale;
+		int scale = RA2_HiDPI_Base_Scale;
 		int logical_w = output_w / scale, logical_h = output_h / scale;
 		if (logical_w <= 0 || logical_h <= 0) { logical_w = width; logical_h = height; }
 		int current_w = 0, current_h = 0;
@@ -534,6 +567,8 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 	}
 	if (width > 0 && height > 0) {
 		ModeWidth = width;
+		GameWidth = width;
+		GameHeight = height;
 		ModeHeight = height;
 	}
 	Windowed = windowed;
@@ -629,8 +664,8 @@ void RA2_Window_Client_Rect(RECT * rect)
 {
 	rect->left = 0;
 	rect->top = 0;
-	rect->right = ModeWidth;
-	rect->bottom = ModeHeight;
+	rect->right = GameWidth;
+	rect->bottom = GameHeight;
 }
 
 void RA2_Window_Raise(void)
@@ -691,8 +726,12 @@ bool RA2_Video_Set_Mode(int width, int height, int bits_per_pixel)
 {
 	if (width <= 0 || height <= 0) return false;
 	if (bits_per_pixel != 8 && bits_per_pixel != 16) return false;
+	// The zoom's own mode changes keep the window and layout as the screen has them.
+	if (RA2_Zoom_Changing_Mode()) return true;
 	ModeWidth = width;
 	ModeHeight = height;
+	GameWidth = width;
+	GameHeight = height;
 	if (Window != NULL) {
 		if (Windowed) { int w, h; Window_Size(width, height, &w, &h); SDL_SetWindowSize(Window, w, h); }
 		Apply_Layout(width, height);
@@ -713,8 +752,14 @@ void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch)
 	PrimaryHeight = height;
 	PrimaryPitch = pitch;
 	if (width > 0 && height > 0) {
-		ModeWidth = width / RA2_HiDPI_Scale;
-		ModeHeight = height / RA2_HiDPI_Scale;
+		PrimaryScale = RA2_HiDPI_Scale;
+		GameWidth = width / PrimaryScale;
+		GameHeight = height / PrimaryScale;
+		RA2_Zoom_Primary(GameWidth, GameHeight);
+		if (!RA2_Zoom_Active()) {
+			ModeWidth = GameWidth;
+			ModeHeight = GameHeight;
+		}
 	}
 	SDL_AtomicSet(&Dirty, 1);
 }
@@ -791,6 +836,7 @@ static bool Present_Due(void)
 void RA2_Video_Game_Frame(void)
 {
 	Game_Frames++;
+	RA2_Zoom_Frame_Drawn();
 	LastGameFrame = SDL_GetTicks();
 	if (LastGameFrame == 0) LastGameFrame = 1;
 	if (!On_Main_Thread() || Pumping) return;
@@ -867,33 +913,63 @@ void RA2_Video_Present(void)
 	void * pixels = PrimaryPixels;
 	if (pixels != NULL && PrimaryWidth > 0 && PrimaryHeight > 0) {
 		// A windowed game keeps its first primary and draws only the visible mode's top-left part;
-		// the primary holds RA2_HiDPI_Scale pixels per game pixel on each axis.
-		int scale = RA2_HiDPI_Scale;
+		// the primary holds PrimaryScale pixels per game pixel on each axis.
+		int scale = PrimaryScale;
 		int game_width = PrimaryWidth / scale;
 		int game_height = PrimaryHeight / scale;
 		int width = (VideoModeWidth > 0 && VideoModeWidth < game_width) ? VideoModeWidth : game_width;
 		int height = (VideoModeHeight > 0 && VideoModeHeight < game_height) ? VideoModeHeight : game_height;
-		if ((Texture == NULL && !Use_Gpu) || TextureWidth != width || TextureHeight != height) {
+		// While zoomed the screen keeps its size and shows parts of the game's larger surfaces.
+		bool zoomed = RA2_Zoom_Active();
+		int shown_width = zoomed ? RA2_Zoom_Screen_Width() : width;
+		int shown_height = zoomed ? RA2_Zoom_Screen_Height() : height;
+		if ((Texture == NULL && !Use_Gpu) || TextureWidth != width || TextureHeight != height || TextureScale != scale) {
 			if (Texture != NULL) SDL_DestroyTexture(Texture);
 			Texture = NULL;
 			if (!Use_Gpu) Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
 			if (Texture != NULL && Fullscreen_Pixel()) SDL_SetTextureScaleMode(Texture, SDL_ScaleModeNearest);
 			TextureWidth = width;
 			TextureHeight = height;
-			Apply_Layout(width, height);
+			TextureScale = scale;
+		}
+		if (LayoutWidth != shown_width || LayoutHeight != shown_height) {
+			LayoutWidth = shown_width;
+			LayoutHeight = shown_height;
+			Apply_Layout(shown_width, shown_height);
 			if (Windowed && Window != NULL) {
-				{ int w, h; Window_Size(width, height, &w, &h); SDL_SetWindowSize(Window, w, h); }
-				SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+				int w, h;
+				Window_Size(shown_width, shown_height, &w, &h);
+				int current_w = 0, current_h = 0;
+				SDL_GetWindowSize(Window, &current_w, &current_h);
+				if (current_w != w || current_h != h) {
+					SDL_SetWindowSize(Window, w, h);
+					SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+				}
 			}
-			ModeWidth = width;
-			ModeHeight = height;
+			ModeWidth = shown_width;
+			ModeHeight = shown_height;
 			Update_Confinement();
 		}
-		if (Fullscreen_Pixel()) Apply_Layout(width, height);
+		if (Fullscreen_Pixel()) Apply_Layout(shown_width, shown_height);
+
+		RA2_Zoom_Region regions[4];
+		int count = 0;
+		if (zoomed) count = RA2_Zoom_Regions(regions, 4);
+		if (count == 0) {
+			RA2_Zoom_Region whole = { 0, 0, (float)width, (float)height, 0, 0, (float)width, (float)height, false };
+			regions[count++] = whole;
+		}
 		bool drawn = false;
 		if (Use_Gpu) {
+			RA2_Gpu_Quad quads[4];
+			for (int i = 0; i < count; i++) {
+				RA2_Zoom_Region const & r = regions[i];
+				RA2_Gpu_Quad q = { r.CanvasX * scale, r.CanvasY * scale, r.CanvasW * scale, r.CanvasH * scale,
+					r.ScreenX, r.ScreenY, r.ScreenW, r.ScreenH, r.Scaled };
+				quads[i] = q;
+			}
 			bool nearest = Windowed ? RA2_Window_Scale != 1.0f : RA2_Fullscreen_Scaling == FULLSCREEN_PIXEL;
-			drawn = RA2_Gpu_Draw(Renderer, pixels, PrimaryPitch, PrimaryHeight, width * scale, height * scale, nearest);
+			drawn = RA2_Gpu_Draw(Renderer, pixels, PrimaryPitch, PrimaryHeight, width * scale, height * scale, quads, count, nearest);
 			if (!drawn) Use_Gpu = false;
 		}
 		if (!drawn && Texture == NULL) {
@@ -907,14 +983,32 @@ void RA2_Video_Present(void)
 				Convert_Primary(pixels, PrimaryPitch, texels, texel_pitch, width * scale, height * scale);
 				SDL_UnlockTexture(Texture);
 			}
-			SDL_RenderCopy(Renderer, Texture, NULL, NULL);
+			for (int i = 0; i < count; i++) {
+				RA2_Zoom_Region const & r = regions[i];
+				SDL_Rect src = { (int)lroundf(r.CanvasX * scale), (int)lroundf(r.CanvasY * scale), (int)lroundf(r.CanvasW * scale), (int)lroundf(r.CanvasH * scale) };
+				SDL_FRect dst = { r.ScreenX, r.ScreenY, r.ScreenW, r.ScreenH };
+				SDL_RenderCopyF(Renderer, Texture, &src, &dst);
+			}
 			drawn = true;
 		}
 		if (drawn) {
-			RA2_Replay_Draw_Overlay(Renderer, ScriptActive ? ScriptX : LastMouseX, ScriptActive ? ScriptY : LastMouseY);
+			int mouse_x = ScriptActive ? ScriptX : LastMouseX, mouse_y = ScriptActive ? ScriptY : LastMouseY;
+			// The replay buttons are laid out on the game's surfaces; the command bar moves with the zoom.
+			int game_x, game_y;
+			To_Game(mouse_x, mouse_y, &game_x, &game_y);
+			int shift = RA2_Zoom_Command_Bar_Shift();
+			SDL_Rect view;
+			SDL_RenderGetViewport(Renderer, &view);
+			if (shift != 0) {
+				SDL_Rect moved = { view.x, view.y - shift, view.w, view.h + shift };
+				SDL_RenderSetViewport(Renderer, &moved);
+			}
+			RA2_Replay_Draw_Overlay(Renderer, game_x, game_y);
+			if (shift != 0) SDL_RenderSetViewport(Renderer, &view);
+			RA2_Zoom_Draw_Overlay(Renderer, mouse_x, mouse_y);
 			char fps[16];
 			snprintf(fps, sizeof(fps), "%d", Shown_Fps);
-			RA2_Draw_Corner_Text(Renderer, fps, width - 4, 4, 2);
+			RA2_Draw_Corner_Text(Renderer, fps, shown_width - 4, 4, 2);
 		}
 		Dump_Frame(pixels);
 	}
@@ -1083,14 +1177,15 @@ short RA2_Get_Key_State(int vk)
 
 bool RA2_Get_Cursor_Pos(POINT * point)
 {
+	int x, y;
 	if (ScriptActive) {
-		point->x = ScriptX;
-		point->y = ScriptY;
+		To_Game(ScriptX, ScriptY, &x, &y);
+		point->x = x;
+		point->y = y;
 		return true;
 	}
 	int wx = 0, wy = 0;
 	SDL_GetMouseState(&wx, &wy);
-	int x, y;
 	if (Pointer_In_Window(wx, wy)) {
 		Window_To_Logical(wx, wy, &x, &y);
 		LastMouseX = x;
@@ -1098,6 +1193,7 @@ bool RA2_Get_Cursor_Pos(POINT * point)
 	} else {
 		Remembered_Mouse(&x, &y);
 	}
+	To_Game(x, y, &x, &y);
 	point->x = x;
 	point->y = y;
 	return true;
@@ -1105,6 +1201,7 @@ bool RA2_Get_Cursor_Pos(POINT * point)
 
 void RA2_Set_Cursor_Pos(int x, int y)
 {
+	RA2_Zoom_Canvas_To_Screen(x, y, &x, &y);
 	if (ScriptActive) {
 		ScriptX = x;
 		ScriptY = y;
@@ -1126,9 +1223,16 @@ void RA2_Confine_Cursor(RECT const * rect)
 		MouseConfined = false;
 	} else {
 		int x0 = rect->left, y0 = rect->top, x1 = rect->right, y1 = rect->bottom;
+		if (x1 > x0 && y1 > y0) {
+			RA2_Zoom_Canvas_To_Screen(x0, y0, &x0, &y0);
+			RA2_Zoom_Canvas_To_Screen(x1 - 1, y1 - 1, &x1, &y1);
+			x1++;
+			y1++;
+		}
+		int lx0 = x0, ly0 = y0, lx1 = x1, ly1 = y1;
 		if (Renderer != NULL) {
-			SDL_RenderLogicalToWindow(Renderer, (float)rect->left, (float)rect->top, &x0, &y0);
-			SDL_RenderLogicalToWindow(Renderer, (float)rect->right, (float)rect->bottom, &x1, &y1);
+			SDL_RenderLogicalToWindow(Renderer, (float)lx0, (float)ly0, &x0, &y0);
+			SDL_RenderLogicalToWindow(Renderer, (float)lx1, (float)ly1, &x1, &y1);
 		}
 		ConfineRect.x = x0;
 		ConfineRect.y = y0;
@@ -1290,11 +1394,14 @@ int RA2_Message_Box_Wide(HWND window, wchar_t const * text, wchar_t const * capt
 }
 
 // Runs commands appended to the RA2_INPUT_SCRIPT file (wait, move, down, up, rdown, rup, click,
-// rclick, drag, key, keyup, dump, surface, quit); coordinates are game pixels.
+// rclick, drag, key, keyup, zoom, dump, surface, quit); coordinates are screen pixels.
 static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
 {
 	ScriptX = x;
 	ScriptY = y;
+	if (message == WM_LBUTTONDOWN && RA2_Zoom_Click(x, y, true)) return;
+	if (message == WM_LBUTTONUP && RA2_Zoom_Click(x, y, false)) return;
+	To_Game(x, y, &x, &y);
 	if (message == WM_LBUTTONDOWN && RA2_Replay_Click(x, y)) return;
 	if (button != 0) {
 		if (down) ScriptButtons |= button;
@@ -1399,6 +1506,8 @@ static void Run_Input_Script(void)
 			queue.push_front("wait 60");
 		} else if (strcmp(verb, "keyup") == 0) {
 			Script_Key(text, false);
+		} else if (strcmp(verb, "zoom") == 0) {
+			RA2_Zoom_Command(text);
 		} else if (strcmp(verb, "dump") == 0) {
 			snprintf(dump_path, sizeof(dump_path), "%s", text);
 			DumpRequest = dump_path;

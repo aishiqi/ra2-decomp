@@ -134,6 +134,9 @@ class DSurface : public XSurface
 		Rect ProxyPending[8];
 		int ProxyPendingCount;
 		bool ProxyLent;
+		// Where the proxy handed out last may have been written, and the bound promised for the next Lock().
+		Rect ProxyLentArea;
+		Rect ProxyHint;
 #endif
 
 	public:

@@ -804,6 +804,11 @@ bool Change_Display_Mode(int width, int height)
 	}
 
 	Map.Set_View_Dimensions(temp);
+#ifdef RA2_SDL
+	// A battle has freed the menu art the layout reads; the zoom's mode changes leave it alone.
+	bool RA2_Zoom_Changing_Mode(void);
+	if (!RA2_Zoom_Changing_Mode())
+#endif
 	Relayout_Interface_Art(VideoModeWidth, VideoModeHeight);
 	Map.Init_IO();
 	Map.Activate(1);

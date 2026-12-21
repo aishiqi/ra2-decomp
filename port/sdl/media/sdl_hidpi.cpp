@@ -35,13 +35,16 @@
 void RA2_Video_Mark_Dirty(void);
 
 int RA2_HiDPI_Scale = 1;
+int RA2_HiDPI_Base_Scale = 1;
 float RA2_Window_Scale = 1.0f;
+float RA2_Wheel_Zoom_Factor = 1.0f;
 bool RA2_Native_Fullscreen = false;
 int RA2_Fullscreen_Scaling = RA2_FULLSCREEN_FIT;
 static bool ScaleFromCommandLine = false;
 static bool WindowScaleFromCommandLine = false;
 static bool NativeFromCommandLine = false;
 static bool ScalingFromCommandLine = false;
+static bool WheelFromCommandLine = false;
 static bool LaunchWindowed = false;
 
 static int Clamp_Scale(int scale)
@@ -52,6 +55,11 @@ static int Clamp_Scale(int scale)
 static float Clamp_Window_Scale(float scale)
 {
 	return(scale < 0.5f ? 0.5f : (scale > 4.0f ? 4.0f : scale));
+}
+
+static float Clamp_Wheel_Factor(float factor)
+{
+	return(!(factor >= 0.01f) ? 0.01f : (factor > 100.0f ? 100.0f : factor));
 }
 
 static bool Parse_Yes(char const * value)
@@ -71,6 +79,13 @@ bool RA2_HiDPI_Argument(char const * arg)
 	static char const prefix[] = "--high_dpi_scale=";
 	static char const window[] = "--window_scale=";
 	static char const scaling[] = "--fullscreen_scaling=";
+	static char const wheel[] = "--wheel_zoom_factor=";
+	static char const wheel_short[] = "--wheelzoomfactor=";
+	if (strncmp(arg, wheel, sizeof(wheel) - 1) == 0 || strncmp(arg, wheel_short, sizeof(wheel_short) - 1) == 0) {
+		RA2_Wheel_Zoom_Factor = Clamp_Wheel_Factor((float)atof(strchr(arg, '=') + 1));
+		WheelFromCommandLine = true;
+		return true;
+	}
 	if (strcasecmp(arg, "-win") == 0) {
 		LaunchWindowed = true;
 		return false;
@@ -166,6 +181,8 @@ void RA2_HiDPI_Configure(void)
 			} else if (video && value != NULL && strncasecmp(text, "HighDpiScale", 12) == 0) {
 				if (!ScaleFromCommandLine) RA2_HiDPI_Scale = Clamp_Scale(atoi(value + 1));
 				scale_given = true;
+			} else if (video && value != NULL && strncasecmp(text, "WheelZoomFactor", 15) == 0) {
+				if (!WheelFromCommandLine) RA2_Wheel_Zoom_Factor = Clamp_Wheel_Factor((float)atof(value + 1));
 			} else if (video && value != NULL && strncasecmp(text, "WindowScale", 11) == 0) {
 				if (!WindowScaleFromCommandLine) RA2_Window_Scale = Clamp_Window_Scale((float)atof(value + 1));
 			} else if (video && value != NULL && strncasecmp(text, "NativeFullscreen", 16) == 0) {
@@ -200,7 +217,9 @@ void RA2_HiDPI_Configure(void)
 		RA2_HiDPI_Scale = Clamp_Scale((int)ceil(zoom * density - 0.05));
 		fprintf(stderr, "[hidpi] %.2fx zoom on a %gx display picks %dx\n", zoom, density, RA2_HiDPI_Scale);
 	}
+	RA2_HiDPI_Base_Scale = RA2_HiDPI_Scale;
 	if (RA2_HiDPI_Scale > 1) fprintf(stderr, "[hidpi] drawing at %dx\n", RA2_HiDPI_Scale);
+	if (RA2_Wheel_Zoom_Factor != 1.0f) fprintf(stderr, "[zoom] each wheel step zooms %gx as far as usual\n", RA2_Wheel_Zoom_Factor);
 	if (RA2_Window_Scale != 1.0f && LaunchWindowed) fprintf(stderr, "[hidpi] window at %gx the game size\n", RA2_Window_Scale);
 	if (!LaunchWindowed) {
 		fprintf(stderr, "[video] fullscreen%s, %s\n", RA2_Native_Fullscreen ? " in the display's native mode" : "",
@@ -283,6 +302,8 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 	surface->ProxyStale = Rect(0, 0, 0, 0);
 	surface->ProxyPendingCount = 0;
 	surface->ProxyLent = false;
+	surface->ProxyLentArea = Rect(0, 0, 0, 0);
+	surface->ProxyHint = Rect(0, 0, 0, 0);
 	if (scale > 1) {
 		surface->Pitch = width * scale * 2;
 		surface->SurfacePtr = Surface_Alloc((size_t)height * scale * surface->Pitch);
@@ -331,6 +352,21 @@ static void Sync_Proxy(DSurface & surface, Rect const & area)
 	}
 }
 
+// The area the proxy about to be handed out may be written in: the promised bound, or all of it.
+static void Lend_Area(DSurface & surface)
+{
+	Rect area = surface.ProxyHint.Is_Valid() ? Intersect(surface.ProxyHint, surface.Get_Rect()) : surface.Get_Rect();
+	surface.ProxyHint = Rect(0, 0, 0, 0);
+	surface.ProxyLentArea = surface.ProxyLent ? Union_Rect(surface.ProxyLentArea, area) : area;
+}
+
+void RA2_HiDPI_Lock_Hint(Surface & surface, Rect const & area)
+{
+	if (surface.HiScale <= 1) return;
+	DSurface & dsurface = static_cast<DSurface &>(surface);
+	dsurface.ProxyHint = area.Is_Valid() ? area : Rect(0, 0, 0, 0);
+}
+
 void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
@@ -339,6 +375,8 @@ void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 		surface->ProxyStale = Rect(0, 0, 0, 0);
 	}
 	surface->ProxyPendingCount = 0;
+	surface->ProxyLent = false;
+	Lend_Area(*surface);
 	surface->ProxyLent = true;
 	return(surface->ProxyPtr);
 }
@@ -347,14 +385,18 @@ void RA2_HiDPI_Lend_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
 	if (surface->ProxyLent) RA2_HiDPI_Close_Proxy(surface);
+	surface->ProxyLent = false;
 	for (int i = 0; i < surface->ProxyPendingCount; i++) Sync_Proxy(*surface, surface->ProxyPending[i]);
 	surface->ProxyPendingCount = 0;
+	Lend_Area(*surface);
 	surface->ProxyLent = true;
 }
 
 void RA2_HiDPI_Release_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
+	// The last unlock folds the whole proxy, whatever earlier locks promised.
+	surface->ProxyLent = false;
 	RA2_HiDPI_Close_Proxy(surface);
 	for (int i = 0; i < surface->ProxyPendingCount; i++) surface->ProxyStale = Union_Rect(surface->ProxyStale, surface->ProxyPending[i]);
 	surface->ProxyPendingCount = 0;
@@ -366,13 +408,14 @@ void RA2_HiDPI_Close_Proxy(DSurface const * csurface)
 	DSurface * surface = (DSurface *)csurface;
 	int scale = surface->HiScale;
 	int width = surface->Get_Width();
-	int height = surface->Get_Height();
-	size_t row_bytes = (size_t)width * 2;
-	for (int y = 0; y < height; y++) {
+	Rect area = surface->ProxyLent ? Intersect(surface->ProxyLentArea, surface->Get_Rect()) : surface->Get_Rect();
+	if (!area.Is_Valid()) return;
+	size_t row_bytes = (size_t)area.Width * 2;
+	for (int y = area.Y; y < area.Y + area.Height; y++) {
 		unsigned short * proxy = (unsigned short *)surface->ProxyPtr + (size_t)y * width;
 		unsigned short * mirror = (unsigned short *)surface->MirrorPtr + (size_t)y * width;
-		if (memcmp(proxy, mirror, row_bytes) == 0) continue;
-		for (int x = 0; x < width; x++) {
+		if (memcmp(proxy + area.X, mirror + area.X, row_bytes) == 0) continue;
+		for (int x = area.X; x < area.X + area.Width; x++) {
 			if (proxy[x] == mirror[x]) continue;
 			unsigned short color = proxy[x];
 			mirror[x] = color;
@@ -860,6 +903,9 @@ bool RA2_HiDPI_Bit_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddr
 	Depth_Steps steps;
 	if (DepthBuffer != NULL) steps.Bit_Start(zgrad, zdepth, dcliprect, drect);
 	Span_Map map = { dscale, gx * dscale, gx, width, width * dscale };
+	// A source kept at another scale is resampled to the destination's, nearest pixel first.
+	bool resample = sscale > 1 && sscale != dscale;
+	std::vector<unsigned short> resampled(resample ? (size_t)map.Width : 0);
 	Wide_Rows wide;
 	Local_Rows local;
 	std::vector<unsigned char> widened;
@@ -897,6 +943,10 @@ bool RA2_HiDPI_Bit_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddr
 				srow = &detail->Pixels[(size_t)((sy + y) * dscale + sub) * detail->Pitch + (size_t)sx * dscale * bpp];
 			} else if (sscale == 1) {
 				srow = &widened[0];
+			} else if (resample) {
+				unsigned short const * in = Row(Scaled(source), (sy + y) * sscale + sub * sscale / dscale) + sx * sscale;
+				for (int i = 0; i < map.Width; i++) resampled[i] = in[i * sscale / dscale];
+				srow = &resampled[0];
 			} else {
 				srow = Row(Scaled(source), (sy + y) * sscale + sub) + sx * sscale;
 			}
@@ -1088,8 +1138,8 @@ struct Scaled_Shape {
 	std::vector<Scaled_Frame> Frames;
 };
 
-static std::unordered_map<uint64_t, Scaled_Shape> ScaledShapes;
-static std::unordered_map<void const *, Scaled_Shape const *> ShapeLookup;
+static std::unordered_map<uint64_t, Scaled_Shape> ScaledShapes[5];
+static std::unordered_map<void const *, Scaled_Shape const *> ShapeLookup[5];
 
 // Identifies a shape by its header and frame table, which every copy of the file shares.
 static uint64_t Shape_Key(unsigned char const * data)
@@ -1104,9 +1154,9 @@ static uint64_t Shape_Key(unsigned char const * data)
 	return(hash);
 }
 
-void RA2_HiDPI_Register_Shape(unsigned char const * original, size_t original_size, unsigned char const * scaled, size_t scaled_size)
+void RA2_HiDPI_Register_Shape(unsigned char const * original, size_t original_size, unsigned char const * scaled, size_t scaled_size, int scale)
 {
-	if (original_size < 8 || scaled_size < 8) return;
+	if (original_size < 8 || scaled_size < 8 || scale < 2 || scale > 4) return;
 	SHPFile const * file = (SHPFile const *)scaled;
 	SHPFile const * base = (SHPFile const *)original;
 	if (file->Count != base->Count || file->Count <= 0) return;
@@ -1147,17 +1197,18 @@ void RA2_HiDPI_Register_Shape(unsigned char const * original, size_t original_si
 		}
 		if ((int)frame.RowStart.size() != header.Height) frame.Bounds = Rect(0, 0, 0, 0);
 	}
-	ScaledShapes[Shape_Key(original)] = shape;
+	ScaledShapes[scale][Shape_Key(original)] = shape;
+	ShapeLookup[scale].clear();
 }
 
-static Scaled_Shape const * Find_Scaled(SHPStruct const * shp)
+static Scaled_Shape const * Find_Scaled(SHPStruct const * shp, int scale)
 {
-	if (ScaledShapes.empty()) return(NULL);
-	auto found = ShapeLookup.find(shp);
-	if (found != ShapeLookup.end()) return(found->second);
-	auto entry = ScaledShapes.find(Shape_Key((unsigned char const *)shp));
-	Scaled_Shape const * shape = entry != ScaledShapes.end() ? &entry->second : NULL;
-	ShapeLookup[shp] = shape;
+	if (scale < 2 || scale > 4 || ScaledShapes[scale].empty()) return(NULL);
+	auto found = ShapeLookup[scale].find(shp);
+	if (found != ShapeLookup[scale].end()) return(found->second);
+	auto entry = ScaledShapes[scale].find(Shape_Key((unsigned char const *)shp));
+	Scaled_Shape const * shape = entry != ScaledShapes[scale].end() ? &entry->second : NULL;
+	ShapeLookup[scale][shp] = shape;
 	return(shape);
 }
 
@@ -1175,7 +1226,7 @@ struct Scaled_RLE_Rows : RLE_Rows {
 bool RA2_HiDPI_Draw_Shape(Surface & surface, ConvertClass & convert, ShapeSet const * shapefile, int shapenum, Point2D const & point, Rect const & window, ShapeFlags_Type flags, unsigned char const * remap, int height_offset, ZGradientType zgrad, int intensity, unsigned short tint_color, ShapeSet const * z_shapefile, int z_shapenum, Point2D z_off)
 {
 	std::lock_guard<std::recursive_mutex> guard(Blit_Lock);
-	if (surface.HiScale <= 1 || ScaledShapes.empty()) return(false);
+	if (surface.HiScale <= 1 || surface.HiScale > 4 || ScaledShapes[surface.HiScale].empty()) return(false);
 	SHPStruct * shp = (SHPStruct *)shapefile;
 	if (shp == NULL) return(false);
 	if (shp->Flags == -1) {
@@ -1184,7 +1235,7 @@ bool RA2_HiDPI_Draw_Shape(Surface & surface, ConvertClass & convert, ShapeSet co
 		shp = ref->Data;
 	}
 	if (shp == NULL) return(false);
-	Scaled_Shape const * scaled = Find_Scaled(shp);
+	Scaled_Shape const * scaled = Find_Scaled(shp, surface.HiScale);
 	if (scaled == NULL || shapenum < 0 || shapenum >= (int)scaled->Frames.size()) return(false);
 	Scaled_Frame const & frame = scaled->Frames[shapenum];
 	if (!shp->HasCompression(shapenum) || !frame.Compressed) return(false);
@@ -1261,8 +1312,8 @@ struct Scaled_Tile_Set {
 	std::unordered_map<int, Scaled_Tile> Tiles;
 };
 
-static std::unordered_map<uint64_t, Scaled_Tile_Set> ScaledTileSets;
-static std::unordered_map<void const *, Scaled_Tile_Set const *> TileSetLookup;
+static std::unordered_map<uint64_t, Scaled_Tile_Set> ScaledTileSets[5];
+static std::unordered_map<void const *, Scaled_Tile_Set const *> TileSetLookup[5];
 
 static int Tile_Cells(unsigned char const * data)
 {
@@ -1299,12 +1350,13 @@ void * RA2_HiDPI_Begin_Tiles(unsigned char const * original, size_t original_siz
 	for (int i = 0; i < cells; i++) {
 		if (offsets[i] < 0 || (size_t)offsets[i] + 52 > original_size) return(NULL);
 	}
-	Scaled_Tile_Set & set = ScaledTileSets[Tile_Set_Key(original)];
+	if (scale < 2 || scale > 4) return(NULL);
+	Scaled_Tile_Set & set = ScaledTileSets[scale][Tile_Set_Key(original)];
 	set.Scale = scale;
 	set.BlockWidth = ((int const *)original)[2];
 	set.BlockHeight = ((int const *)original)[3];
 	set.Tiles.clear();
-	TileSetLookup.clear();
+	TileSetLookup[scale].clear();
 	return(&set);
 }
 
@@ -1317,17 +1369,17 @@ void RA2_HiDPI_Add_Tile(void * handle, int offset, unsigned char const * diamond
 	if (extra != NULL) tile.Extra.assign(extra, extra + extra_size);
 }
 
-static Scaled_Tile_Set const * Find_Tile_Set(void const * data)
+static Scaled_Tile_Set const * Find_Tile_Set(void const * data, int scale)
 {
-	if (ScaledTileSets.empty() || data == NULL) return(NULL);
-	auto found = TileSetLookup.find(data);
-	if (found != TileSetLookup.end()) return(found->second);
+	if (scale < 2 || scale > 4 || ScaledTileSets[scale].empty() || data == NULL) return(NULL);
+	auto found = TileSetLookup[scale].find(data);
+	if (found != TileSetLookup[scale].end()) return(found->second);
 	Scaled_Tile_Set const * set = NULL;
 	if (Tile_Cells((unsigned char const *)data) != 0) {
-		auto entry = ScaledTileSets.find(Tile_Set_Key((unsigned char const *)data));
-		if (entry != ScaledTileSets.end() && entry->second.Scale == RA2_HiDPI_Scale) set = &entry->second;
+		auto entry = ScaledTileSets[scale].find(Tile_Set_Key((unsigned char const *)data));
+		if (entry != ScaledTileSets[scale].end()) set = &entry->second;
 	}
-	TileSetLookup[data] = set;
+	TileSetLookup[scale][data] = set;
 	return(set);
 }
 
@@ -1402,7 +1454,7 @@ void RA2_HiDPI_Draw_Tile_Detail(Surface & surface, void const * tileset, void co
 {
 	std::lock_guard<std::recursive_mutex> guard(Blit_Lock);
 	if (surface.HiScale <= 1 || surface.Bytes_Per_Pixel() != 2) return;
-	Scaled_Tile_Set const * set = Find_Tile_Set(tileset);
+	Scaled_Tile_Set const * set = Find_Tile_Set(tileset, surface.HiScale);
 	if (set == NULL) return;
 	unsigned char const * base = (unsigned char const *)tileset;
 	unsigned char const * rec = (unsigned char const *)tilerecord;
@@ -1502,7 +1554,7 @@ void RA2_HiDPI_Attach_Picture(Surface * surface, char const * name)
 	int bpp = surface->Bytes_Per_Pixel();
 	int width = surface->Get_Width() * s;
 	int height = surface->Get_Height() * s;
-	if (s != RA2_HiDPI_Scale || picture.Width != width || picture.Height < height) return;
+	if (s != RA2_HiDPI_Base_Scale || picture.Width != width || picture.Height < height) return;
 	if ((bpp == 1) != (picture.Channels == 1)) return;
 	Surface_Detail & detail = SurfaceDetails[surface];
 	detail.Scale = s;
