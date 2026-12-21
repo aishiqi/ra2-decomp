@@ -46,21 +46,39 @@ file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp"
 file(GLOB_RECURSE PORT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.cpp")
 
 if(RA2_IOS)
+  # Each upload to App Store Connect needs a higher build number.
+  set(RA2_BUILD_NUMBER "1" CACHE STRING "The iOS app's build number (CFBundleVersion)")
   add_executable(gamemd MACOSX_BUNDLE ${GAME_SOURCES} ${PORT_SOURCES})
   set_target_properties(gamemd PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/port/ios/Info.plist.in"
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.ra2decomp.gamemd"
     MACOSX_BUNDLE_BUNDLE_NAME "Yuri's Revenge"
-    MACOSX_BUNDLE_BUNDLE_VERSION "1.001"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${RA2_BUILD_NUMBER}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "1.001")
   target_compile_definitions(gamemd PRIVATE RA2_IOS=1)
+  # An Xcode archive installs only the app, so it can be uploaded to App Store Connect.
+  set_target_properties(gamemd PROPERTIES XCODE_ATTRIBUTE_SKIP_INSTALL NO XCODE_ATTRIBUTE_INSTALL_PATH "/Applications"
+    XCODE_ATTRIBUTE_GCC_GENERATE_DEBUGGING_SYMBOLS YES XCODE_ATTRIBUTE_DEBUG_INFORMATION_FORMAT "dwarf-with-dsym")
+  # The player's game folder, named by RA2_IOS_GAME_DATA, travels inside the app; without it the
+  # player copies the game into the app's Documents folder.
+  set(RA2_IOS_GAME_DATA "" CACHE PATH "The game folder to bundle into the iOS app")
+  if(RA2_IOS_GAME_DATA)
+    add_custom_command(TARGET gamemd POST_BUILD
+      COMMAND sh "${CMAKE_SOURCE_DIR}/port/ios/add_game_data.sh" "${RA2_IOS_GAME_DATA}" "$<TARGET_BUNDLE_DIR:gamemd>"
+      VERBATIM)
+  endif()
   # The app icon comes from the player's RA2MD.ico, named by RA2_GAME_ICON; without it the app has none.
   set(RA2_GAME_ICON "" CACHE FILEPATH "The game's RA2MD.ico, for the iOS app icon")
   if(RA2_GAME_ICON)
+    # Xcode signs the bundle itself after this step; other generators re-sign it here.
+    set(RA2_ICON_RESIGN codesign --force --sign - "$<TARGET_BUNDLE_DIR:gamemd>")
+    if(CMAKE_GENERATOR STREQUAL "Xcode")
+      set(RA2_ICON_RESIGN true)
+    endif()
     add_custom_command(TARGET gamemd POST_BUILD
       COMMAND python3 "${CMAKE_SOURCE_DIR}/port/ios/add_icon.py" "${RA2_GAME_ICON}" "$<TARGET_BUNDLE_DIR:gamemd>"
               "${CMAKE_OSX_SYSROOT}" "${CMAKE_OSX_DEPLOYMENT_TARGET}" "${CMAKE_CURRENT_BINARY_DIR}/icon"
-      COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:gamemd>"
+      COMMAND ${RA2_ICON_RESIGN}
       VERBATIM)
   endif()
 else()

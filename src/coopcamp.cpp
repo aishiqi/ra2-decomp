@@ -448,7 +448,11 @@ bool CoopCampaignClass::FUN_0049C0D0(void)
 	{
 	CoopCampEntry * entry = &DAT_0089F518.Entries[campaign];
 	ItemCount = entry->MapCount;
+#ifdef RA2_SDL
+	Items = (void **)operator new(entry->MapCount * sizeof(void *));
+#else
 	Items = (void **)operator new(entry->MapCount << 2);
+#endif
 	for (int n = 0; n < ItemCount; n++) {
 		sprintf(key, "Map%d", n + 1);
 		Items[n] = operator new(0x104);

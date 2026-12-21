@@ -497,12 +497,32 @@ void Gesture_Measure(float * mx, float * my, float * dist)
 	*dist = sqrtf((TouchX[0] - TouchX[1]) * (TouchX[0] - TouchX[1]) + (TouchY[0] - TouchY[1]) * (TouchY[0] - TouchY[1]));
 }
 
+// With a logical size set, SDL gives a finger's place as a fraction of the renderer's viewport;
+// this turns it back into window points.
+void Finger_To_Window(SDL_TouchFingerEvent const & finger, float * wx, float * wy)
+{
+	int lw = 0, lh = 0;
+	if (Renderer != NULL) SDL_RenderGetLogicalSize(Renderer, &lw, &lh);
+	if (lw <= 0 || lh <= 0) {
+		int ww = 0, wh = 0;
+		SDL_GetWindowSize(Window, &ww, &wh);
+		*wx = finger.x * ww;
+		*wy = finger.y * wh;
+		return;
+	}
+	SDL_Rect view;
+	SDL_RenderGetViewport(Renderer, &view);
+	int x = 0, y = 0;
+	SDL_RenderLogicalToWindow(Renderer, finger.x * view.w, finger.y * view.h, &x, &y);
+	*wx = (float)x;
+	*wy = (float)y;
+}
+
 void Touch_Event(SDL_TouchFingerEvent const & finger)
 {
 	if (Window == NULL || SDL_GetTouchDeviceType(finger.touchId) != SDL_TOUCH_DEVICE_DIRECT) return;
-	int ww = 0, wh = 0;
-	SDL_GetWindowSize(Window, &ww, &wh);
-	float wx = finger.x * ww, wy = finger.y * wh;
+	float wx, wy;
+	Finger_To_Window(finger, &wx, &wy);
 	int slot = -1;
 	for (int i = 0; i < TouchCount; i++) if (TouchIds[i] == finger.fingerId) slot = i;
 	TouchActive = true;

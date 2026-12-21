@@ -43,6 +43,9 @@ def square_icon(png, out_path, work):
 
 def main():
     ico, app, sysroot, target, work = sys.argv[1:6]
+    # Inside an Xcode build the bundle is wherever Xcode is building it, an archive's included.
+    if os.environ.get('TARGET_BUILD_DIR') and os.environ.get('WRAPPER_NAME'):
+        app = os.path.join(os.environ['TARGET_BUILD_DIR'], os.environ['WRAPPER_NAME'])
     platform = 'iphonesimulator' if 'simulator' in sysroot.lower() else 'iphoneos'
     os.makedirs(work, exist_ok=True)
     catalog = os.path.join(work, 'Icon.xcassets')

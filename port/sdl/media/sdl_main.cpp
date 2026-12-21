@@ -13,6 +13,11 @@
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
+#if TARGET_OS_IOS
+#include <copyfile.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
 
 bool RA2_Skirmish_Argument(char const * arg);
 bool RA2_Video_Fps_Argument(char const * arg);
@@ -44,6 +49,38 @@ static void Enter_Game_Folder(void)
 	}
 	if (chdir(dir) != 0) fprintf(stderr, "[main] cannot enter the game folder %s\n", dir);
 	else fprintf(stderr, "[main] game folder %s\n", dir);
+}
+
+static bool Exists(std::string const & path)
+{
+	struct stat info;
+	return stat(path.c_str(), &info) == 0;
+}
+
+// The game data inside the app, or empty when the app carries none.
+static std::string Bundled_Game(void)
+{
+	char * base = SDL_GetBasePath();
+	std::string dir = base != NULL ? std::string(base) + "Game" : std::string();
+	SDL_free(base);
+	return !dir.empty() && Exists(dir + "/Assets") ? dir : std::string();
+}
+
+// Copies the app's game files, all but its archives, into the game folder where they are missing,
+// so the game can write its settings and saves beside them.
+static void Seed_Game_Folder(std::string const & bundled)
+{
+	DIR * dir = opendir(bundled.c_str());
+	if (dir == NULL) return;
+	while (struct dirent * e = readdir(dir)) {
+		std::string name = e->d_name;
+		if (name[0] == '.' || name == "Assets" || name == "arguments.txt" || Exists(name)) continue;
+		std::string from = bundled + "/" + name;
+		if (copyfile(from.c_str(), name.c_str(), NULL, COPYFILE_ALL | COPYFILE_RECURSIVE) != 0) {
+			fprintf(stderr, "[main] cannot copy %s\n", from.c_str());
+		}
+	}
+	closedir(dir);
 }
 
 // Words of arguments.txt in the game folder, for launches that pass no arguments.
@@ -107,6 +144,13 @@ int main(int argc, char ** argv)
 #if TARGET_OS_IOS
 	if (words.empty()) Read_Argument_File(words);
 	Add_Phone_Defaults(words);
+	// Without archives of its own the game folder takes the app's.
+	std::string bundled = Exists("Assets") ? std::string() : Bundled_Game();
+	std::string bundled_assets = bundled.empty() ? std::string() : bundled + "/Assets";
+	if (!bundled.empty()) {
+		Seed_Game_Folder(bundled);
+		fprintf(stderr, "[main] game data from the app\n");
+	}
 #endif
 	std::vector<char *> args;
 	for (size_t i = 0; i < words.size(); i++) args.push_back(&words[i][0]);
@@ -127,6 +171,9 @@ int main(int argc, char ** argv)
 		if (!line.empty()) line += ' ';
 		line += arg;
 	}
+#if TARGET_OS_IOS
+	if (!bundled_assets.empty() && (assets == NULL || strcmp(assets, "Assets") == 0)) assets = bundled_assets.c_str();
+#endif
 	RA2_HiDPI_Configure();
 	if (assets != NULL && assets[0] != 0 && !RA2_Assets_Load(assets)) {
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Yuri's Revenge", "The asset folder could not be read; see the terminal.", NULL);
