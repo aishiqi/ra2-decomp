@@ -178,6 +178,37 @@ bool Inflate_Text(uint8_t const * data, size_t size, std::string & out)
 	return false;
 }
 
+// Undoes one row's PNG filter from IN into OUT, given the row above (all zeros for the first row).
+void Unfilter_Row(int filter, uint8_t const * in, uint8_t const * prior, uint8_t * out, size_t stride, size_t bpp)
+{
+	size_t first = std::min(bpp, stride);
+	switch (filter) {
+		case 1:
+			memcpy(out, in, first);
+			for (size_t x = first; x < stride; x++) out[x] = (uint8_t)(in[x] + out[x - bpp]);
+			break;
+		case 2:
+			for (size_t x = 0; x < stride; x++) out[x] = (uint8_t)(in[x] + prior[x]);
+			break;
+		case 3:
+			for (size_t x = 0; x < first; x++) out[x] = (uint8_t)(in[x] + prior[x] / 2);
+			for (size_t x = first; x < stride; x++) out[x] = (uint8_t)(in[x] + (out[x - bpp] + prior[x]) / 2);
+			break;
+		case 4:
+			for (size_t x = 0; x < first; x++) out[x] = (uint8_t)(in[x] + prior[x]);
+			for (size_t x = first; x < stride; x++) {
+				int a = out[x - bpp], b = prior[x], c = prior[x - bpp];
+				int p = a + b - c;
+				int pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
+				out[x] = (uint8_t)(in[x] + ((pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c)));
+			}
+			break;
+		default:
+			memcpy(out, in, stride);
+			break;
+	}
+}
+
 bool Decode_Png(Bytes const & file, Png & png, std::string & error, bool need_meta = true)
 {
 	static uint8_t const SIGNATURE[8] = { 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
@@ -243,31 +274,13 @@ bool Decode_Png(Bytes const & file, Png & png, std::string & error, bool need_me
 		return false;
 	}
 	png.Pixels.resize(stride * png.Height);
-	std::vector<uint8_t> prior(stride, 0);
+	std::vector<uint8_t> zero(stride, 0);
 	for (int y = 0; y < png.Height; y++) {
 		uint8_t filter = raw[y * (stride + 1)];
-		uint8_t * line = &raw[y * (stride + 1) + 1];
-		for (size_t x = 0; x < stride; x++) {
-			int a = x >= (size_t)bpp ? line[x - bpp] : 0;
-			int b = prior[x];
-			int c = x >= (size_t)bpp ? prior[x - bpp] : 0;
-			int value = line[x];
-			switch (filter) {
-				case 1: value += a; break;
-				case 2: value += b; break;
-				case 3: value += (a + b) / 2; break;
-				case 4: {
-					int p = a + b - c;
-					int pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
-					value += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
-					break;
-				}
-				default: break;
-			}
-			line[x] = (uint8_t)value;
-		}
-		memcpy(&png.Pixels[y * stride], line, stride);
-		memcpy(prior.data(), line, stride);
+		uint8_t const * in = &raw[y * (stride + 1) + 1];
+		uint8_t * out = &png.Pixels[y * stride];
+		uint8_t const * prior = y > 0 ? out - stride : zero.data();
+		Unfilter_Row(filter, in, prior, out, stride, bpp);
 	}
 	return true;
 }
@@ -1200,6 +1213,19 @@ extern "C" bool RA2_Assets_Load(char const * folder)
 	}
 	jobs.clear();
 	for (Archive * archive : Top) Collect_Jobs(archive, jobs);
+	// The largest files go first, so no big picture is left to finish alone on one core.
+	std::vector<std::pair<uint64_t, Node *>> costs;
+	for (Node * node : jobs) {
+		uint64_t cost = 0;
+		struct stat st;
+		if (stat(node->Path.c_str(), &st) == 0) cost += (uint64_t)st.st_size;
+		for (int scale = 2; scale <= 4; scale++) {
+			if (!node->Scaled[scale].empty() && stat(node->Scaled[scale].c_str(), &st) == 0) cost += (uint64_t)st.st_size;
+		}
+		costs.push_back(std::make_pair(cost, node));
+	}
+	std::stable_sort(costs.begin(), costs.end(), [](std::pair<uint64_t, Node *> const & a, std::pair<uint64_t, Node *> const & b) { return a.first > b.first; });
+	for (size_t i = 0; i < jobs.size(); i++) jobs[i] = costs[i].second;
 	std::atomic<size_t> next(0);
 	std::atomic<size_t> failed(0);
 	std::mutex report;

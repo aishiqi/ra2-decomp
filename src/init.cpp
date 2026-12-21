@@ -382,8 +382,10 @@ int Init_Game(int, char *[])
 		BuildingTypeClass *type = BuildingTypes[building];
 		type->Read_INI(*RuleINI);
 	}
+#ifndef RA2_SDL
 	while (AudioGetTime() < DAT_00A8F788) {
 	}
+#endif
 	FUN_0052CB50();
 	Session.MaxPlayers = Rule->MaxPlayers;
 	GadgetClass::Set_Color_Scheme(DEFAULT_GADGET_SCHEME);

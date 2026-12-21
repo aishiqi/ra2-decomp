@@ -411,7 +411,12 @@ void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *
 	VisibleSurface->Blit_From(dest_rect, *surface, src_rect, false, _dialog_count == 0);
 
 	if (flip_mouse && MouseCursor != NULL) {
+#ifdef RA2_SDL
+		// The visible surface keeps the cursor once blitted, so there is nothing to wait for.
+		Sleep(0);
+#else
 		Sleep(50);
+#endif
 		MouseCursor->Erase_Mouse(surface, false);
 	}
 	}

@@ -23,6 +23,8 @@
 #include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
+#include <string>
+#include <unordered_map>
 
 #undef open
 #undef access
@@ -41,6 +43,43 @@
 
 namespace {
 
+/* A directory's names keyed in lower case, read again whenever the directory changes. */
+struct Listing {
+	struct timespec Changed;
+	std::unordered_map<std::string, std::string> Names;
+};
+
+std::string Lower(const char *text)
+{
+	std::string out(text);
+	for (size_t i = 0; i < out.size(); ++i) out[i] = (char)tolower((unsigned char)out[i]);
+	return out;
+}
+
+/* Finds NAME in directory DIR ignoring case, into FOUND, from the directory's cached listing. */
+bool Listed_Name(const char *dir, const char *name, char *found, size_t size)
+{
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	static std::unordered_map<std::string, Listing> listings;
+	struct stat st;
+	if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
+	pthread_mutex_lock(&lock);
+	Listing &listing = listings[dir];
+	if (listing.Changed.tv_sec != st.st_mtimespec.tv_sec || listing.Changed.tv_nsec != st.st_mtimespec.tv_nsec || listing.Names.empty()) {
+		listing.Names.clear();
+		if (DIR *d = opendir(dir)) {
+			while (struct dirent *e = readdir(d)) listing.Names.emplace(Lower(e->d_name), e->d_name);
+			closedir(d);
+		}
+		listing.Changed = st.st_mtimespec;
+	}
+	std::unordered_map<std::string, std::string>::const_iterator it = listing.Names.find(Lower(name));
+	bool ok = it != listing.Names.end();
+	if (ok) snprintf(found, size, "%s", it->second.c_str());
+	pthread_mutex_unlock(&lock);
+	return ok;
+}
+
 /* Finds NAME in directory DIR (empty for the current one) ignoring case, into FOUND. */
 bool Match_Component(const char *dir, const char *name, char *found, size_t size)
 {
@@ -51,18 +90,7 @@ bool Match_Component(const char *dir, const char *name, char *found, size_t size
 		snprintf(found, size, "%s", name);
 		return true;
 	}
-	DIR *d = opendir(dir[0] ? dir : ".");
-	if (d == NULL) return false;
-	bool ok = false;
-	while (struct dirent *e = readdir(d)) {
-		if (strcasecmp(e->d_name, name) == 0) {
-			snprintf(found, size, "%s", e->d_name);
-			ok = true;
-			break;
-		}
-	}
-	closedir(d);
-	return ok;
+	return Listed_Name(dir[0] ? dir : ".", name, found, size);
 }
 
 }
