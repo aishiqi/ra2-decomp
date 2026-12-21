@@ -34,6 +34,9 @@
 #include <stddef.h>
 #include "stringtable.h"
 
+#ifdef RA2_SDL
+#include "media/sdl_media.h"
+#endif
 #ifndef RA2_SDL
 namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
 #endif
@@ -289,6 +292,9 @@ void OptionsClass::Load_Settings(void)
 
 	ScreenWidth = RA2MDINI.Get_Int("Video", "ScreenWidth", ScreenWidth);
 	ScreenHeight = RA2MDINI.Get_Int("Video", "ScreenHeight", ScreenHeight);
+#ifdef RA2_SDL
+	RA2_Resolution_Override(&ScreenWidth, &ScreenHeight);
+#endif
 	DebugString("Resolution = %d X %d\n", ScreenWidth, ScreenHeight);
 
 	StretchMovies = RA2MDINI.Get_Bool("Video", "StretchMovies", StretchMovies);
@@ -370,8 +376,15 @@ void OptionsClass::Save_Settings(void)
 	RA2MDINI.Put_Bool("Options", "UnitActionLines", ActionLines);
 	RA2MDINI.Put_Bool("Options", "ShowHidden", ShowHidden);
 	RA2MDINI.Put_Bool("Options", "ToolTips", ToolTips);
+#ifdef RA2_SDL
+	int save_width = ScreenWidth, save_height = ScreenHeight;
+	RA2_Resolution_To_Save(&save_width, &save_height);
+	RA2MDINI.Put_Int("Video", "ScreenWidth", save_width);
+	RA2MDINI.Put_Int("Video", "ScreenHeight", save_height);
+#else
 	RA2MDINI.Put_Int("Video", "ScreenWidth", ScreenWidth);
 	RA2MDINI.Put_Int("Video", "ScreenHeight", ScreenHeight);
+#endif
 	RA2MDINI.Put_Bool("Video", "StretchMovies", StretchMovies);
 	RA2MDINI.Put_Float("Audio", "SoundVolume", SoundVolume);
 	RA2MDINI.Put_Float("Audio", "VoiceVolume", VoiceVolume);

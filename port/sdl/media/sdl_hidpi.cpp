@@ -74,9 +74,42 @@ static int Parse_Scaling(char const * value, int fallback)
 	return(fallback);
 }
 
+// The game resolution given by --resolution=WxH, or 0 to keep the one in RA2MD.INI.
+static int Resolution_Width = 0, Resolution_Height = 0;
+// What RA2MD.INI held when the command line replaced it, so saving keeps the file's value.
+static int File_Width = 0, File_Height = 0;
+
+void RA2_Resolution_Override(int * width, int * height)
+{
+	if (Resolution_Width <= 0 || Resolution_Height <= 0) return;
+	File_Width = *width;
+	File_Height = *height;
+	*width = Resolution_Width;
+	*height = Resolution_Height;
+}
+
+void RA2_Resolution_To_Save(int * width, int * height)
+{
+	if (Resolution_Width <= 0 || *width != Resolution_Width || *height != Resolution_Height) return;
+	*width = File_Width;
+	*height = File_Height;
+}
+
 bool RA2_HiDPI_Argument(char const * arg)
 {
 	static char const prefix[] = "--high_dpi_scale=";
+	static char const resolution[] = "--resolution=";
+	if (strncmp(arg, resolution, sizeof(resolution) - 1) == 0) {
+		int w = 0, h = 0;
+		if (sscanf(arg + sizeof(resolution) - 1, "%dx%d", &w, &h) == 2 && w >= 640 && h >= 400) {
+			Resolution_Width = w;
+			Resolution_Height = h;
+			fprintf(stderr, "[video] game resolution %dx%d\n", w, h);
+		} else {
+			fprintf(stderr, "[video] --resolution wants WIDTHxHEIGHT, at least 640x400\n");
+		}
+		return true;
+	}
 	static char const window[] = "--window_scale=";
 	static char const scaling[] = "--fullscreen_scaling=";
 	static char const wheel[] = "--wheel_zoom_factor=";
@@ -199,6 +232,7 @@ void RA2_HiDPI_Configure(void)
 		}
 		fclose(file);
 	}
+	RA2_Resolution_Override(&screen_width, &screen_height);
 	if (!scale_given && !LaunchWindowed && screen_width > 0 && screen_height > 0) {
 		int pw, ph;
 		Fullscreen_Pixels(&pw, &ph);

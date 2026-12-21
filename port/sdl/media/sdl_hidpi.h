@@ -32,8 +32,8 @@ extern int RA2_Fullscreen_Scaling;
 // How far each Cmd+wheel step zooms, as a multiple of the usual quarter octave: 0.01 to 100.
 extern float RA2_Wheel_Zoom_Factor;
 
-// Takes --high_dpi_scale=N, --window_scale=X, --native_fullscreen, --fullscreen_scaling=fit|pixel
-// and --wheel_zoom_factor=X.
+// Takes --high_dpi_scale=N, --window_scale=X, --native_fullscreen, --fullscreen_scaling=fit|pixel,
+// --wheel_zoom_factor=X and --resolution=WxH.
 bool RA2_HiDPI_Argument(char const * arg);
 // Reads the same settings under [Video] in RA2MD.INI unless the command line gave them.
 void RA2_HiDPI_Configure(void);

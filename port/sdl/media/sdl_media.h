@@ -17,6 +17,10 @@ void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch);
 void RA2_Video_Mark_Dirty(void);
 void RA2_Video_Game_Frame(void);
 bool RA2_Video_Fps_Argument(char const * arg);
+// Replaces a resolution read from RA2MD.INI with the one --resolution gave, if any.
+void RA2_Resolution_Override(int * width, int * height);
+// Turns the --resolution size back into the file's own before the settings are saved.
+void RA2_Resolution_To_Save(int * width, int * height);
 void RA2_Video_Present(void);
 void RA2_Video_Present_If_Dirty(void);
 void RA2_Video_Set_Palette(unsigned char const * palette);

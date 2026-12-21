@@ -5,7 +5,9 @@
 #include "ra2_sdl.h"
 #include "asset_folder.h"
 #include "media/sdl_hidpi.h"
+#include <signal.h>
 #include <string.h>
+#include <unistd.h>
 #include <string>
 
 bool RA2_Skirmish_Argument(char const * arg);
@@ -17,6 +19,14 @@ static struct HINSTANCE__ ProcessInstance;
 
 extern "C" void RA2_Inspect_Start(void);
 
+// Ctrl+C in the terminal ends the game at once; the game itself ignores a close request in battle.
+static void Interrupted(int)
+{
+	static char const message[] = "\n[main] interrupted\n";
+	write(STDERR_FILENO, message, sizeof(message) - 1);
+	_exit(130);
+}
+
 int main(int argc, char ** argv)
 {
 	SDL_SetMainReady();
@@ -24,6 +34,8 @@ int main(int argc, char ** argv)
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Yuri's Revenge", SDL_GetError(), NULL);
 		return 1;
 	}
+	// Installed after SDL_Init, which would otherwise turn Ctrl+C into a close request.
+	signal(SIGINT, Interrupted);
 	RA2_Inspect_Start();
 
 	// --assets[=DIR] (or RA2_ASSETS=DIR) reads the game's archives from an extracted folder.

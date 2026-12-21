@@ -570,6 +570,9 @@ static void Read_Setup_Options(RawFileClass *config_file)
 	Debug_IngameModeChange = RA2MDINI.Get_Bool("Video", "AllowModeToggle", false);
 	Options.ScreenWidth = RA2MDINI.Get_Int("Video", "ScreenWidth", Options.ScreenWidth);
 	Options.ScreenHeight = RA2MDINI.Get_Int("Video", "ScreenHeight", Options.ScreenHeight);
+#ifdef RA2_SDL
+	RA2_Resolution_Override(&Options.ScreenWidth, &Options.ScreenHeight);
+#endif
 	int socket = RA2MDINI.Get_Int("Network", "Socket", 0);
 	if (socket > 0) {
 		socket += 0x4000;
