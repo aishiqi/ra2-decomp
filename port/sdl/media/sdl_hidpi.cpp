@@ -1758,7 +1758,8 @@ struct Scaled_Picture {
 };
 
 static std::unordered_map<std::string, Scaled_Picture> ScaledPictures;
-static std::unordered_map<Surface const *, Surface_Detail> SurfaceDetails;
+// Never destroyed: the game's own surfaces look themselves up here as the program ends.
+static std::unordered_map<Surface const *, Surface_Detail> & SurfaceDetails = *new std::unordered_map<Surface const *, Surface_Detail>;
 
 static std::string Lower_Name(char const * name)
 {

@@ -124,7 +124,7 @@ static void Add_Phone_Defaults(std::vector<std::string> & words)
 }
 #endif
 
-int main(int argc, char ** argv)
+static int Run_Game(int argc, char ** argv)
 {
 	SDL_SetMainReady();
 #if TARGET_OS_IOS
@@ -192,5 +192,15 @@ int main(int argc, char ** argv)
 
 	delete [] command_line;
 	SDL_Quit();
+	return result;
+}
+
+int main(int argc, char ** argv)
+{
+	int result = Run_Game(argc, argv);
+#if TARGET_OS_IOS
+	// SDL keeps an iOS app open, with nothing to show, when its main function returns.
+	exit(result);
+#endif
 	return result;
 }
