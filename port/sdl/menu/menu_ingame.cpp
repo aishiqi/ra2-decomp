@@ -83,11 +83,7 @@ static void Label_Setting(RA2MenuDialog & dialog, int id, bool network)
 	int pos = dialog.Slider_Get_Pos(id);
 	switch (id) {
 		case 0x529:
-			if (!network && pos == RA2_SPEED_120_POS) {
-				dialog.Set_Text(0x671, L"120 FPS");
-			} else {
-				Set_Label(dialog, 0x671, DAT_00822730[pos > 6 ? 6 : pos]);
-			}
+			dialog.Set_Text(0x671, RA2_Speed_Name(pos, network));
 			break;
 		case 0x52A:
 			Set_Label(dialog, 0x672, DAT_0082274C[pos]);
@@ -349,7 +345,7 @@ void GameControlsClass::Dialog(void)
 	} else if (network) {
 		Init_Slider(dialog, 0x529, 6, 6 - Options.GameSpeed);
 	} else {
-		Init_Slider(dialog, 0x529, RA2_SPEED_STEPS, RA2_Speed_To_Slider(Options.GameSpeed, RA2_Speed_120));
+		Init_Slider(dialog, 0x529, RA2_SPEED_STEPS, RA2_Speed_To_Slider(Options.GameSpeed, RA2_Speed_Fast));
 	}
 	Init_Slider(dialog, 0x52A, 6, 6 - Options.ScrollRate);
 	Init_Slider(dialog, 0x52B, 2, Options.DetailLevel);
@@ -400,10 +396,10 @@ void GameControlsClass::Dialog(void)
 
 	if (res == 1) {
 		if (dialog.Control(0x529) != NULL && dialog.Control(0x529)->IsVisible) {
-			bool is_120 = false;
-			int gamespeed = network ? 6 - dialog.Slider_Get_Pos(0x529) : RA2_Slider_To_Speed(dialog.Slider_Get_Pos(0x529), &is_120);
+			int fast = 0;
+			int gamespeed = network ? 6 - dialog.Slider_Get_Pos(0x529) : RA2_Slider_To_Speed(dialog.Slider_Get_Pos(0x529), &fast);
 			if (!network) {
-				RA2_Speed_120 = is_120;
+				RA2_Speed_Fast = fast;
 				RA2_Speed_Save();
 			}
 			if (Options.GameSpeed != gamespeed) {

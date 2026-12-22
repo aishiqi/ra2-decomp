@@ -5,6 +5,7 @@
 
 #include "menu_dialog.h"
 #include "ra2_sdl.h"
+#include "media/sdl_speed.h"
 
 #include "_surface.h"
 #include "_xmouse.h"
@@ -1038,6 +1039,11 @@ void RA2MenuDialog::Draw_Control(Surface & surface, RA2MenuControl & control)
 			Rect thumb(x - 3, r.Y + 1, 7, r.Height - 2);
 			surface.Fill_Rect(thumb, ODColorToHiColor(enabled ? OwnerDraw::BevelLightColor : OwnerDraw::BevelShadowColor));
 			OwnerDraw::DrawBeveledBorder(surface, thumb, 1, -1);
+			// The skirmish and network screens have no label beside the game speed.
+			if (control.ID == 0x529 && Control(0x671) == NULL) {
+				wchar_t const * name = RA2_Speed_Name(control.Position, control.Maximum < RA2_SPEED_STEPS);
+				Draw_Text(surface, name, Rect(r.X + r.Width + 10, r.Y, 80, r.Height), OwnerDraw::PrimaryTextColor, 4);
+			}
 			break;
 		}
 

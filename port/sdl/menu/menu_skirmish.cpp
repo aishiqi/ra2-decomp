@@ -490,7 +490,7 @@ static void Skirmish_Init(RA2MenuDialog & dialog)
 	Session.Options.UnitCount = Session.Skirmish.UnitCount;
 
 	dialog.Slider_Set_Range(0x529, 0, RA2_SPEED_STEPS);
-	dialog.Slider_Set_Pos(0x529, RA2_Speed_To_Slider(Session.Options.GameSpeed, RA2_Skirmish_Speed_120));
+	dialog.Slider_Set_Pos(0x529, RA2_Speed_To_Slider(Session.Options.GameSpeed, RA2_Skirmish_Speed_Fast));
 	dialog.Slider_Set_Range(0x511, Rule->MinMoney, Rule->MPMaxMoney);
 	dialog.Slider_Set_Pos(0x511, Session.Options.Credits);
 	dialog.Slider_Set_Range(0x50c, Rule->MinUnitCount, Rule->MaxUnitCount);
@@ -621,8 +621,8 @@ static int Skirmish_Start(RA2MenuDialog & dialog, int id)
 	Session.Players.Add(who);
 	Session.Assign_Random_Choices();
 
-	Session.Options.GameSpeed = RA2_Slider_To_Speed(dialog.Slider_Get_Pos(0x529), &RA2_Skirmish_Speed_120);
-	RA2_Speed_120 = RA2_Skirmish_Speed_120;
+	Session.Options.GameSpeed = RA2_Slider_To_Speed(dialog.Slider_Get_Pos(0x529), &RA2_Skirmish_Speed_Fast);
+	RA2_Speed_Fast = RA2_Skirmish_Speed_Fast;
 	RA2_Speed_Save();
 	Options.GameSpeed = Session.Options.GameSpeed;
 	Session.Options.Credits = dialog.Slider_Get_Pos(0x511);
@@ -823,7 +823,7 @@ static void Auto_Apply(RA2MenuDialog & dialog)
 	if (Auto.Side != -2) FUN_004E3F70(window, 0x6a1, Auto.Side);
 	if (Auto.Color != -2) FUN_004E49A0(window, 0x6a2, Auto.Color);
 	if (Auto.Start != -2) Select_Start_Combo(window, 0x6a3, Auto.Start);
-	if (Auto.Speed >= 0) dialog.Slider_Set_Pos(0x529, Auto.Speed == 120 ? RA2_SPEED_120_POS : RA2_Speed_To_Slider(Auto.Speed, false));
+	if (Auto.Speed >= 0) dialog.Slider_Set_Pos(0x529, Auto.Speed >= 90 ? RA2_Speed_To_Slider(1, Auto.Speed) : RA2_Speed_To_Slider(Auto.Speed, 0));
 	if (Auto.Credits >= 0) dialog.Slider_Set_Pos(0x511, Auto.Credits);
 	if (Auto.Units >= 0) dialog.Slider_Set_Pos(0x50c, Auto.Units);
 	if (Auto.ShortGame >= 0) dialog.Set_Check(0x54e, Auto.ShortGame != 0);

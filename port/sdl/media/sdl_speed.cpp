@@ -12,50 +12,68 @@
 
 extern CCINIClass RA2MDINI;
 
-bool RA2_Speed_120 = false;
-bool RA2_Skirmish_Speed_120 = false;
+int RA2_Speed_Fast = 0;
+int RA2_Skirmish_Speed_Fast = 0;
 
 int RA2_Video_Target_Fps(void);
 
-int RA2_Speed_To_Slider(int speed, bool is_120)
+int RA2_Speed_To_Slider(int speed, int fast)
 {
 	if (speed <= 0) return RA2_SPEED_STEPS;
-	if (speed == 1 && is_120) return RA2_SPEED_120_POS;
+	if (speed == 1 && fast == 90) return RA2_SPEED_90_POS;
+	if (speed == 1 && fast == 120) return RA2_SPEED_120_POS;
 	return 6 - speed;
 }
 
-int RA2_Slider_To_Speed(int position, bool * is_120)
+int RA2_Slider_To_Speed(int position, int * fast)
 {
-	*is_120 = position == RA2_SPEED_120_POS;
+	*fast = position == RA2_SPEED_90_POS ? 90 : (position == RA2_SPEED_120_POS ? 120 : 0);
 	if (position >= RA2_SPEED_STEPS) return 0;
-	return *is_120 ? 1 : 6 - position;
+	return *fast ? 1 : 6 - position;
+}
+
+wchar_t const * RA2_Speed_Name(int position, bool network)
+{
+	static wchar_t const * const single[] = { L"10 FPS", L"12 FPS", L"15 FPS", L"20 FPS", L"30 FPS", L"60 FPS", L"90 FPS", L"120 FPS", L"Unlimited" };
+	static wchar_t const * const lan[] = { L"10 FPS", L"12 FPS", L"15 FPS", L"20 FPS", L"30 FPS", L"45 FPS", L"60 FPS" };
+	int last = network ? 6 : RA2_SPEED_STEPS;
+	if (position < 0) position = 0;
+	if (position > last) position = last;
+	return network ? lan[position] : single[position];
+}
+
+// GameSpeed120 is read where no GameSpeedFast is saved.
+static int Load_Fast(char const * section)
+{
+	int fast = RA2MDINI.Get_Int(section, "GameSpeedFast", RA2MDINI.Get_Bool(section, "GameSpeed120", false) ? 120 : 0);
+	return fast == 90 || fast == 120 ? fast : 0;
 }
 
 void RA2_Speed_Load(void)
 {
-	RA2_Speed_120 = RA2MDINI.Get_Bool("Options", "GameSpeed120", false);
-	RA2_Skirmish_Speed_120 = RA2MDINI.Get_Bool("Skirmish", "GameSpeed120", false);
+	RA2_Speed_Fast = Load_Fast("Options");
+	RA2_Skirmish_Speed_Fast = Load_Fast("Skirmish");
 }
 
 void RA2_Speed_Save(void)
 {
-	RA2MDINI.Put_Bool("Options", "GameSpeed120", RA2_Speed_120);
-	RA2MDINI.Put_Bool("Skirmish", "GameSpeed120", RA2_Skirmish_Speed_120);
+	RA2MDINI.Put_Int("Options", "GameSpeedFast", RA2_Speed_Fast);
+	RA2MDINI.Put_Int("Skirmish", "GameSpeedFast", RA2_Skirmish_Speed_Fast);
 }
 
 // Network games, replays and --fps keep their own pace.
-bool RA2_Speed_Is_120(void)
+bool RA2_Speed_Is_Fast(void)
 {
-	return RA2_Speed_120 && Options.GameSpeed == 1 && !Session.Play && RA2_Video_Target_Fps() == 0
+	return RA2_Speed_Fast != 0 && Options.GameSpeed == 1 && !Session.Play && RA2_Video_Target_Fps() == 0
 		&& (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH);
 }
 
 void RA2_Speed_Wait(void)
 {
 	static Uint64 next = 0;
-	if (!RA2_Speed_Is_120()) return;
+	if (!RA2_Speed_Is_Fast()) return;
 	Uint64 frequency = SDL_GetPerformanceFrequency();
-	Uint64 step = frequency / 120;
+	Uint64 step = frequency / RA2_Speed_Fast;
 	Uint64 now = SDL_GetPerformanceCounter();
 	// A slow frame is not made up for by a burst of fast ones.
 	if (next == 0 || now > next + step || next > now + step) next = now;

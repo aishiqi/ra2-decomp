@@ -565,7 +565,7 @@ bool Main_Loop(void)
 	} else {
 		FrameTimer = Options.GameSpeed;
 #ifdef RA2_SDL
-		if (RA2_Speed_Is_120()) FrameTimer = 0;
+		if (RA2_Speed_Is_Fast()) FrameTimer = 0;
 #endif
 	}
 
