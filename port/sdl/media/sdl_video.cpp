@@ -435,8 +435,12 @@ void Post_Mouse_Button(SDL_MouseButtonEvent const & button, bool down)
 	if (button.button == SDL_BUTTON_LEFT) Left_Button_Posted(down);
 }
 
+bool Unfocused = false;
+
 void Post_Activation(bool active)
 {
+	Unfocused = !active;
+	SDL_AtomicSet(&Dirty, 1);
 	RA2_Post_Message(&MainWindowObject, WM_ACTIVATE, active ? WA_ACTIVE : WA_INACTIVE, 0);
 	RA2_Post_Message(&MainWindowObject, WM_ACTIVATEAPP, active ? 1 : 0, 0);
 }
@@ -902,14 +906,11 @@ std::string RA2_Window_Get_Title(void)
 	return Window != NULL ? SDL_GetWindowTitle(Window) : "";
 }
 
-void RA2_Window_Show_Cursor(bool show)
+void RA2_Window_Show_Cursor(bool)
 {
-#if TARGET_OS_IOS
 	// The port draws the menus' pointer itself.
 	SDL_AtomicSet(&Dirty, 1);
-	show = false;
-#endif
-	SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
+	SDL_ShowCursor(SDL_DISABLE);
 }
 
 void RA2_Window_Client_Rect(RECT * rect)
@@ -1152,7 +1153,7 @@ static void Count_Frame(void)
 	Uint32 now = SDL_GetTicks();
 	if (enabled < 0) enabled = SDL_getenv("RA2_FPS") != NULL;
 	if (start == 0) start = log_start = now;
-	log_presents++;
+	if (!RA2_Runs_Unfocused()) log_presents++;
 	if (now - start >= 500) {
 		static int logic = 0;
 		Shown_Fps = (int)((Frame - logic) * 1000.0 / (now - start) + 0.5);
@@ -1172,9 +1173,23 @@ static void Count_Frame(void)
 	}
 }
 
+bool RA2_Runs_Unfocused(void)
+{
+#if TARGET_OS_IOS
+	return false;
+#else
+	return Unfocused;
+#endif
+}
+
 void RA2_Video_Present(void)
 {
 	if (Renderer == NULL || !On_Main_Thread()) return;
+	if (RA2_Runs_Unfocused()) {
+		LastPresent = SDL_GetTicks();
+		Count_Frame();
+		return;
+	}
 	SDL_AtomicSet(&Dirty, 0);
 	LastPresent = SDL_GetTicks();
 	Count_Frame();
@@ -1952,6 +1967,8 @@ static void Run_Input_Script(void)
 			Script_Key(text, true);
 		} else if (strcmp(verb, "keyup") == 0) {
 			Script_Key(text, false);
+		} else if (strcmp(verb, "focus") == 0) {
+			Post_Activation(a != 0);
 		} else if (strcmp(verb, "zoom") == 0) {
 			RA2_Zoom_Command(text);
 		} else if (strcmp(verb, "dump") == 0) {

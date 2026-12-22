@@ -33,6 +33,7 @@
 #include "dialog_templates.inc"
 
 void RA2_Zoom_Suspend(void);
+bool RA2_Runs_Unfocused(void);
 void RA2_Zoom_Resume(void);
 
 void ODInitMasks(void);
@@ -394,7 +395,9 @@ RA2MenuDialog::RA2MenuDialog(int resource) :
 	Behind(NULL),
 	Gadgets(NULL),
 	QuitRequested(false),
-	LastKey(0)
+	LastKey(0),
+	DrawnAppearance(0),
+	DrawnTime(0)
 {
 	if (SDL_getenv("RA2_TRACE_MENU") != NULL) fprintf(stderr, "[menu] dialog %d%s\n", resource, Template == NULL ? " (no template)" : "");
 	// A dialog lays itself out for the screen, so a zoomed-out battlefield returns to its size first.
@@ -801,11 +804,60 @@ bool RA2Menu_On_Screen(void)
 	return LastProcess != 0 && SDL_GetTicks() - LastProcess < 250;
 }
 
+// The dialog drawn last; another one has to draw itself again before it is shown.
+static RA2MenuDialog const * LastDrawn = NULL;
+
+static void Mix(uint64_t & hash, uint64_t value)
+{
+	hash = (hash ^ value) * 0x100000001B3ULL;
+}
+
+static void Mix_Text(uint64_t & hash, wchar_t const * text)
+{
+	for (; text != NULL && *text != 0; text++) Mix(hash, (uint64_t)*text);
+	Mix(hash, 0);
+}
+
+// A number that changes with anything the controls show.
+uint64_t RA2MenuDialog::Appearance(void)
+{
+	uint64_t hash = 0xCBF29CE484222325ULL;
+	for (unsigned i = 0; i < Controls.size(); i++) {
+		RA2MenuControl & c = *Controls[i];
+		Mix(hash, (c.IsVisible ? 1 : 0) | (c.Is_Enabled() ? 2 : 0) | (c.IsHover ? 4 : 0) | (c.IsPressed ? 8 : 0)
+			| (c.IsChecked ? 16 : 0) | (c.Edit != NULL && c.Edit->Has_Focus() ? 32 : 0));
+		if (!c.IsVisible) continue;
+		Mix(hash, (unsigned)c.TextColor);
+		Mix(hash, (unsigned)c.Selected);
+		Mix(hash, (unsigned)c.TopIndex);
+		Mix(hash, (unsigned)c.Minimum);
+		Mix(hash, (unsigned)c.Maximum);
+		Mix(hash, (unsigned)c.Position);
+		Mix_Text(hash, c.Text);
+		Mix_Text(hash, c.EditBuffer);
+		int count = (int)c.Items.size();
+		int first = 0, last = count;
+		if (c.Kind != RA2MENU_COMBOBOX) {
+			first = c.TopIndex > 0 ? c.TopIndex : 0;
+			if (first + c.Visible_Rows() < last) last = first + c.Visible_Rows();
+		} else if (!c.IsPressed) {
+			first = c.Selected > 0 ? c.Selected : 0;
+			if (first + 1 < last) last = first + 1;
+		}
+		Mix(hash, (unsigned)count);
+		for (int k = first; k < last; k++) Mix_Text(hash, c.Items[k].Text);
+	}
+	return hash;
+}
+
 int RA2MenuDialog::Process(void)
 {
 	if (Template == NULL) {
 		return 0;
 	}
+	// A battle that goes on behind the dialog paints over it and sets the pace itself.
+	bool battle = Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && !Session.NetOpen && !Session.Suspended;
+	bool returned = LastProcess == 0 || SDL_GetTicks() - LastProcess > 100;
 	LastProcess = SDL_GetTicks();
 	if (UI::Updated()) {
 		QuitRequested = true;
@@ -822,7 +874,20 @@ int RA2MenuDialog::Process(void)
 	}
 	LastKey = key;
 
-	Render();
+	// A picture still up to date is only drawn again now and then, more often where the caller
+	// draws a part of it.
+	uint64_t appearance = Appearance();
+	unsigned now = SDL_GetTicks();
+	bool hidden = RA2_Runs_Unfocused();
+	if (hidden) {
+		LastDrawn = NULL;
+	} else if (battle || returned || LastDrawn != this || appearance != DrawnAppearance
+		|| now - DrawnTime >= (Draw_Callback != NULL ? 100u : 250u)) {
+		Render();
+		DrawnAppearance = appearance;
+		DrawnTime = now;
+	}
+	if (!battle && key == KN_NONE) SDL_Delay(hidden ? 20 : 5);
 
 	if (key & KN_BUTTON) {
 		return key & RA2MENU_KEY_ID_MASK;
@@ -1075,6 +1140,7 @@ void RA2MenuDialog::Render(void)
 	if (surface == NULL || Template == NULL) {
 		return;
 	}
+	LastDrawn = this;
 	Draw_Background(*surface);
 	if (Draw_Callback != NULL) {
 		Draw_Callback(*this, *surface, Callback_Data);

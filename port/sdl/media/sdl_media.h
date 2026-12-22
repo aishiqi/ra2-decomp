@@ -22,6 +22,8 @@ void RA2_Resolution_Override(int * width, int * height);
 // Turns the --resolution size back into the file's own before the settings are saved.
 void RA2_Resolution_To_Save(int * width, int * height);
 void RA2_Video_Present(void);
+// True while another application is in front on the Mac: the game goes on and nothing is drawn.
+bool RA2_Runs_Unfocused(void);
 void RA2_Video_Present_If_Dirty(void);
 void RA2_Video_Set_Palette(unsigned char const * palette);
 

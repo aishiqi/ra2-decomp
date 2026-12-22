@@ -679,13 +679,10 @@ bool RA2_Zoom_Draws_Cursor(void)
 	return RA2_Zoom_Active() || RA2_Cursor_High_Refresh();
 }
 
+// Menus show the game's own cursor, drawn by the port, on every platform.
 bool RA2_Menu_Pointer_Shown(void)
 {
-#if TARGET_OS_IOS
 	return _Mouse != NULL && RA2Menu_On_Screen() && (!_Mouse->Is_Captured() || _Mouse->Is_Hidden());
-#else
-	return false;
-#endif
 }
 
 // The game leaves the selection box to the port when the port draws the cursor between frames.

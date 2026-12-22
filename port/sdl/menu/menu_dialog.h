@@ -8,6 +8,7 @@
 #include "edit.h"
 #include "rect.h"
 
+#include <stdint.h>
 #include <vector>
 
 class Surface;
@@ -164,6 +165,7 @@ class RA2MenuDialog {
 
 	private:
 		void Create_Controls(void);
+		uint64_t Appearance(void);
 		void Place_In_Game(RA2MenuControlTemplate const & tpl, Rect & rect);
 		void Place_In_Shell(RA2MenuControlTemplate const & tpl, Rect & rect);
 		void Draw_Background(Surface & surface);
@@ -185,4 +187,7 @@ class RA2MenuDialog {
 		std::vector<RA2MenuControl *> Controls;
 		bool QuitRequested;
 		int LastKey;
+		// What the last drawing showed and when it was made, in SDL ticks.
+		uint64_t DrawnAppearance;
+		unsigned DrawnTime;
 };

@@ -16,6 +16,7 @@ int RA2_Speed_Fast = 0;
 int RA2_Skirmish_Speed_Fast = 0;
 
 int RA2_Video_Target_Fps(void);
+bool RA2_Runs_Unfocused(void);
 
 int RA2_Speed_To_Slider(int speed, int fast)
 {
@@ -71,9 +72,12 @@ bool RA2_Speed_Is_Fast(void)
 void RA2_Speed_Wait(void)
 {
 	static Uint64 next = 0;
-	if (!RA2_Speed_Is_Fast()) return;
+	int rate = RA2_Speed_Is_Fast() ? RA2_Speed_Fast : 0;
+	// With nothing to draw, unlimited speed would race ahead unseen.
+	if (rate == 0 && Options.GameSpeed == 0 && !Session.Play && RA2_Runs_Unfocused()) rate = 60;
+	if (rate == 0) return;
 	Uint64 frequency = SDL_GetPerformanceFrequency();
-	Uint64 step = frequency / RA2_Speed_Fast;
+	Uint64 step = frequency / rate;
 	Uint64 now = SDL_GetPerformanceCounter();
 	// A slow frame is not made up for by a burst of fast ones.
 	if (next == 0 || now > next + step || next > now + step) next = now;

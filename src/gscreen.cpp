@@ -13,6 +13,9 @@
 EXTERN_C const IID IID_IGameMap = {0x96F02EC7, 0x6FE8, 0x11D1, {0xB6, 0xFD, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 extern bool Debug_Map;
+#ifdef RA2_SDL
+bool RA2_Runs_Unfocused(void);
+#endif
 
 // SYNTHETIC: GAMEMD 0x004F4030 SYMBOL
 // _$E5
@@ -216,6 +219,9 @@ extern void Multiplayer_Debug_Print(bool);
 // FUNCTION: GAMEMD 0x004F4480
 void GScreenClass::Render(void)
 {
+#ifdef RA2_SDL
+	if (RA2_Runs_Unfocused()) return;
+#endif
 	Surface * oldpage = LogicalSurface;
 	LogicalSurface = CompositeSurface;
 

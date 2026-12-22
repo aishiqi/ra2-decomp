@@ -34,6 +34,12 @@ runs every source through clang with `-fsyntax-only` and summarises the errors.
 - `port/assets/`: the asset extractor and its checker, and `port/sdl/asset_folder.cpp` serves the
   extracted folder to the game (below).
 
+## Behind other windows
+
+On the Mac the game goes on while another application is in front, at the speed it is set to, and
+draws nothing until it is in front again. Unlimited speed is held to 60 frames a second meanwhile,
+and the sound is off. On iPhone and iPad the game pauses instead.
+
 ## Inspecting a running game
 
 With `RA2_INSPECT=1` (or a port number) the game serves its memory read-only on 127.0.0.1:5577,

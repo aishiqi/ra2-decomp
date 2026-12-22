@@ -363,6 +363,7 @@ void Planning_Update(void);
 bool RA2_Replay_Inspecting(void);
 void RA2_Replay_Idle(void);
 void RA2_Zoom_Main_Loop(void);
+bool RA2_Runs_Unfocused(void);
 #endif
 
 static inline void Do_Record_Playback()
@@ -490,7 +491,22 @@ bool Main_Loop(void)
 
 	DAT_00ABCD58 = true;
 
+#ifdef RA2_SDL
+	static bool was_unfocused = false;
+	bool unfocused = !GameInFocus && RA2_Runs_Unfocused();
+	if (unfocused) {
+		// The battle goes on; a scroll key held when the window lost focus is let go.
+		DAT_00ABCE14 = 0;
+		Windows_Message_Handler();
+	} else if (was_unfocused) {
+		Map.Flag_To_Redraw(GS_REDRAW_ALL);
+	}
+	was_unfocused = unfocused;
+#endif
 	while (!GameInFocus) {
+#ifdef RA2_SDL
+		if (RA2_Runs_Unfocused()) break;
+#endif
 		if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
 			Sleep(500);
 			Windows_Message_Handler();
@@ -760,6 +776,9 @@ void Sync_Delay(void)
 					break;
 				}
 			}
+#ifdef RA2_SDL
+			if (RA2_Runs_Unfocused()) Sleep(1);
+#endif
 			Sleep(0);
 		}
 	} else {
