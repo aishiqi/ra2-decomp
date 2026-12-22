@@ -448,6 +448,103 @@ static void Apply_Main_Options(RA2MenuDialog & dialog)
 	}
 }
 
+// Lists the songs the player may pick, with the one playing selected.
+static void Fill_Song_List(RA2MenuDialog & dialog)
+{
+	int active = 0;
+	int number = 1;
+
+	dialog.List_Clear(0x530);
+	for (int index = THEME_FIRST; index < Theme.Max_Themes(); index++) {
+		if (!Theme.Is_Allowed((ThemeType)index)) continue;
+		wchar_t buffer[100];
+		int length = Theme.Track_Length((ThemeType)index);
+		swprintf(buffer, L"%02d - %ls [%d:%02d]", number++, Theme.Full_Name((ThemeType)index), length / 60, length % 60);
+		int row = dialog.List_Add(0x530, buffer, index);
+		if (Theme.What_Is_Playing() == index) active = row;
+	}
+	dialog.List_Set_Sel(0x530, active);
+}
+
+void SoundControlsClass::Dialog(void)
+{
+	RA2MenuDialog dialog(GameActive ? 0xB8 : 0xD6);
+	if (!dialog.Is_Valid()) {
+		return;
+	}
+
+	bool available = FUN_00407000() != 0;
+	Init_Slider(dialog, 0x52F, VOLUME_LEVELS, (int)(Options.ScoreVolume * (double)VOLUME_LEVELS + 0.5));
+	Init_Slider(dialog, 0x532, VOLUME_LEVELS, (int)(Options.SoundVolume * (double)VOLUME_LEVELS + 0.5));
+	Init_Slider(dialog, 0x536, VOLUME_LEVELS, (int)(Options.VoiceVolume * (double)VOLUME_LEVELS + 0.5));
+	dialog.Enable(0x52F, available);
+	dialog.Enable(0x532, available);
+	dialog.Enable(0x536, available);
+	if (GameActive) {
+		dialog.Set_Check(0x533, Options.IsScoreShuffle);
+		dialog.Set_Check(0x534, Options.IsScoreRepeat);
+		dialog.Enable(0x533, available);
+		dialog.Enable(0x534, available);
+		Fill_Song_List(dialog);
+		dialog.Enable(0x530, available);
+	}
+
+	bool done = false;
+	while (!done) {
+		int id = dialog.Process();
+		if (dialog.Quit_Requested()) break;
+		switch (id) {
+			case 0x533:
+				Options.Set_Shuffle(dialog.Is_Checked(0x533));
+				if (dialog.Is_Checked(0x533)) {
+					dialog.Set_Check(0x534, false);
+					Options.Set_Repeat(false);
+				}
+				break;
+			case 0x534:
+				Options.Set_Repeat(dialog.Is_Checked(0x534));
+				if (dialog.Is_Checked(0x534)) {
+					dialog.Set_Check(0x533, false);
+					Options.Set_Shuffle(false);
+				}
+				break;
+			case 0x535:
+				Theme.Stop(true);
+				Theme.Queue_Song(THEME_QUIET);
+				Options.InGameMusic = false;
+				break;
+			case 0x531: {
+				int row = dialog.List_Get_Sel(0x530);
+				if (row >= 0) {
+					ThemeType theme = (ThemeType)dialog.List_Data(0x530, row);
+					Options.InGameMusic = true;
+					if (Theme.What_Is_Playing() != theme) {
+						Theme.Stop(true);
+						Theme.Queue_Song(theme);
+					}
+				}
+				break;
+			}
+			case 0x52F:
+				Options.Set_Score_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+				break;
+			case 0x532:
+				Options.Set_Sound_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+				break;
+			case 0x536:
+				Options.Set_Voice_Volume(dialog.Slider_Get_Pos(id) * 0.1, true);
+				break;
+			case 0x686:
+				if (Options.ScoreVolume == 0.0f) {
+					Theme.Queue_Song(Theme.What_Is_Playing());
+					Theme.Stop();
+				}
+				done = true;
+				break;
+		}
+	}
+}
+
 void Main_Options_Dialog(void)
 {
 	bool old_game_active = GameActive;

@@ -6,6 +6,7 @@
 // DSurface members of the SDL build, included by src/dsurface.cpp: every surface, the primary
 // included, is a plain RGB565 buffer in memory; the primary is presented through SDL.
 
+#include "bsurface.h"
 #include "sdl_hidpi.h"
 
 extern int VideoModeWidth;
@@ -156,10 +157,38 @@ bool DSurface::Blit_From(Rect const & destrect, Surface const & ssource, Rect co
 	return(Blit_From(Get_Rect(), destrect, ssource, ssource.Get_Rect(), sourcerect, trans, unknown));
 }
 
+// Copies the source rectangle resized to the destination's size, repeating or dropping pixels.
+static bool Stretch(DSurface & dest, Rect const & dcliprect, Rect const & destrect, Surface const & ssource, Rect const & scliprect, Rect const & sourcerect)
+{
+	Surface & source = const_cast<Surface &>(ssource);
+	Rect from(sourcerect.X + scliprect.X, sourcerect.Y + scliprect.Y, sourcerect.Width, sourcerect.Height);
+	Rect whole = source.Get_Rect();
+	if (from.X < 0 || from.Y < 0 || from.X + from.Width > whole.Width || from.Y + from.Height > whole.Height) return(false);
+
+	BSurface resized(destrect.Width, destrect.Height, 2);
+	unsigned char const * in = (unsigned char const *)source.Lock();
+	if (in == NULL) return(false);
+	unsigned char * out = (unsigned char *)resized.Lock();
+	for (int y = 0; y < destrect.Height; y++) {
+		unsigned short const * from_row = (unsigned short const *)(in + (from.Y + y * from.Height / destrect.Height) * source.Stride());
+		unsigned short * to_row = (unsigned short *)(out + y * resized.Stride());
+		for (int x = 0; x < destrect.Width; x++) {
+			to_row[x] = from_row[from.X + x * from.Width / destrect.Width];
+		}
+	}
+	resized.Unlock();
+	source.Unlock();
+	return(dest.Blit_From(dcliprect, destrect, resized, resized.Get_Rect(), resized.Get_Rect(), false, true));
+}
+
 bool DSurface::Blit_From(Rect const & dcliprect, Rect const & destrect, Surface const & ssource, Rect const & scliprect, Rect const & sourcerect, bool trans, bool unknown)
 {
 	if (!dcliprect.Is_Valid() || !scliprect.Is_Valid() || !destrect.Is_Valid() || !sourcerect.Is_Valid()) return(false);
 	if (SurfacePtr == NULL) return(false);
+	bool resized = destrect.Width != sourcerect.Width || destrect.Height != sourcerect.Height;
+	if (resized && !trans && ssource.Is_Direct_Draw() && Bytes_Per_Pixel() == 2 && ssource.Bytes_Per_Pixel() == 2) {
+		return(Stretch(*this, dcliprect, destrect, ssource, scliprect, sourcerect));
+	}
 	return(BASECLASS::Blit_From(dcliprect, destrect, ssource, scliprect, sourcerect, trans, unknown));
 }
 

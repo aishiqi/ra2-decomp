@@ -18,7 +18,6 @@
 #include "options.h"
 #include "radar.h"
 #include "session.h"
-#include "sounddlg.h"
 #include "stringtable.h"
 #include "widewstring.h"
 
@@ -84,10 +83,6 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 bool OptionsClass::Hotkey_Dialog(void)
 {
 	return false;
-}
-
-void SoundControlsClass::Dialog(void)
-{
 }
 
 void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)

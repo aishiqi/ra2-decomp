@@ -545,6 +545,11 @@ void ProgressScreenClass::Set_Progress_Percent(int index, double value, Point2D 
 		if (Callback != 0 && IsActive) {
 			Callback->INoticeSink_Unknown(0x11AE, (DWORD)data);
 		}
+#else
+		// The sink reads only the message; the data's address does not fit a DWORD.
+		if (Callback != 0 && IsActive) {
+			Callback->INoticeSink_Unknown(0x11AE, 0);
+		}
 #endif
 #ifndef RA2_SDL
 		if (Dialog != 0) {
@@ -584,6 +589,10 @@ void ProgressScreenClass::Add_Progress_Percent(int index, double value, Point2D 
 #ifndef RA2_SDL
 	if (Callback != 0) {
 		Callback->INoticeSink_Unknown(0x11AE, (DWORD)data);
+	}
+#else
+	if (Callback != 0) {
+		Callback->INoticeSink_Unknown(0x11AE, 0);
 	}
 #endif
 }

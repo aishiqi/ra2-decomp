@@ -7,6 +7,12 @@
 #include "menu_game.h"
 
 #include "_rules.h"
+#include "_surface.h"
+#include "data.h"
+#include "dialog.h"
+#include "draw.h"
+#include "dsurface.h"
+#include "filesystem.h"
 #include "globals.h"
 #include "houstype.h"
 #include "init.h"
@@ -15,9 +21,12 @@
 #include "netshare.h"
 #include "options.h"
 #include "goptions.h"
+#include "preview.h"
 #include "rules.h"
 #include "scenario.h"
+#include "scheme.h"
 #include "session.h"
+#include "shapeset.h"
 #include "skirmish.h"
 #include "stringtable.h"
 
@@ -70,9 +79,13 @@ int RandomMapWaypointCount(int index);
 bool Set_Scenario_Info_From_Index(int index);
 void FUN_0072CF40(void);
 void FUN_0072CF90(void);
+void FUN_0072D120(void);
+void FUN_0072D170(void);
 void FUN_0058BB30(void);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
+ConvertClass * FUN_0072E280(void);
 
 static std::vector<RA2MenuDialog *> OpenDialogs;
 
@@ -220,12 +233,78 @@ static void Fill_Maps(RA2MenuDialog & dialog, MultiplayerGameMode * mode)
 	dialog.List_Set_Sel(0x553, index < 0 ? 0 : index);
 }
 
-int Scenario_Dialog(HWND top)
+// Draws the map picture centred in the dialog's preview frame, with a numbered marker on each
+// start position.
+void MapPreviewClass::Blit_Preview(HWND window)
 {
-	RA2MenuDialog dialog(0x6b);
-	if (!dialog.Is_Valid()) {
-		return IDCANCEL;
+	RA2MenuDialog * dialog = RA2Menu_From_Handle(window);
+	RA2MenuControl * control = dialog != NULL ? dialog->Control(0x468) : NULL;
+	if (SurfacePtr == NULL || control == NULL) return;
+	Rect const & frame = control->Area;
+	Rect source = SurfacePtr->Get_Rect();
+	if (source.Width <= 0 || source.Height <= 0) return;
+
+	int scale = std::min(1000 * frame.Width / source.Width, 1000 * frame.Height / source.Height);
+	Rect dest;
+	dest.X = frame.X + frame.Width / 2 - (scale * source.Width) / 2000;
+	dest.Y = frame.Y + frame.Height / 2 - (scale * source.Height) / 2000;
+	dest.Width = (scale * source.Width) / 1000;
+	dest.Height = (scale * source.Height) / 1000;
+	AlternateSurface->Fill_Rect(frame, 0);
+	AlternateSurface->Blit_From(dest, *SurfacePtr, source, false, false);
+
+	static bool allocated = false;
+	static ShapeSet * button = static_cast<ShapeSet *>(FileSystem::LoadWholeFileEx("STARTBUT.SHP", allocated));
+	ConvertClass * convert = FUN_0072E280();
+	ColorScheme * scheme = Fetch_Scheme_By_Name("Yellow", 1);
+	if (Scen->NumberStartingPoints > 8 || Scen->Width <= 0 || Scen->Height <= 0) return;
+	Rect bounds = AlternateSurface->Get_Rect();
+	for (int i = 0; i < Scen->NumberStartingPoints; i++) {
+		int x = ((Scen->StartingPoints[i].X - Scen->StartX) * 1000 / Scen->Width) * dest.Width / 1000 + dest.X;
+		int y = ((Scen->StartingPoints[i].Y - Scen->StartY) * 1000 / Scen->Height) * dest.Height / 1000 + dest.Y;
+		if (button != NULL && convert != NULL) {
+			Draw_Shape(*AlternateSurface, *convert, button, 0, Point2D(x - 9, y - 6), bounds, SHAPE_WIN_REL);
+		}
+		Point2D at(x - 2, y - 6);
+		Fancy_Text_Print_Wide(L"%d", AlternateSurface, &bounds, &at, scheme, 8, TextPrintType(0x19), i + 1);
 	}
+}
+
+static void Draw_Map_Preview(RA2MenuDialog & dialog, Surface &, void *)
+{
+	if (MultiplayerMapPreview != NULL) {
+		MultiplayerMapPreview->Blit_Preview(RA2Menu_Handle(&dialog));
+	}
+}
+
+// Loads the picture and start positions of the chosen map; a random map has its own picture file.
+static void Load_Map_Preview(char const * filename, bool random)
+{
+	delete MultiplayerMapPreview;
+	MultiplayerMapPreview = new MapPreviewClass;
+	if (random) {
+		FUN_0058BB30();
+		MultiplayerMapPreview->Read_PCX_Preview("RandMap.img");
+	} else {
+		MultiplayerMapPreview->Read_INI_Preview(filename);
+	}
+}
+
+static void Load_Map_Preview(void)
+{
+	Load_Map_Preview(Session.ScenarioFileName, Session.Is_Random_Map());
+}
+
+static void Preview_Highlighted_Map(RA2MenuDialog & dialog)
+{
+	int sel = dialog.List_Get_Sel(0x553);
+	if (sel < 0) return;
+	MultiMission * map = Session.Scenarios[(int)dialog.List_Data(0x553, sel)];
+	Load_Map_Preview(map->Get_Filename(), map->Is_Random_Map());
+}
+
+static int Run_Scenario_Dialog(RA2MenuDialog & dialog)
+{
 	dialog.Enable(0x583, false);
 
 	int current = 0;
@@ -238,6 +317,8 @@ int Scenario_Dialog(HWND top)
 	dialog.List_Set_Sel(0x6eb, current);
 	MultiplayerGameMode * mode = MultiplayerGameMode::Get((int)dialog.List_Data(0x6eb, current));
 	Fill_Maps(dialog, mode);
+	Preview_Highlighted_Map(dialog);
+	dialog.Draw_Callback = Draw_Map_Preview;
 
 	for (;;) {
 		int id = dialog.Process();
@@ -253,10 +334,13 @@ int Scenario_Dialog(HWND top)
 					picked->vt_entry_10();
 					mode = picked;
 					Fill_Maps(dialog, mode);
+					Preview_Highlighted_Map(dialog);
 				} else {
 					WWMessageBox().Process(error.get(), Text("TXT_OK"), NULL, NULL);
 				}
 			}
+		} else if (id == 0x553) {
+			Preview_Highlighted_Map(dialog);
 		} else if (id == 0x6c5) {
 			int sel = dialog.List_Get_Sel(0x553);
 			if (sel >= 0 && mode != NULL) {
@@ -268,6 +352,22 @@ int Scenario_Dialog(HWND top)
 			}
 		}
 	}
+}
+
+int Scenario_Dialog(HWND)
+{
+	FUN_0072D120();
+	int result = IDCANCEL;
+	{
+		RA2MenuDialog dialog(0x6b);
+		if (dialog.Is_Valid()) {
+			RA2Menu_Register_Handle(&dialog);
+			result = Run_Scenario_Dialog(dialog);
+			RA2Menu_Unregister_Handle(&dialog);
+		}
+	}
+	FUN_0072D170();
+	return result;
 }
 
 static void Skirmish_Init(RA2MenuDialog & dialog)
@@ -555,6 +655,7 @@ static void Skirmish_Choose_Map(RA2MenuDialog & dialog)
 		Session.Options.MPModeIndex = old_mode;
 		Session.Options.ScenarioIndex = old_scen;
 		Set_Scenario_Info_From_Index(old_scen);
+		Load_Map_Preview();
 		return;
 	}
 	FUN_004E4FC0(Skirmish_Spot_Limit(RandomMapWaypointCount(Session.Options.ScenarioIndex)));
@@ -569,6 +670,7 @@ static void Skirmish_Choose_Map(RA2MenuDialog & dialog)
 		Session.Options.ScenarioIndex = old_scen;
 		Session.Options.MPModeIndex = old_mode;
 	}
+	Load_Map_Preview();
 }
 
 /*
@@ -755,6 +857,10 @@ bool Skirmish_Mode_Dialog(void)
 					fprintf(stderr, "[skirmish] these settings cannot start; showing the skirmish screen\n");
 					result = -1;
 				}
+			}
+			if (result != 0x617) {
+				Load_Map_Preview();
+				dialog.Draw_Callback = Draw_Map_Preview;
 			}
 			while (result != 0x617 && result != 0x5c0) {
 				int id = dialog.Process();

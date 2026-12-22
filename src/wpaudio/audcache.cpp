@@ -131,7 +131,11 @@ AudioCacheItem * __fastcall AudioCacheLoadItem(AudioCache * cache, int id)
 					break;
 				}
 
+#ifdef RA2_SDL
+				data = frame + 1;
+#else
 				data = (void *)((unsigned)frame + sizeof(AudioFrame));
+#endif
 				AudioFrameInit(frame, data, bytes);
 				AudioSampleAddFrame(&item->sample, frame);
 				bytesTransfered = cache->bag->ReadSample(data, bytes);

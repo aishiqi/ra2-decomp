@@ -59,6 +59,7 @@ int ODColorToHiColor(COLORREF color);
 void __fastcall ODFillRectTrans(Rect * rect, Surface * surface, unsigned short color, int alpha);
 extern RGBClass DAT_00B0FA94;
 extern char const * DAT_00833654;
+extern bool UserInputLocked;
 
 bool FUN_0072E260(void);
 ConvertClass * FUN_0072E280(void);
@@ -798,6 +799,9 @@ int RA2MenuDialog::Process(void)
 		QuitRequested = true;
 	}
 
+	// The input lock a finished battle leaves set would drop every click in the shell's menus;
+	// the next battle sets its own when it starts.
+	if (!Session.Is_In_Game()) UserInputLocked = false;
 	KeyNumType key = KN_NONE;
 	if (Gadgets != NULL) {
 		key = Gadgets->Input();
