@@ -81,6 +81,8 @@ class RA2MenuControl : public ControlClass {
 		bool IsPressed;
 		bool IsChecked;
 		wchar_t Text[512];
+		// Colour of a static control's text, or -1 for the dialog's own.
+		int TextColor;
 
 		std::vector<RA2MenuItem> Items;
 		int Selected;

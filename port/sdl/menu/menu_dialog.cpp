@@ -220,6 +220,7 @@ RA2MenuControl::RA2MenuControl(RA2MenuDialog * dialog, RA2MenuControlTemplate co
 	IsHover(false),
 	IsPressed(false),
 	IsChecked(false),
+	TextColor(-1),
 	Selected(-1),
 	TopIndex(0),
 	Minimum(0),
@@ -790,11 +791,21 @@ void RA2MenuDialog::Edit_Set_Limit(int id, int limit)
 	control->Edit->Set_Text(control->EditBuffer, limit);
 }
 
+// When a menu last ran, in SDL ticks; 0 before the first.
+static Uint32 LastProcess = 0;
+
+// Whether a menu is running now, not covered by a movie or a loading screen.
+bool RA2Menu_On_Screen(void)
+{
+	return LastProcess != 0 && SDL_GetTicks() - LastProcess < 250;
+}
+
 int RA2MenuDialog::Process(void)
 {
 	if (Template == NULL) {
 		return 0;
 	}
+	LastProcess = SDL_GetTicks();
 	if (UI::Updated()) {
 		QuitRequested = true;
 	}
@@ -912,7 +923,7 @@ void RA2MenuDialog::Draw_Control(Surface & surface, RA2MenuControl & control)
 			if (type == 0x1) style |= 1;
 			if (type == 0x2) style |= 2;
 			if (control.Style & 0x200) style |= 4;
-			Draw_Text(surface, control.Text, r, color, style);
+			Draw_Text(surface, control.Text, r, control.TextColor >= 0 ? (unsigned)control.TextColor : color, style);
 			break;
 		}
 
@@ -1039,6 +1050,12 @@ void RA2MenuDialog::Draw_Control(Surface & surface, RA2MenuControl & control)
 			}
 			break;
 		}
+
+		case RA2MENU_HOTKEY:
+			surface.Fill_Rect(r, 0);
+			OwnerDraw::DrawBeveledBorder(surface, r, 1, -1);
+			Draw_Text(surface, control.Text, Rect(r.X + 4, r.Y, r.Width - 8, r.Height), color, 4);
+			break;
 
 		default:
 			Draw_Text(surface, control.Text, r, color, 0);

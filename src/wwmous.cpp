@@ -6,6 +6,7 @@
 #include "always.h"
 #ifdef RA2_SDL
 #include "media/sdl_media.h"
+#include "mouse.h"
 #endif
 
 #include "wwmous.h"
@@ -404,20 +405,26 @@ void WWMouseClass::Erase_Mouse(::Surface * surface, bool issidebarsurface)
 
 #ifdef RA2_SDL
 bool RA2_Zoom_Draws_Cursor(void);
+bool RA2_Menu_Pointer_Shown(void);
 
-// Draws the cursor's frame at the top left of surface, if given, and gives the frame's place
-// from the mouse point; false when no cursor shows.
+// Draws the cursor's frame, the plain arrow in the menus, at the top left of surface, if given,
+// and gives the frame's place from the mouse point; false when no cursor shows.
 bool RA2_Mouse_Draw_Frame(DSurface * surface, Rect * frame)
 {
 	WWMouseClass * mouse = _Mouse;
-	if (mouse == 0 || mouse->Image == 0 || MouseDrawer == 0 || mouse->Is_Hidden()) return false;
-	Rect bounds = mouse->Image->GetFrameBounds(mouse->ImageFrameIndex);
-	frame->X = bounds.X - mouse->MouseXHot;
-	frame->Y = bounds.Y - mouse->MouseYHot;
+	if (mouse == 0 || MouseDrawer == 0) return false;
+	bool menu = RA2_Menu_Pointer_Shown();
+	if (!menu && mouse->Is_Hidden()) return false;
+	SHPStruct * image = menu ? (SHPStruct *)MouseClass::MouseShapes : mouse->Image;
+	int index = menu ? 0 : mouse->ImageFrameIndex;
+	if (image == 0) return false;
+	Rect bounds = image->GetFrameBounds(index);
+	frame->X = bounds.X - (menu ? 0 : mouse->MouseXHot);
+	frame->Y = bounds.Y - (menu ? 0 : mouse->MouseYHot);
 	frame->Width = bounds.Width;
 	frame->Height = bounds.Height;
 	if (surface != 0) {
-		BSurface mdata(bounds.Width, bounds.Height, 1, mouse->Image->GetPixels(mouse->ImageFrameIndex));
+		BSurface mdata(bounds.Width, bounds.Height, 1, image->GetPixels(index));
 		Blit_Block(*surface, *MouseDrawer, mdata, Rect(0, 0, bounds.Width, bounds.Height), Point2D(0, 0), surface->Get_Rect());
 	}
 	return true;

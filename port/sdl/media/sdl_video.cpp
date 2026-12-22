@@ -901,6 +901,11 @@ std::string RA2_Window_Get_Title(void)
 
 void RA2_Window_Show_Cursor(bool show)
 {
+#if TARGET_OS_IOS
+	// The port draws the menus' pointer itself.
+	SDL_AtomicSet(&Dirty, 1);
+	show = false;
+#endif
 	SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
 }
 
@@ -1067,6 +1072,7 @@ static bool Present_Due(void)
 		refresh = (display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0) ? mode.refresh_rate : 0;
 		checked = now;
 	}
+	if (RA2_iOS_Refresh_Rate() > 0) refresh = RA2_iOS_Refresh_Rate();
 	double elapsed = last != 0 ? (double)(now - last) / frequency : 1.0;
 	last = now;
 	if (refresh <= 0) return true;
@@ -1191,6 +1197,11 @@ void RA2_Video_Present(void)
 			LayoutWidth = shown_width;
 			LayoutHeight = shown_height;
 			Apply_Layout(shown_width, shown_height);
+			// A touch pointer left outside a smaller screen returns to its centre.
+			if (TouchActive && !ScriptActive && (ScriptX >= shown_width || ScriptY >= shown_height)) {
+				ScriptX = shown_width / 2;
+				ScriptY = shown_height / 2;
+			}
 			if (Windowed && Window != NULL) {
 				int w, h;
 				Window_Size(shown_width, shown_height, &w, &h);
@@ -1361,6 +1372,10 @@ void RA2_Pump_Events(void)
 	Run_Input_Script();
 	RA2_Inspect_Service();
 	RA2_Poll_Sockets();
+	if (RA2_Menu_Pointer_Shown()) {
+		int x = Virtual_Pointer() ? ScriptX : LastMouseX, y = Virtual_Pointer() ? ScriptY : LastMouseY;
+		if (x != Presented_Mouse_X || y != Presented_Mouse_Y) SDL_AtomicSet(&Dirty, 1);
+	}
 	RA2_Video_Present_If_Dirty();
 	Pumping = false;
 	Refresh_Cursor();
@@ -1418,7 +1433,7 @@ static void Take_Key_Message(MSG const & msg)
 	if (msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP) MessageKeys[msg.wParam & 0xFF] = 0;
 }
 
-// A key as of the messages taken so far, or as it is now when no message waits.
+// A key as of the messages taken so far, or as it is now when no message waits and no script types.
 static bool Message_Key_Down(int vk, bool * known)
 {
 	*known = false;
@@ -1426,7 +1441,7 @@ static bool Message_Key_Down(int vk, bool * known)
 	SDL_LockMutex(QueueLock);
 	bool waiting = !Queue.empty();
 	SDL_UnlockMutex(QueueLock);
-	if (!waiting) return false;
+	if (!waiting && !ScriptActive) return false;
 	*known = true;
 	switch (vk) {
 		case VK_LCONTROL: case VK_RCONTROL: vk = VK_CONTROL; break;
@@ -1805,7 +1820,7 @@ int RA2_Message_Box_Wide(HWND window, wchar_t const * text, wchar_t const * capt
 }
 
 // Runs commands appended to the RA2_INPUT_SCRIPT file (wait, move, down, up, rdown, rup, click,
-// rclick, drag, key, keyup, zoom, dump, surface, quit); coordinates are screen pixels.
+// rclick, drag, key, keydown, keyup, zoom, dump, surface, quit); coordinates are screen pixels.
 static void Script_Mouse(UINT message, Uint32 button, bool down, int x, int y)
 {
 	ScriptX = x;
@@ -1918,6 +1933,8 @@ static void Run_Input_Script(void)
 			snprintf(buffer, sizeof(buffer), "keyup %s", text);
 			queue.push_front(buffer);
 			queue.push_front("wait 60");
+		} else if (strcmp(verb, "keydown") == 0) {
+			Script_Key(text, true);
 		} else if (strcmp(verb, "keyup") == 0) {
 			Script_Key(text, false);
 		} else if (strcmp(verb, "zoom") == 0) {

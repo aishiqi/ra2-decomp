@@ -5,16 +5,19 @@
 
 #include "menu_dialog.h"
 
+#include "_command.h"
 #include "_keyboar.h"
 #include "_map.h"
 #include "_tooltip.h"
 #include "ccfile.h"
 #include "ccini.h"
+#include "command.h"
 #include "event.h"
 #include "gamedlg.h"
 #include "globals.h"
 #include "goptions.h"
 #include "house.h"
+#include "init.h"
 #include "keyboard.h"
 #include "loaddlg.h"
 #include "options.h"
@@ -56,6 +59,8 @@ extern char * BriefingKey;
 extern wchar_t const * RestateText;
 extern GameOptionsClass TempOptions;
 int FUN_00407000(void);
+bool __fastcall Command_Allows_Modified_Key(CommandClass const * command, int key);
+bool __fastcall Command_Allows_Key(int key);
 void Title_Screen_Restore(bool flag);
 
 static void Set_Label(RA2MenuDialog & dialog, int id, char const * name)
@@ -543,6 +548,196 @@ void SoundControlsClass::Dialog(void)
 				break;
 		}
 	}
+}
+
+// The key bound to a command, or 0.
+static int Hotkey_Of(CommandClass const * command)
+{
+	for (int i = 0; i < HotkeyCommands.Count(); i++) {
+		if (HotkeyCommands.Fetch_By_Position(i) == command) {
+			return HotkeyCommands.Fetch_ID_By_Position(i);
+		}
+	}
+	return 0;
+}
+
+// Names a key with its modifiers, such as "Ctrl+Shift+F1"; no key gives an empty name.
+static void Hotkey_Name(int key, wchar_t * out, int size)
+{
+	static struct { int Key; char const * Name; } const names[] = {
+		{VK_BACK, "Backspace"}, {VK_TAB, "Tab"}, {VK_RETURN, "Enter"}, {VK_PAUSE, "Pause"},
+		{VK_CAPITAL, "Caps Lock"}, {VK_ESCAPE, "Esc"}, {VK_SPACE, "Space"}, {VK_PRIOR, "Page Up"},
+		{VK_NEXT, "Page Down"}, {VK_END, "End"}, {VK_HOME, "Home"}, {VK_LEFT, "Left"}, {VK_UP, "Up"},
+		{VK_RIGHT, "Right"}, {VK_DOWN, "Down"}, {VK_SNAPSHOT, "Prnt Scrn"}, {VK_INSERT, "Insert"},
+		{VK_DELETE, "Delete"}, {VK_MULTIPLY, "Num *"}, {VK_ADD, "Num +"}, {VK_SUBTRACT, "Num -"},
+		{VK_DECIMAL, "Num ."}, {VK_DIVIDE, "Num /"}, {VK_NUMLOCK, "Num Lock"}, {VK_SCROLL, "Scroll Lock"},
+		{0xBA, ";"}, {0xBB, "="}, {0xBC, ","}, {0xBD, "-"}, {0xBE, "."}, {0xBF, "/"}, {0xC0, "`"},
+		{0xDB, "["}, {0xDC, "\\"}, {0xDD, "]"}, {0xDE, "'"}
+	};
+
+	int plain = key & 0xFF;
+	char name[24] = "";
+	if ((plain >= '0' && plain <= '9') || (plain >= 'A' && plain <= 'Z')) {
+		snprintf(name, sizeof(name), "%c", plain);
+	} else if (plain >= VK_NUMPAD0 && plain <= VK_NUMPAD9) {
+		snprintf(name, sizeof(name), "Num %d", plain - VK_NUMPAD0);
+	} else if (plain >= VK_F1 && plain <= VK_F24) {
+		snprintf(name, sizeof(name), "F%d", plain - VK_F1 + 1);
+	} else if (plain != 0) {
+		snprintf(name, sizeof(name), "Key %d", plain);
+		for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+			if (names[i].Key == plain) snprintf(name, sizeof(name), "%s", names[i].Name);
+		}
+	}
+
+	out[0] = 0;
+	if (plain == 0) return;
+	char text[64];
+	int length = snprintf(text, sizeof(text), "%s%s%s%s", (key & WWKEY_ALT_BIT) ? "Alt+" : "", (key & WWKEY_CTRL_BIT) ? "Ctrl+" : "",
+		(key & WWKEY_SHIFT_BIT) ? "Shift+" : "", name);
+	for (int i = 0; i <= length && i < size; i++) out[i] = text[i];
+}
+
+static CommandClass const * Selected_Command(RA2MenuDialog & dialog)
+{
+	int row = dialog.List_Get_Sel(0x4C8);
+	return row < 0 ? NULL : (CommandClass const *)dialog.List_Data(0x4C8, row);
+}
+
+// Shows a key as the one about to be assigned, with the command that holds it now.
+static void Set_New_Hotkey(RA2MenuDialog & dialog, int key)
+{
+	wchar_t name[64];
+	Hotkey_Name(key, name, sizeof(name) / sizeof(name[0]));
+	dialog.Set_Text(0x4CD, name);
+	bool taken = key != 0 && HotkeyCommands.Is_Present(key);
+	dialog.Set_Text(0x63B, taken ? HotkeyCommands[key]->Get_Display_Name() : L"");
+}
+
+// Shows the selected command's description and current key, and empties the new key.
+static void Show_Command(RA2MenuDialog & dialog)
+{
+	CommandClass const * command = Selected_Command(dialog);
+	wchar_t name[64] = {0};
+	if (command != NULL) Hotkey_Name(Hotkey_Of(command), name, sizeof(name) / sizeof(name[0]));
+	dialog.Set_Text(0x4CB, command != NULL ? command->Get_Description() : L"");
+	dialog.Set_Text(0x63C, name);
+	Set_New_Hotkey(dialog, 0);
+}
+
+static void Fill_Command_List(RA2MenuDialog & dialog)
+{
+	wchar_t const * category = dialog.Get_Text(0x4C7);
+	dialog.List_Clear(0x4C8);
+	for (int i = 0; i < AllCommands.Count(); i++) {
+		CommandClass const * command = AllCommands[i];
+		if (wcsicmp(command->Get_Category(), category) == 0) {
+			dialog.List_Add(0x4C8, command->Get_Display_Name(), (intptr_t)command);
+		}
+	}
+	Show_Command(dialog);
+}
+
+static void Fill_Category_List(RA2MenuDialog & dialog)
+{
+	dialog.List_Clear(0x4C7);
+	for (int i = 0; i < AllCommands.Count(); i++) {
+		wchar_t const * category = AllCommands[i]->Get_Category();
+		bool listed = false;
+		for (int j = 0; j < dialog.List_Count(0x4C7); j++) {
+			if (wcsicmp(dialog.List_Text(0x4C7, j), category) == 0) listed = true;
+		}
+		if (!listed) dialog.List_Add(0x4C7, category);
+	}
+	dialog.List_Set_Sel(0x4C7, 0);
+	Fill_Command_List(dialog);
+}
+
+// Binds the key to the selected command in place of its old one; no key unbinds the command.
+static void Assign_Hotkey(RA2MenuDialog & dialog, int key)
+{
+	CommandClass const * command = Selected_Command(dialog);
+	if (command == NULL) return;
+	if (!Command_Allows_Modified_Key(command, key)) {
+		Set_Label(dialog, 0x63D, "Error:CannotMap");
+	} else if (!Command_Allows_Key(key)) {
+		Set_Label(dialog, 0x63D, "Error:CannotRemap");
+	} else {
+		int old = Hotkey_Of(command);
+		if (old != 0) HotkeyCommands.Remove_Index(old);
+		if (key != 0) {
+			HotkeyCommands.Remove_Index(key);
+			HotkeyCommands.Add_Index(key, command);
+		}
+	}
+}
+
+static void Save_Hotkeys(void)
+{
+	CCINIClass ini;
+	for (int i = 0; i < HotkeyCommands.Count(); i++) {
+		ini.Put_Int("Hotkey", HotkeyCommands.Fetch_By_Position(i)->Get_Unique_Name(), HotkeyCommands.Fetch_ID_By_Position(i));
+	}
+	RawFileClass file("KeyboardMD.ini");
+	ini.Save(file, false);
+}
+
+bool OptionsClass::Hotkey_Dialog(void)
+{
+	RA2MenuDialog dialog(163);
+	if (!dialog.Is_Valid()) {
+		return true;
+	}
+
+	int pending = 0;
+	Fill_Category_List(dialog);
+
+	for (;;) {
+		int id = dialog.Process();
+		if (dialog.Quit_Requested()) break;
+		switch (id) {
+			case 0x4C7:
+				pending = 0;
+				Fill_Command_List(dialog);
+				break;
+			case 0x4C8:
+				pending = 0;
+				Show_Command(dialog);
+				break;
+			case 0x4CF:
+				Assign_Hotkey(dialog, pending);
+				pending = 0;
+				Show_Command(dialog);
+				break;
+			case 0x4D0:
+				CCFileClass("KEYBOARDMD.INI").Delete();
+				Init_Hotkeys();
+				pending = 0;
+				dialog.Set_Text(0x63D, L"");
+				Fill_Category_List(dialog);
+				break;
+			case 0x686:
+				Save_Hotkeys();
+				return true;
+			case 0: {
+				int key = dialog.Last_Key();
+				int plain = key & 0xFF;
+				if (plain <= VK_MBUTTON || (key & (KN_RLSE_BIT | KN_BUTTON))) break;
+				if (plain == VK_SHIFT || plain == VK_CONTROL || plain == VK_MENU || (plain >= 0xA0 && plain <= 0xA5)) break;
+				if (key == VK_ESCAPE) {
+					Init_Hotkeys();
+					return true;
+				}
+				// Keys that edit or confirm on their own clear the box, as the hotkey control does.
+				bool clears = key == VK_BACK || key == VK_DELETE || key == VK_SPACE || key == VK_RETURN || key == VK_TAB;
+				pending = clears ? 0 : key & (0xFF | WWKEY_SHIFT_BIT | WWKEY_CTRL_BIT | WWKEY_ALT_BIT);
+				dialog.Set_Text(0x63D, L"");
+				Set_New_Hotkey(dialog, pending);
+				break;
+			}
+		}
+	}
+	return true;
 }
 
 void Main_Options_Dialog(void)

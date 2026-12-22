@@ -11,5 +11,7 @@ int RA2Menu_Choose_Campaign(void);
 // Version information screen.
 void RA2Menu_Version_Dialog(void);
 
-// Nonzero once the reconnect dialog's abort button was pressed.
-int RA2Menu_Reconnect_Abort_Requested(void);
+// Runs one frame of the screen shown while other players do not answer. waiting_for names the player
+// (NULL before the battle starts); kick receives a player to vote out. Nonzero to leave the game.
+int RA2Menu_Reconnect(bool fresh, int seconds, wchar_t const * waiting_for, int const * percent, int * kick);
+void RA2Menu_Reconnect_Close(void);

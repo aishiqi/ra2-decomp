@@ -80,6 +80,25 @@ hostent *gethostbyaddr(const void *, socklen_t, int) __asm__("_gethostbyaddr");
 int gethostname(char *, size_t) __asm__("_gethostname");
 }
 
+struct ifaddrs {
+	ifaddrs *ifa_next;
+	char *ifa_name;
+	unsigned int ifa_flags;
+	sockaddr *ifa_addr;
+	sockaddr *ifa_netmask;
+	sockaddr *ifa_dstaddr;
+	void *ifa_data;
+};
+
+extern "C" {
+int getifaddrs(ifaddrs **) __asm__("_getifaddrs");
+void freeifaddrs(ifaddrs *) __asm__("_freeifaddrs");
+}
+
+const unsigned int BSD_IFF_UP = 0x1;
+const unsigned int BSD_IFF_BROADCAST = 0x2;
+const unsigned int BSD_IFF_LOOPBACK = 0x8;
+
 const int BSD_AF_INET = 2;
 const int BSD_SOL_SOCKET = 0xffff;
 const int BSD_SO_LINGER = 0x0080;
@@ -583,11 +602,11 @@ int WINAPI ioctlsocket(SOCKET s, long cmd, ULONG FAR *argp)
 	if (!Valid(s)) return Fail(WSAENOTSOCK);
 	if (argp == NULL) return Fail(WSAEFAULT);
 	int value = (int)*argp;
-	if (cmd == FIONBIO) {
+	if ((unsigned int)cmd == (unsigned int)FIONBIO) {
 		if (bsd::ioctl((int)s, bsd::BSD_FIONBIO, &value) != 0) return Fail_Errno();
 		return 0;
 	}
-	if (cmd == FIONREAD) {
+	if ((unsigned int)cmd == (unsigned int)FIONREAD) {
 		if (bsd::ioctl((int)s, bsd::BSD_FIONREAD, &value) != 0) return Fail_Errno();
 		*argp = (ULONG)value;
 		return 0;
@@ -843,4 +862,21 @@ char FAR *WINAPI inet_ntoa(struct in_addr in)
 	static thread_local char text[16];
 	snprintf(text, sizeof(text), "%u.%u.%u.%u", in.S_un.S_un_b.s_b1, in.S_un.S_un_b.s_b2, in.S_un.S_un_b.s_b3, in.S_un.S_un_b.s_b4);
 	return text;
+}
+
+// The machine's own IPv4 address and netmask on each local network, in network byte order.
+int RA2_Local_Networks(unsigned int *addresses, unsigned int *masks, int count)
+{
+	bsd::ifaddrs *list = NULL;
+	if (bsd::getifaddrs(&list) != 0) return 0;
+	int found = 0;
+	for (bsd::ifaddrs *i = list; i != NULL && found < count; i = i->ifa_next) {
+		if (i->ifa_addr == NULL || i->ifa_netmask == NULL || i->ifa_addr->sa_family != bsd::BSD_AF_INET) continue;
+		if (!(i->ifa_flags & bsd::BSD_IFF_UP) || !(i->ifa_flags & bsd::BSD_IFF_BROADCAST) || (i->ifa_flags & bsd::BSD_IFF_LOOPBACK)) continue;
+		addresses[found] = ((const bsd::sockaddr_in *)i->ifa_addr)->sin_addr;
+		masks[found] = ((const bsd::sockaddr_in *)i->ifa_netmask)->sin_addr;
+		found++;
+	}
+	bsd::freeifaddrs(list);
+	return found;
 }

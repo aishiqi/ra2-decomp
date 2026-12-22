@@ -33,11 +33,6 @@ static wchar_t const * Text(char const * label)
 	return StringTable::LoadString(label, NULL, __FILE__, __LINE__);
 }
 
-int RA2Menu_Reconnect_Abort_Requested(void)
-{
-	return 0;
-}
-
 namespace UI {
 	void __fastcall EndDialog(HWND window) {}
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) { return 0; }
@@ -78,11 +73,6 @@ int CALLBACK Score_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM 
 
 void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6, bool a7, int a8, wchar_t const * name)
 {
-}
-
-bool OptionsClass::Hotkey_Dialog(void)
-{
-	return false;
 }
 
 void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
@@ -130,19 +120,11 @@ void MPCooperative::DrawTeamDropdown(HWND list, DynamicVectorClass<MultiMission 
 void MPCooperative::vt_entry_90(void) {}
 void MPCooperative::vt_entry_94(void) {}
 
-bool Net2Remote_Connect(void) { return false; }
-void Net2DisplayGameList(void) {}
-void __fastcall _Net2DisplayUsers(bool x) {}
-void FUN_005E2340(void) {}
-void FUN_005E23A0(void) {}
 
-void __cdecl PMessagePrintf(int color, const wchar_t * fmt, ...) {}
-void _DrawMessage(int color, const wchar_t * message, HWND window) {}
 int Get_Selected_Scenario_Row(void) { return -1; }
 void __fastcall FUN_005EBA00(HWND dialog) {}
 void __fastcall FUN_005EBC00(HWND dialog, int start) {}
 void __fastcall FUN_005EC9F0(HWND dialog, int id, NodeNameType * node, int mode) {}
-void __fastcall FUN_005EDDE0(HWND dialog, bool enable) {}
 bool __fastcall Slots_Need_Confirm(HWND dialog, int limit, bool arg1, bool arg2) { return false; }
 void __fastcall Update_Observer_Buttons(HWND dialog) {}
 

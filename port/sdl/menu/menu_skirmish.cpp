@@ -82,6 +82,7 @@ void FUN_0072CF90(void);
 void FUN_0072D120(void);
 void FUN_0072D170(void);
 void FUN_0058BB30(void);
+bool Net2Callback(void);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
@@ -311,6 +312,8 @@ static int Run_Scenario_Dialog(RA2MenuDialog & dialog)
 	for (int i = 1; i <= Game_Mode_Total(); i++) {
 		MultiplayerGameMode * mode = MultiplayerGameMode::Get(i);
 		if (mode == NULL) continue;
+		// Cooperative campaigns have no lobby of their own on a local network.
+		if (Session.Type == GAME_IPX && mode->vt_entry_04()) continue;
 		int row = dialog.List_Add(0x6eb, mode->UIName.text(), i);
 		if (i == Session.Options.MPModeIndex) current = row;
 	}
@@ -322,6 +325,7 @@ static int Run_Scenario_Dialog(RA2MenuDialog & dialog)
 
 	for (;;) {
 		int id = dialog.Process();
+		if (Session.Type == GAME_IPX) Net2Callback();
 		if (dialog.Quit_Requested() || id == 0x5c0) {
 			return IDCANCEL;
 		}

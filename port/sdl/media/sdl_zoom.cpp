@@ -20,6 +20,7 @@
 #include "_surface.h"
 
 #include <SDL.h>
+#include <TargetConditionals.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -40,6 +41,7 @@ bool Change_Display_Mode(int width, int height);
 void __fastcall Relayout_Sidebar_Art(int width, int height);
 bool FUN_0072F430(void);
 bool RA2_Mouse_Draw_Frame(DSurface * surface, Rect * frame);
+bool RA2Menu_On_Screen(void);
 bool RA2_Cursor_High_Refresh(void);
 bool RA2_Port_Draws_Rubber_Band(void);
 void RA2_Video_Game_Step(void);
@@ -491,7 +493,9 @@ void Draw_Cursor(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 		CursorImage = NULL;
 	}
 	static int texture_w = 0, texture_h = 0;
-	if (CursorTexture == NULL || _Mouse->Image != CursorImage || _Mouse->ImageFrameIndex != CursorFrameIndex
+	static bool cursor_menu = false;
+	bool menu = RA2_Menu_Pointer_Shown();
+	if (CursorTexture == NULL || menu != cursor_menu || _Mouse->Image != CursorImage || _Mouse->ImageFrameIndex != CursorFrameIndex
 		|| frame.Width != CursorFrame.Width || frame.Height != CursorFrame.Height) {
 		if (!Fit_Surface(&CursorBlack, frame.Width, frame.Height) || !Fit_Surface(&CursorWhite, frame.Width, frame.Height)) return;
 		CursorBlack->Fill(0);
@@ -500,6 +504,7 @@ void Draw_Cursor(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 		RA2_Mouse_Draw_Frame(CursorWhite, &frame);
 		if (CursorTexture == NULL) texture_w = texture_h = 0;
 		CursorTexture = Upload(renderer, CursorTexture, &texture_w, &texture_h, CursorBlack, CursorWhite, frame.Width, frame.Height);
+		cursor_menu = menu;
 		CursorImage = _Mouse->Image;
 		CursorFrameIndex = _Mouse->ImageFrameIndex;
 		CursorFrame = frame;
@@ -671,6 +676,15 @@ void RA2_Zoom_Resume(void)
 bool RA2_Zoom_Draws_Cursor(void)
 {
 	return RA2_Zoom_Active() || RA2_Cursor_High_Refresh();
+}
+
+bool RA2_Menu_Pointer_Shown(void)
+{
+#if TARGET_OS_IOS
+	return _Mouse != NULL && RA2Menu_On_Screen() && (!_Mouse->Is_Captured() || _Mouse->Is_Hidden());
+#else
+	return false;
+#endif
 }
 
 // The game leaves the selection box to the port when the port draws the cursor between frames.
@@ -911,12 +925,16 @@ void RA2_Zoom_Command(char const * text)
 
 void RA2_Zoom_Draw_Overlay(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 {
-	if (BaseW <= 0) return;
+	bool menu_pointer = RA2_Menu_Pointer_Shown();
+	if (BaseW <= 0) {
+		if (menu_pointer) Draw_Cursor(renderer, mouse_sx, mouse_sy);
+		return;
+	}
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 	if (RA2_Zoom_Active()) Draw_Tooltip(renderer, mouse_sx, mouse_sy);
 	if (Battle_View()) Draw_Buttons(renderer, mouse_sx, mouse_sy);
 	if (RA2_Port_Draws_Rubber_Band()) Draw_Rubber_Band(renderer, mouse_sx, mouse_sy);
-	if (RA2_Zoom_Draws_Cursor()) Draw_Cursor(renderer, mouse_sx, mouse_sy);
+	if (menu_pointer || RA2_Zoom_Draws_Cursor()) Draw_Cursor(renderer, mouse_sx, mouse_sy);
 }
 
 void RA2_Zoom_Primary(int width, int height)

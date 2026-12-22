@@ -598,6 +598,13 @@ void FUN_0072B130(void)
 	OwnerDraw::CloseButtonShape = NULL;
 }
 
+// Each converter is one object; only the original's compiler accepts the array form for it.
+#ifdef RA2_SDL
+#define DELETE_CONVERT delete
+#else
+#define DELETE_CONVERT delete []
+#endif
+
 // FUNCTION: GAMEMD 0x0072B230
 void FUN_0072B230(void)
 {
@@ -606,7 +613,7 @@ void FUN_0072B230(void)
 		DAT_00B0FB6C = NULL;
 	}
 	if (DAT_00B0FB70) {
-		delete [] DAT_00B0FB70;
+		DELETE_CONVERT DAT_00B0FB70;
 		DAT_00B0FB70 = NULL;
 	}
 	if (DAT_00B0FB64) {
@@ -614,7 +621,7 @@ void FUN_0072B230(void)
 		DAT_00B0FB64 = NULL;
 	}
 	if (DAT_00B0FB68) {
-		delete [] DAT_00B0FB68;
+		DELETE_CONVERT DAT_00B0FB68;
 		DAT_00B0FB68 = NULL;
 	}
 	if (DAT_00B0FB5C) {
@@ -622,7 +629,7 @@ void FUN_0072B230(void)
 		DAT_00B0FB5C = NULL;
 	}
 	if (DAT_00B0FB60) {
-		delete [] DAT_00B0FB60;
+		DELETE_CONVERT DAT_00B0FB60;
 		DAT_00B0FB60 = NULL;
 	}
 	if (DAT_00B0FB74) {
@@ -630,7 +637,7 @@ void FUN_0072B230(void)
 		DAT_00B0FB74 = NULL;
 	}
 	if (DAT_00B0FB78) {
-		delete [] DAT_00B0FB78;
+		DELETE_CONVERT DAT_00B0FB78;
 		DAT_00B0FB78 = NULL;
 	}
 }

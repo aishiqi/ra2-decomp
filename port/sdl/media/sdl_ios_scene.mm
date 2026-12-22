@@ -7,6 +7,7 @@
 
 #if TARGET_OS_IOS
 
+#import <QuartzCore/CADisplayLink.h>
 #import <UIKit/UIKit.h>
 #include <SDL.h>
 #include <SDL_syswm.h>
@@ -23,6 +24,35 @@ static UIWindowScene * AppScene = nil;
 }
 @end
 
+static int RefreshRate = 0;
+
+// Asks for the display's full rate and notes the one iOS grants, which low power mode and heat lower.
+@interface RA2RefreshWatcher : NSObject
+@end
+
+@implementation RA2RefreshWatcher
+- (void)tick:(CADisplayLink *)link
+{
+	CFTimeInterval interval = link.targetTimestamp - link.timestamp;
+	if (interval > 0) RefreshRate = (int)(1.0 / interval + 0.5);
+}
+@end
+
+static void Watch_Refresh_Rate(void)
+{
+	static CADisplayLink * link = nil;
+	if (link != nil) return;
+	float fastest = (float)AppScene.screen.maximumFramesPerSecond;
+	link = [CADisplayLink displayLinkWithTarget:[[RA2RefreshWatcher alloc] init] selector:@selector(tick:)];
+	link.preferredFrameRateRange = CAFrameRateRangeMake(fastest < 80 ? fastest : 80, fastest, fastest);
+	[link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+}
+
+int RA2_iOS_Refresh_Rate(void)
+{
+	return RefreshRate;
+}
+
 void RA2_iOS_Attach_Window(SDL_Window * window)
 {
 	// The scene connects through the run loop, which SDL turns while the game starts.
@@ -34,10 +64,12 @@ void RA2_iOS_Attach_Window(SDL_Window * window)
 	ui.windowScene = AppScene;
 	ui.frame = AppScene.coordinateSpace.bounds;
 	[ui makeKeyAndVisible];
+	Watch_Refresh_Rate();
 }
 
 #else
 
 void RA2_iOS_Attach_Window(SDL_Window *) {}
+int RA2_iOS_Refresh_Rate(void) { return 0; }
 
 #endif

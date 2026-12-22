@@ -44,6 +44,10 @@ int Channel_Version(void);
 #include "wsproto.h"
 #include "wstring.h"
 #include "geometry.h"
+#ifdef RA2_SDL
+#include "menu/menu_lan.h"
+#define WS_Top_Window_ID RA2Lan_Dialog_ID
+#endif
 
 // SYNTHETIC: GAMEMD 0x005DACD0 SYMBOL
 // _$E2
@@ -2288,13 +2292,6 @@ bool __fastcall Is_Color_Taken(int id);
 void __fastcall FUN_005E8D90(int slot, NodeNameType * name);
 void __fastcall Send_Preview_To_Guests(MapPreviewClass * preview);
 
-#ifdef RA2_SDL
-static void Get_Join_Responses(void)
-{
-}
-#endif
-
-#ifndef RA2_SDL
 // FUNCTION: GAMEMD 0x005E00B0
 static void Get_Join_Responses(void)
 {
@@ -2495,10 +2492,14 @@ static void Get_Join_Responses(void)
 				Clear_Slot_Lists();
 				Reset_Slots();
 				Seat_First_Player(Session.GPacket.PlayerInfo.Slot);
+#ifndef RA2_SDL
 				FUN_0072CF40();
 				dialog = WS_Create_Dialog(ProgramInstance, IDD_MPLAYER_GUEST, MainWindow, MPlayer_Guest_Dialog_Proc, FALSE);
 				UI::RegisterWindow(dialog, IDD_MPLAYER_GUEST);
 				ShowWindow(dialog, SW_SHOWNORMAL);
+#else
+				RA2Lan_Open_Guest();
+#endif
 				display_users = true;
 
 				Send_Join_Queries(1, 1, 1, 0);
@@ -2572,6 +2573,7 @@ static void Get_Join_Responses(void)
 					ODMessageBox(item, 0, Net2Callback, 0);
 				}
 				if (WS_Top_Window_ID() == IDD_MPLAYER_GAME_LIST) {
+#ifndef RA2_SDL
 					HWND top = WS_Top_Window();
 					if (top) {
 						EnableWindow(top, TRUE);
@@ -2580,6 +2582,9 @@ static void Get_Join_Responses(void)
 							EnableWindow(name, TRUE);
 						}
 					}
+#else
+					RA2Lan_Join_Failed();
+#endif
 				} else {
 					_netresponse = IDCANCEL;
 				}
@@ -2721,6 +2726,7 @@ static void Get_Join_Responses(void)
 				FUN_005E9850();
 				dialog = WS_Find_Dialog(IDD_MPLAYER_GUEST);
 				FUN_005EDDE0(dialog, 1);
+#ifndef RA2_SDL
 				if (WS_Top_Window_ID() == 0x6b) {
 					HWND top = WS_Top_Window();
 					int sel = SendDlgItemMessage(top, 0x6eb, LB_GETCURSEL, 0, 0);
@@ -2728,6 +2734,9 @@ static void Get_Join_Responses(void)
 						((MultiplayerGameMode *)SendDlgItemMessage(top, 0x6eb, LB_GETITEMDATA, sel, 0))->vt_entry_90();
 					}
 				} else {
+#else
+				if (Session.MPGameMode) {
+#endif
 					Session.MPGameMode->vt_entry_90();
 				}
 			}
@@ -2994,6 +3003,14 @@ static void Get_Join_Responses(void)
 	}
 }
 
+#ifdef RA2_SDL
+void RA2Lan_Get_Join_Responses(void)
+{
+	Get_Join_Responses();
+}
+#endif
+
+#ifndef RA2_SDL
 
 // FUNCTION: GAMEMD 0x005E1CA0
 BOOL CALLBACK MPlayer_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)

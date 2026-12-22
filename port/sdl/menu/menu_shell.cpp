@@ -43,13 +43,18 @@ void FUN_0072DAA0(void);
 namespace UI { bool Updated(void); }
 
 bool RA2_Skirmish_Pending(void);
+bool RA2_Lan_Pending(void);
 void RA2_Replay_Menu(void);
+void RA2Menu_Score_Init(RA2MenuDialog & dialog);
 
 int RA2Menu_Main_Menu(bool (*cheat_key)(char chr))
 {
 	RA2_Replay_Menu();
 	if (RA2_Skirmish_Pending()) {
 		return 1;
+	}
+	if (RA2_Lan_Pending()) {
+		return 3;
 	}
 	int retval = 0x12;
 	RA2MenuDialog dialog(0xE2);
@@ -215,6 +220,9 @@ int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus)
 	}
 	if (resource == 0x100) {
 		dialog.Enable(0x689, LoadOptionsClass().Files_Present());
+	}
+	if (resource == 0x108) {
+		RA2Menu_Score_Init(dialog);
 	}
 	for (;;) {
 		int id = dialog.Process();

@@ -44,6 +44,9 @@ void RA2_Zoom_Command(char const * text);
 
 // The zoom buttons, the battlefield tooltip and, while zoomed, the cursor, in screen coordinates.
 void RA2_Zoom_Draw_Overlay(SDL_Renderer * renderer, int mouse_sx, int mouse_sy);
+
+// Whether the port draws the pointer in the menus, where iOS has no system pointer to show.
+bool RA2_Menu_Pointer_Shown(void);
 // A new primary of this many game pixels; any primary the zoom did not ask for ends the zoom.
 void RA2_Zoom_Primary(int width, int height);
 // True while the zoom itself is changing the game's video mode.

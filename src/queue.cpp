@@ -1121,6 +1121,9 @@ static int Build_Send_Packet(void *buf, int bufsize, int frame_delay, int num_cm
 #include "menu/menu_api.h"
 #endif
 BOOL CALLBACK Reconnect_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+#ifdef RA2_SDL
+void __fastcall Propose_Kick_Player(HWND window, int id);
+#endif
 void __fastcall Cast_Kick_Vote(int kicker, int kickee);
 void __fastcall Kick_Player_Now(ConnManClass *net, int kickee, FrameSyncStruct * their, bool error);
 int __fastcall Handle_Timeout(ConnManClass *net, FrameSyncStruct *their);
@@ -1133,6 +1136,11 @@ void Send_Port_Unreachable(void);
 
 static inline void Close_Reconnect_Dialog()
 {
+#ifdef RA2_SDL
+	RA2Menu_Reconnect_Close();
+	Map.Flag_To_Redraw(GS_REDRAW_ALL);
+	return;
+#endif
 	HWND dialog = WS_Find_Dialog(0xEA);
 	if (dialog) {
 		if (DAT_00B04470) {
@@ -1306,7 +1314,25 @@ static inline int Process_Reconnect_Dialog(ConnManClass *net, CDTimerClass<Syste
 			Kick_Player_Now(net, net->Connection_Index(Session.Players[i]->Player.ID), their, 1);
 		}
 	}
-	return RA2Menu_Reconnect_Abort_Requested();
+	int percent[MAX_PLAYERS];
+	int oldest_index = 0;
+	for (i = 1; i < num_conn; i++) {
+		if (their[i].frame < their[oldest_index].frame) {
+			oldest_index = i;
+		}
+	}
+	for (i = 0; i < Session.Players.Count(); i++) {
+		int index = i == 0 ? -1 : net->Connection_Index(Session.Players[i]->Player.ID);
+		unsigned progress = index < 0 ? 0 : DAT_00AFA418 - SyncBarFrameSync[index].unknown1;
+		percent[i] = MAX(100 - (int)(100 * progress / 1200), 0);
+	}
+	wchar_t const * waiting_for = reconn && num_conn > 0 ? Ipx.Connection_Name(Ipx.Connection_ID(oldest_index)) : NULL;
+	int kick = -1;
+	int abort = RA2Menu_Reconnect(fresh != 0, *timeout_timer / 60, waiting_for, percent, &kick);
+	if (kick > 0) {
+		Propose_Kick_Player(NULL, kick);
+	}
+	return abort;
 }
 #endif
 
