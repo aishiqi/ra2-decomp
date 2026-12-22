@@ -273,6 +273,10 @@ void DisplayClass::Set_View_Dimensions(Rect const & dimensions)
 		ToolTips->Add(&tooltip);
 	}
 
+#ifdef RA2_SDL
+	bool RA2_Zoom_Changing_Mode(void);
+	if (!RA2_Zoom_Changing_Mode())
+#endif
 	Session.Messages.Init(
 		TacticalRect.X + 3, TacticalRect.Y,
 		6,
@@ -284,6 +288,9 @@ void DisplayClass::Set_View_Dimensions(Rect const & dimensions)
 		MAX_MESSAGE_LENGTH - 14,
 		TacticalRect.Width - 6);
 
+#ifdef RA2_SDL
+	if (!RA2_Zoom_Changing_Mode())
+#endif
 	Session.Messages.Set_Width(TacticalRect.Width);
 
 	DebugString("Set_View_Dimensions(exit)\n");

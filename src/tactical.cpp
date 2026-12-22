@@ -1083,6 +1083,19 @@ void Tactical::DrawTimer(int index, ColorScheme * scheme, int time, wchar_t cons
 		}
 	}
 
+#ifdef RA2_SDL
+	Surface * RA2_Zoom_Timer_Surface(int * width, int * height);
+	int own_width, own_height;
+	Surface * own = RA2_Zoom_Timer_Surface(&own_width, &own_height);
+	if (own != NULL) {
+		int y = own_height - (font->field_1C + 2) * (index + 1);
+		Point2D at1(own_width - width - 3, y);
+		Fancy_Text_Print_Wide(buf2, own, &own->Get_Rect(), &at1, scheme, 0, TextPrintType(0x4618));
+		Point2D at2(own_width - 3, y);
+		Fancy_Text_Print_Wide(buf3, own, &own->Get_Rect(), &at2, flash, 0, TextPrintType(0x4618));
+		return;
+	}
+#endif
 	Point2D pt1(TacticalRect.Width - width - 3, TacticalRect.Height - (font->field_1C + 2) * (index + 1));
 	Fancy_Text_Print_Wide(buf2, CompositeSurface, &CompositeSurface->Get_Rect(), &pt1, scheme, 0, TextPrintType(0x4618));
 

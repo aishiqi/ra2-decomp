@@ -14,7 +14,9 @@
 #include "_convert.h"
 #include "mouse.h"
 #include "msanim.h"
+#include "msglist.h"
 #include "rect.h"
+#include "session.h"
 #include "tactical.h"
 #include "wwmous.h"
 #include "_surface.h"
@@ -110,6 +112,21 @@ bool Scrolled = false;
 
 SDL_Texture * TipTexture = NULL;
 int TipTextureW = 0, TipTextureH = 0;
+
+// Text the game draws at the battlefield's edges, kept at the screen's edges at its own size.
+struct TextLayer {
+	DSurface * Surf;
+	int Width, Height;
+	unsigned Frame;
+	bool Visible, Fresh;
+	SDL_Texture * Texture;
+	SDL_Renderer * Owner;
+};
+TextLayer MessageLayer, TimerLayer;
+int const MESSAGE_HEIGHT = 160;
+int const TIMER_HEIGHT = 240;
+// The layer's color for pixels the game drew nothing on.
+unsigned short const LAYER_CLEAR = 0xF81F;
 
 int Screen_Field_W(void) { return BaseW - SIDEBAR_WIDTH; }
 int Screen_Field_H(void) { return BaseH - BAR_HEIGHT; }
@@ -483,6 +500,64 @@ bool Fit_Surface(DSurface ** surface, int w, int h)
 	return *surface != NULL && (*surface)->SurfacePtr != NULL;
 }
 
+// The layer's surface for this frame, cleared the first time the frame asks for it.
+DSurface * Open_Layer(TextLayer & layer, int height)
+{
+	if (!RA2_Zoom_Active() || !Battle_View()) return NULL;
+	int width = Screen_Field_W();
+	if (height > Screen_Field_H()) height = Screen_Field_H();
+	if (layer.Surf == NULL || layer.Width != width || layer.Height != height || layer.Surf->HiScale != RA2_HiDPI_Base_Scale) {
+		delete layer.Surf;
+		int scale = RA2_HiDPI_Scale;
+		RA2_HiDPI_Scale = RA2_HiDPI_Base_Scale;
+		layer.Surf = new DSurface(width, height);
+		RA2_HiDPI_Scale = scale;
+		layer.Width = width;
+		layer.Height = height;
+		layer.Frame = 0;
+	}
+	if (layer.Surf->SurfacePtr == NULL) return NULL;
+	if (layer.Frame != Serial) {
+		layer.Surf->Fill(LAYER_CLEAR);
+		layer.Frame = Serial;
+	}
+	return layer.Surf;
+}
+
+void Draw_Layer(SDL_Renderer * renderer, TextLayer & layer, int sy)
+{
+	if (!layer.Visible || layer.Surf == NULL || !Battle_View()) return;
+	int s = layer.Surf->HiScale > 0 ? layer.Surf->HiScale : 1;
+	int pw = layer.Width * s, ph = layer.Height * s;
+	if (renderer != layer.Owner) {
+		layer.Texture = NULL;
+		layer.Owner = renderer;
+	}
+	int tw = 0, th = 0;
+	if (layer.Texture != NULL) SDL_QueryTexture(layer.Texture, NULL, NULL, &tw, &th);
+	if (layer.Texture == NULL || tw != pw || th != ph) {
+		if (layer.Texture != NULL) SDL_DestroyTexture(layer.Texture);
+		layer.Texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pw, ph);
+		if (layer.Texture == NULL) return;
+		SDL_SetTextureBlendMode(layer.Texture, SDL_BLENDMODE_BLEND);
+		layer.Fresh = true;
+	}
+	if (layer.Fresh) {
+		void * texels = NULL;
+		int pitch = 0;
+		if (SDL_LockTexture(layer.Texture, NULL, &texels, &pitch) != 0) return;
+		for (int y = 0; y < ph; y++) {
+			unsigned short const * row = (unsigned short const *)((unsigned char const *)layer.Surf->SurfacePtr + (size_t)y * layer.Surf->Pitch);
+			Uint32 * out = (Uint32 *)((unsigned char *)texels + (size_t)y * pitch);
+			for (int x = 0; x < pw; x++) out[x] = row[x] == LAYER_CLEAR ? 0 : 0xFF000000u | Pixel(row[x]);
+		}
+		SDL_UnlockTexture(layer.Texture);
+		layer.Fresh = false;
+	}
+	SDL_Rect dst = { 0, sy, layer.Width, layer.Height };
+	SDL_RenderCopy(renderer, layer.Texture, NULL, &dst);
+}
+
 void Draw_Cursor(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 {
 	if (_Mouse == NULL) return;
@@ -700,6 +775,30 @@ Surface * RA2_Zoom_Tooltip_Surface(Rect const & where)
 	TipWhere = where;
 	TipFrame = Serial;
 	return TipSurface;
+}
+
+// Draws the message list for the top of the screen; false when the game should draw it as usual.
+bool RA2_Zoom_Draw_Messages(void)
+{
+	if (!RA2_Zoom_Active() || !Battle_View()) return false;
+	if (Session.Messages.Num_Messages() == 0 && !Session.Messages.Is_Edit()) return true;
+	DSurface * own = Open_Layer(MessageLayer, MESSAGE_HEIGHT);
+	if (own == NULL) return false;
+	Surface * page = LogicalSurface;
+	LogicalSurface = own;
+	Session.Messages.Draw();
+	LogicalSurface = page;
+	return true;
+}
+
+// A surface for the countdowns at the battlefield's bottom right corner, or NULL for the game's own.
+Surface * RA2_Zoom_Timer_Surface(int * width, int * height)
+{
+	DSurface * own = Open_Layer(TimerLayer, TIMER_HEIGHT);
+	if (own == NULL) return NULL;
+	*width = TimerLayer.Width;
+	*height = TimerLayer.Height;
+	return own;
 }
 
 /*
@@ -929,7 +1028,11 @@ void RA2_Zoom_Draw_Overlay(SDL_Renderer * renderer, int mouse_sx, int mouse_sy)
 		return;
 	}
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-	if (RA2_Zoom_Active()) Draw_Tooltip(renderer, mouse_sx, mouse_sy);
+	if (RA2_Zoom_Active()) {
+		Draw_Layer(renderer, MessageLayer, 0);
+		Draw_Layer(renderer, TimerLayer, Screen_Field_H() - TimerLayer.Height);
+		Draw_Tooltip(renderer, mouse_sx, mouse_sy);
+	}
 	if (Battle_View()) Draw_Buttons(renderer, mouse_sx, mouse_sy);
 	if (RA2_Port_Draws_Rubber_Band()) Draw_Rubber_Band(renderer, mouse_sx, mouse_sy);
 	if (menu_pointer || RA2_Zoom_Draws_Cursor()) Draw_Cursor(renderer, mouse_sx, mouse_sy);
@@ -1053,5 +1156,7 @@ void RA2_Zoom_Frame_Drawn(void)
 {
 	AwaitingDraw = false;
 	TipVisible = TipFrame == Serial;
+	MessageLayer.Visible = MessageLayer.Fresh = MessageLayer.Frame == Serial;
+	TimerLayer.Visible = TimerLayer.Fresh = TimerLayer.Frame == Serial;
 	Serial++;
 }

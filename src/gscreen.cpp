@@ -245,6 +245,10 @@ void GScreenClass::Render(void)
 
 	if (Buttons) Buttons->Draw_All(false);
 
+#ifdef RA2_SDL
+	bool RA2_Zoom_Draw_Messages(void);
+	if (!RA2_Zoom_Draw_Messages())
+#endif
 	Session.Messages.Draw();
 
 	if (ToolTips != NULL) {

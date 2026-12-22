@@ -1967,6 +1967,8 @@ static void Run_Input_Script(void)
 			Script_Key(text, true);
 		} else if (strcmp(verb, "keyup") == 0) {
 			Script_Key(text, false);
+		} else if (strcmp(verb, "text") == 0) {
+			Post_Text(text);
 		} else if (strcmp(verb, "focus") == 0) {
 			Post_Activation(a != 0);
 		} else if (strcmp(verb, "zoom") == 0) {
