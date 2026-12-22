@@ -1357,8 +1357,12 @@ static void Auto_Step(void)
 ** Entry point
 */
 
+// Every player starts at the chosen speed; the host's timing events adjust it from there.
 static void Set_Frame_Timing(void)
 {
+	int speed = Session.Options.GameSpeed;
+	Options.GameSpeed = speed;
+	Session.DesiredFrameRate = speed <= 0 ? 60 : (speed == 1 ? 45 : 60 / speed);
 	Session.FrameSendRate = 5;
 	Session.LatencyFudge = 0;
 	Session.PrecalcMaxAhead = 0;

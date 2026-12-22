@@ -485,7 +485,12 @@ static void Generate_Real_Timing_Event(ConnManClass *net, int my_sent)
 	DebugString("Generate_Real_Timing_Event\n");
 
 	if (Session.PrecalcMaxAhead == 0 && Session.PrecalcDesiredFrameRate == 0) {
+#ifdef RA2_SDL
+		// On a local network the players' frame times alone settle the speed, from the first ones on.
+		if (my_sent < 5 && Session.Type != GAME_IPX) {
+#else
 		if (my_sent < 5) {
+#endif
 			return;
 		}
 
