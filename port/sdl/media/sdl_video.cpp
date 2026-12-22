@@ -100,6 +100,8 @@ int PrimaryPitch = 0;
 // Pixels per game pixel in the primary on each axis.
 int PrimaryScale = 1;
 SDL_atomic_t Dirty;
+// Set when the primary's pixels may differ from those last converted for the screen.
+SDL_atomic_t PixelsChanged;
 Uint32 LastPresent = 0;
 
 unsigned char Palette[768];
@@ -837,6 +839,7 @@ HWND RA2_Window_Create(char const * title, int width, int height, bool windowed)
 	Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_ACCELERATED);
 	if (Renderer == NULL) Renderer = SDL_CreateRenderer(Window, -1, SDL_RENDERER_SOFTWARE);
 	if (Renderer != NULL) {
+		RA2_Gpu_Fetch_Ahead(Renderer);
 		Apply_Layout(ModeWidth, ModeHeight);
 		if (!windowed) {
 			int output_w = 0, output_h = 0;
@@ -1010,6 +1013,7 @@ void RA2_Video_Set_Primary(void * pixels, int width, int height, int pitch)
 			ModeHeight = GameHeight;
 		}
 	}
+	SDL_AtomicSet(&PixelsChanged, 1);
 	SDL_AtomicSet(&Dirty, 1);
 }
 
@@ -1023,6 +1027,7 @@ static bool Frames_Running(void)
 
 void RA2_Video_Mark_Dirty(void)
 {
+	SDL_AtomicSet(&PixelsChanged, 1);
 	SDL_AtomicSet(&Dirty, 1);
 	if (On_Main_Thread() && !Pumping && !Frames_Running() && SDL_GetTicks() - LastPresent >= 4) {
 		RA2_Video_Present();
@@ -1075,10 +1080,10 @@ static bool Present_Due(void)
 	if (RA2_iOS_Refresh_Rate() > 0) refresh = RA2_iOS_Refresh_Rate();
 	double elapsed = last != 0 ? (double)(now - last) / frequency : 1.0;
 	last = now;
-	if (refresh <= 0) return true;
+	if (refresh <= 0) return RA2_Gpu_Present_Ready();
 	credit += elapsed * refresh * 0.95;
 	if (credit > 1.5) credit = 1.5;
-	if (credit < 1.0) return false;
+	if (credit < 1.0 || !RA2_Gpu_Present_Ready()) return false;
 	credit -= 1.0;
 	return true;
 }
@@ -1086,6 +1091,7 @@ static bool Present_Due(void)
 void RA2_Video_Game_Frame(void)
 {
 	Game_Frames++;
+	SDL_AtomicSet(&PixelsChanged, 1);
 	RA2_Zoom_Frame_Drawn();
 	LastGameFrame = SDL_GetTicks();
 	if (LastGameFrame == 0) LastGameFrame = 1;
@@ -1192,6 +1198,7 @@ void RA2_Video_Present(void)
 			TextureWidth = width;
 			TextureHeight = height;
 			TextureScale = scale;
+			SDL_AtomicSet(&PixelsChanged, 1);
 		}
 		if (LayoutWidth != shown_width || LayoutHeight != shown_height) {
 			LayoutWidth = shown_width;
@@ -1241,11 +1248,13 @@ void RA2_Video_Present(void)
 		if (!drawn && Texture == NULL) {
 			Texture = SDL_CreateTexture(Renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width * scale, height * scale);
 			if (Texture != NULL && Fullscreen_Pixel()) SDL_SetTextureScaleMode(Texture, SDL_ScaleModeNearest);
+			SDL_AtomicSet(&PixelsChanged, 1);
 		}
 		if (!drawn && Texture != NULL) {
 			void * texels = NULL;
 			int texel_pitch = 0;
-			if (SDL_LockTexture(Texture, NULL, &texels, &texel_pitch) == 0) {
+			// A moved cursor alone draws over the picture the texture already holds.
+			if (SDL_AtomicSet(&PixelsChanged, 0) != 0 && SDL_LockTexture(Texture, NULL, &texels, &texel_pitch) == 0) {
 				Convert_Primary(pixels, PrimaryPitch, texels, texel_pitch, width * scale, height * scale);
 				SDL_UnlockTexture(Texture);
 			}

@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #include <SDL.h>
+#include <objc/runtime.h>
 #include <dispatch/dispatch.h>
 #include <stdio.h>
 #include <string.h>
@@ -175,6 +176,67 @@ void Copy_Band(void * context, size_t band)
 	}
 }
 
+}
+
+// Fetches the layer's next drawable on its own thread, since the layer makes its caller wait
+// until the display has freed one. One is kept ready, and the game takes it without waiting.
+static dispatch_queue_t FetchQueue = nil;
+static NSCondition * FetchLock = nil;
+static id<CAMetalDrawable> Fetched = nil;
+static bool Fetching = false;
+
+@interface RA2FetchedLayer : CAMetalLayer
+@end
+
+@implementation RA2FetchedLayer
+- (void)fetchAhead
+{
+	Fetching = true;
+	dispatch_async(FetchQueue, ^{
+		@autoreleasepool {
+			id<CAMetalDrawable> drawable = [super nextDrawable];
+			[FetchLock lock];
+			Fetched = drawable;
+			Fetching = false;
+			[FetchLock broadcast];
+			[FetchLock unlock];
+		}
+	});
+}
+
+- (id<CAMetalDrawable>)nextDrawable
+{
+	[FetchLock lock];
+	while (Fetching) [FetchLock wait];
+	id<CAMetalDrawable> drawable = Fetched;
+	Fetched = nil;
+	CGSize size = self.drawableSize;
+	// One fetched before the window changed size no longer fits it.
+	if (drawable != nil && (drawable.texture.width != (NSUInteger)size.width || drawable.texture.height != (NSUInteger)size.height)) drawable = nil;
+	if (drawable == nil) drawable = [super nextDrawable];
+	[self fetchAhead];
+	[FetchLock unlock];
+	return drawable;
+}
+@end
+
+void RA2_Gpu_Fetch_Ahead(SDL_Renderer * renderer)
+{
+	CAMetalLayer * layer = (__bridge CAMetalLayer *)SDL_RenderGetMetalLayer(renderer);
+	if (layer == nil || object_getClass(layer) != [CAMetalLayer class]) return;
+	FetchQueue = dispatch_queue_create("ra2.drawables", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+	FetchLock = [NSCondition new];
+	Fetched = nil;
+	object_setClass(layer, [RA2FetchedLayer class]);
+}
+
+bool RA2_Gpu_Present_Ready(void)
+{
+	if (FetchLock == nil) return true;
+	[FetchLock lock];
+	bool ready = !Fetching;
+	[FetchLock unlock];
+	return ready;
 }
 
 void RA2_Gpu_Forget_Primary(void)
