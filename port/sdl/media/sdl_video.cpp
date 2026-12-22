@@ -1116,13 +1116,14 @@ int RA2_Video_Target_Fps(void)
 static bool Cursor_High_Refresh = false;
 static int Presented_Mouse_X = -1, Presented_Mouse_Y = -1;
 
-// With --gpu the primary goes to the GPU as RGB565 and a shader converts and scales it.
+// With --gpu, the default on iPhone and iPad, the primary goes to the GPU as RGB565 and a shader
+// converts and scales it.
 static bool Use_Gpu = false;
 
 bool RA2_Video_Fps_Argument(char const * arg)
 {
-	if (strcmp(arg, "--gpu") == 0) {
-		Use_Gpu = true;
+	if (strcmp(arg, "--gpu") == 0 || strcmp(arg, "--no-gpu") == 0) {
+		Use_Gpu = arg[2] == 'g';
 		return true;
 	}
 	if (strcmp(arg, "--cursor_high_refresh") == 0) {

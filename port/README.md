@@ -141,7 +141,8 @@ cmake --build build/ios-sim -j12
 
 The game reads its files from the app's Documents folder (Finder can copy them there), or from
 `RA2_GAME_DIR`. A launch with no arguments takes them from `arguments.txt` in that folder. The game
-size defaults to 608 pixels tall at the screen's proportions, drawn at `--high_dpi_scale=2`.
+size defaults to 608 pixels tall (768 on an iPad) at the screen's proportions, drawn at
+`--high_dpi_scale=2`. The GPU converts the picture's colours unless `--no-gpu` is given.
 
 ```bash
 xcrun simctl install booted build/ios-sim/gamemd.app

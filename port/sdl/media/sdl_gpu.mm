@@ -72,6 +72,10 @@ bool Setup(SDL_Renderer * renderer)
 		return false;
 	}
 	Device = layer.device;
+#if TARGET_OS_SIMULATOR
+	// The simulator's GPU claims the family but has no RGB565 textures.
+	Device = nil;
+#endif
 	if (Device == nil || ![Device supportsFamily:MTLGPUFamilyApple1]) {
 		fprintf(stderr, "[gpu] this GPU has no 16-bit RGB565 textures; colour conversion stays on the CPU\n");
 		return false;

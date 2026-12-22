@@ -103,22 +103,24 @@ static bool Has_Argument(std::vector<std::string> const & words, char const * pr
 	return false;
 }
 
-// Fills in a landscape game size 608 pixels tall matching the screen, and a 2x drawing scale.
+// Fills in a landscape game size matching the screen, 608 pixels tall or 768 on an iPad, a 2x
+// drawing scale, and colour conversion on the GPU unless --no-gpu is given.
 // The game returns to its 800x600 menus only from a size differing from it in both dimensions.
 static void Add_Phone_Defaults(std::vector<std::string> & words)
 {
-	int const height = 608;
 	if (!Has_Argument(words, "--resolution=")) {
 		SDL_Rect bounds;
 		if (SDL_GetDisplayBounds(0, &bounds) == 0 && bounds.w > 0 && bounds.h > 0) {
 			int longer = bounds.w > bounds.h ? bounds.w : bounds.h;
 			int shorter = bounds.w > bounds.h ? bounds.h : bounds.w;
+			int height = shorter >= 700 ? 768 : 608;
 			int width = (height * longer / shorter) & ~3;
 			if (width < 808) width = 808;
 			words.push_back("--resolution=" + std::to_string(width) + "x" + std::to_string(height));
 		}
 	}
 	if (!Has_Argument(words, "--high_dpi_scale=")) words.push_back("--high_dpi_scale=2");
+	if (!Has_Argument(words, "--no-gpu")) words.push_back("--gpu");
 }
 #endif
 
@@ -168,9 +170,9 @@ int main(int argc, char ** argv)
 		}
 		if (RA2_Skirmish_Argument(arg)) continue;
 		if (RA2_Lan_Argument(arg)) continue;
+		if (RA2_Internet_Argument(arg)) continue;
 		if (RA2_Replay_Argument(arg)) continue;
 		if (RA2_HiDPI_Argument(arg)) continue;
-		if (RA2_Internet_Argument(arg)) continue;
 		if (RA2_Video_Fps_Argument(arg)) continue;
 		if (!line.empty()) line += ' ';
 		line += arg;

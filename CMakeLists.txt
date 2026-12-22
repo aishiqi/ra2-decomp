@@ -57,7 +57,8 @@ if(RA2_IOS)
     MACOSX_BUNDLE_SHORT_VERSION_STRING "1.001")
   target_compile_definitions(gamemd PRIVATE RA2_IOS=1)
   # An Xcode archive installs only the app, so it can be uploaded to App Store Connect.
-  set_target_properties(gamemd PROPERTIES XCODE_ATTRIBUTE_SKIP_INSTALL NO XCODE_ATTRIBUTE_INSTALL_PATH "/Applications"
+  # It runs on iPhone and iPad.
+  set_target_properties(gamemd PROPERTIES XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2" XCODE_ATTRIBUTE_SKIP_INSTALL NO XCODE_ATTRIBUTE_INSTALL_PATH "/Applications"
     XCODE_ATTRIBUTE_GCC_GENERATE_DEBUGGING_SYMBOLS YES XCODE_ATTRIBUTE_DEBUG_INFORMATION_FORMAT "dwarf-with-dsym")
   # The player's game folder, named by RA2_IOS_GAME_DATA, travels inside the app; without it the
   # player copies the game into the app's Documents folder.
