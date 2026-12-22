@@ -77,12 +77,13 @@ void _DrawMessage(int, const wchar_t * message, HWND)
 
 static void Open(wchar_t const * waiting_for)
 {
-	WasTactical = TacticalActive;
-	TacticalActive = false;
 	WasCaptured = MouseCursor->Is_Captured();
 	if (WasCaptured) MouseCursor->Release_Mouse();
 
+	// The dialog returns the battlefield to the screen's size, which it does only while a battle shows.
 	Dialog = new RA2MenuDialog(0xEA);
+	WasTactical = TacticalActive;
+	TacticalActive = false;
 	Dialog->Draw_Callback = Draw_Bars;
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		bool present = i < Session.Players.Count();
@@ -124,8 +125,8 @@ int RA2Menu_Reconnect(bool fresh, int seconds, wchar_t const * waiting_for, int 
 void RA2Menu_Reconnect_Close(void)
 {
 	if (Dialog == NULL) return;
+	TacticalActive = WasTactical;
 	delete Dialog;
 	Dialog = NULL;
-	TacticalActive = WasTactical;
 	if (WasCaptured) MouseCursor->Capture_Mouse();
 }
