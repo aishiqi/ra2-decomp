@@ -1106,6 +1106,11 @@ void RA2_Video_Game_Frame(void)
 // The game logic rate given by --fps=N, or 0 to leave the game speed as set.
 static int Target_Fps = 0;
 
+int RA2_Video_Target_Fps(void)
+{
+	return Target_Fps;
+}
+
 // With --cursor_high_refresh the port draws the cursor and the selection box over the last game
 // frame and shows them at the display's refresh rate, between the game's frames too.
 static bool Cursor_High_Refresh = false;

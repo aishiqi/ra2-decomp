@@ -359,6 +359,7 @@ void Planning_Free_Nodes(void);
 void Planning_Update(void);
 
 #ifdef RA2_SDL
+#include "media/sdl_speed.h"
 bool RA2_Replay_Inspecting(void);
 void RA2_Replay_Idle(void);
 void RA2_Zoom_Main_Loop(void);
@@ -563,6 +564,9 @@ bool Main_Loop(void)
 		FrameTimer = 2;
 	} else {
 		FrameTimer = Options.GameSpeed;
+#ifdef RA2_SDL
+		if (RA2_Speed_Is_120()) FrameTimer = 0;
+#endif
 	}
 
 	if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
@@ -759,6 +763,9 @@ void Sync_Delay(void)
 			Sleep(0);
 		}
 	} else {
+#ifdef RA2_SDL
+		RA2_Speed_Wait();
+#endif
 		if (FrameTimer) {
 			Wait_Blit();
 			while (FrameTimer) {

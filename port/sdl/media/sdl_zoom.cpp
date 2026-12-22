@@ -130,9 +130,10 @@ bool Battle_View(void)
 	return In_Battle() && _dialog_count == 0 && SuspendDepth == 0;
 }
 
+// Menus are laid out for the screen's own size, so the canvas has no margin under them.
 int Want_Margin(void)
 {
-	return RA2_Cursor_High_Refresh() && In_Battle() ? SCROLL_MARGIN : 0;
+	return RA2_Cursor_High_Refresh() && In_Battle() && SuspendDepth == 0 ? SCROLL_MARGIN : 0;
 }
 
 bool Canvas_Differs(void)

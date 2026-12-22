@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "menu_dialog.h"
+#include "media/sdl_speed.h"
 
 #include "_command.h"
 #include "_keyboar.h"
@@ -74,6 +75,30 @@ static void Init_Slider(RA2MenuDialog & dialog, int id, int maximum, int positio
 {
 	dialog.Slider_Set_Range(id, 0, maximum);
 	dialog.Slider_Set_Pos(id, position);
+}
+
+// Names a settings slider's position beside it.
+static void Label_Setting(RA2MenuDialog & dialog, int id, bool network)
+{
+	int pos = dialog.Slider_Get_Pos(id);
+	switch (id) {
+		case 0x529:
+			if (!network && pos == RA2_SPEED_120_POS) {
+				dialog.Set_Text(0x671, L"120 FPS");
+			} else {
+				Set_Label(dialog, 0x671, DAT_00822730[pos > 6 ? 6 : pos]);
+			}
+			break;
+		case 0x52A:
+			Set_Label(dialog, 0x672, DAT_0082274C[pos]);
+			break;
+		case 0x52B:
+			Set_Label(dialog, 0x673, DAT_00822768[pos]);
+			break;
+		case 0x50F:
+			if (GameActive == false) Set_Label(dialog, 0x670, DAT_00822774[pos]);
+			break;
+	}
 }
 
 void __fastcall Restate_Mission(ScenarioClass * scen)
@@ -315,12 +340,16 @@ void GameControlsClass::Dialog(void)
 		return;
 	}
 
+	// Network games agree on one of the original speeds, which end at 60.
+	bool network = GameActive == true && Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH;
 	if ((Session.Type == GAME_NORMAL && !DAT_00A8EDDC) || Session.MultiplayerObserver) {
 		dialog.Show(0x529, false);
 		dialog.Show(0x714, false);
 		dialog.Show(0x671, false);
-	} else {
+	} else if (network) {
 		Init_Slider(dialog, 0x529, 6, 6 - Options.GameSpeed);
+	} else {
+		Init_Slider(dialog, 0x529, RA2_SPEED_STEPS, RA2_Speed_To_Slider(Options.GameSpeed, RA2_Speed_120));
 	}
 	Init_Slider(dialog, 0x52A, 6, 6 - Options.ScrollRate);
 	Init_Slider(dialog, 0x52B, 2, Options.DetailLevel);
@@ -331,6 +360,11 @@ void GameControlsClass::Dialog(void)
 		dialog.Enable(0x52D, FUN_00407000() != 0);
 	} else {
 		Init_Slider(dialog, 0x50F, 2, Options.Difficulty);
+	}
+
+	static int const sliders[] = { 0x529, 0x52A, 0x52B, 0x50F };
+	for (int i = 0; i < 4; i++) {
+		if (dialog.Control(sliders[i]) != NULL) Label_Setting(dialog, sliders[i], network);
 	}
 
 	while (res == -1) {
@@ -356,27 +390,24 @@ void GameControlsClass::Dialog(void)
 				res = 1;
 				break;
 			case 0x529:
-				Set_Label(dialog, 0x671, DAT_00822730[dialog.Slider_Get_Pos(id)]);
-				break;
 			case 0x52A:
-				Set_Label(dialog, 0x672, DAT_0082274C[dialog.Slider_Get_Pos(id)]);
-				break;
 			case 0x52B:
-				Set_Label(dialog, 0x673, DAT_00822768[dialog.Slider_Get_Pos(id)]);
-				break;
 			case 0x50F:
-				if (GameActive == false) {
-					Set_Label(dialog, 0x670, DAT_00822774[dialog.Slider_Get_Pos(id)]);
-				}
+				Label_Setting(dialog, id, network);
 				break;
 		}
 	}
 
 	if (res == 1) {
 		if (dialog.Control(0x529) != NULL && dialog.Control(0x529)->IsVisible) {
-			int gamespeed = 6 - dialog.Slider_Get_Pos(0x529);
+			bool is_120 = false;
+			int gamespeed = network ? 6 - dialog.Slider_Get_Pos(0x529) : RA2_Slider_To_Speed(dialog.Slider_Get_Pos(0x529), &is_120);
+			if (!network) {
+				RA2_Speed_120 = is_120;
+				RA2_Speed_Save();
+			}
 			if (Options.GameSpeed != gamespeed) {
-				if (GameActive == true && Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH) {
+				if (network) {
 					OutList.Add(EventClass(PlayerPtr->HeapID, EventClass::GAMESPEED, gamespeed));
 				} else {
 					Options.GameSpeed = gamespeed;

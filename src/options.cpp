@@ -35,6 +35,7 @@
 #include "stringtable.h"
 
 #ifdef RA2_SDL
+#include "media/sdl_speed.h"
 #include "media/sdl_media.h"
 #endif
 #ifndef RA2_SDL
@@ -250,6 +251,9 @@ void OptionsClass::Load_Settings(void)
 
 	GameSpeed = RA2MDINI.Get_Int("Options", "GameSpeed", GameSpeed);
 	DebugString("GameSpeed = %d\n", GameSpeed);
+#ifdef RA2_SDL
+	RA2_Speed_Load();
+#endif
 
 	Difficulty = RA2MDINI.Get_Int("Options", "Difficulty", Difficulty);
 	Difficulty = MIN(Difficulty, 4);
@@ -366,6 +370,9 @@ void OptionsClass::Save_Settings(void)
 	DebugString("Saving game settings\n");
 
 	RA2MDINI.Put_Int("Options", "GameSpeed", GameSpeed);
+#ifdef RA2_SDL
+	RA2_Speed_Save();
+#endif
 	RA2MDINI.Put_Int("Options", "Difficulty", Difficulty);
 	RA2MDINI.Put_Int("Options", "CampDifficulty", CampDifficulty);
 	RA2MDINI.Put_Int("Options", "ScrollMethod", ScrollMethod);
