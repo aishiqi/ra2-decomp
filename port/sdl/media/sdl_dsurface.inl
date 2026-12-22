@@ -21,7 +21,8 @@ DSurface::DSurface(int width, int height, unsigned char system_memory, bool devi
 	SurfacePtr(NULL),
 	Pitch(width * 2),
 	ProxyPtr(NULL),
-	MirrorPtr(NULL)
+	MirrorPtr(NULL),
+	BlockIDs(NULL)
 {
 	if (width > 0 && height > 0) {
 		RA2_HiDPI_Allocate(this);
@@ -36,9 +37,11 @@ DSurface::~DSurface(void)
 	free(SurfacePtr);
 	free(ProxyPtr);
 	free(MirrorPtr);
+	free(BlockIDs);
 	SurfacePtr = NULL;
 	ProxyPtr = NULL;
 	MirrorPtr = NULL;
+	BlockIDs = NULL;
 }
 
 DSurface::DSurface(void) :
@@ -49,7 +52,8 @@ DSurface::DSurface(void) :
 	SurfacePtr(NULL),
 	Pitch(0),
 	ProxyPtr(NULL),
-	MirrorPtr(NULL)
+	MirrorPtr(NULL),
+	BlockIDs(NULL)
 {
 }
 

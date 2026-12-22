@@ -27,6 +27,7 @@
 #include <ctype.h>
 #include <unistd.h>
 #include <dispatch/dispatch.h>
+#include <atomic>
 #include <string>
 #include <mutex>
 #include <unordered_map>
@@ -299,6 +300,39 @@ static Rect Union_Rect(Rect const & a, Rect const & b)
 
 static void Sync_Proxy(DSurface & surface, Rect const & area);
 
+// Each block of a scaled surface has a number for its content: blocks with the same number hold
+// the same pixels, so a copy between them has nothing to do.
+int const BLOCK_W = 64;
+int const BLOCK_H = 32;
+
+static unsigned __int64 New_Content(void)
+{
+	static std::atomic<unsigned __int64> next(1);
+	return(next.fetch_add(1, std::memory_order_relaxed));
+}
+
+static inline int Blocks_Across(DSurface const & surface) { return((surface.Get_Width() + BLOCK_W - 1) / BLOCK_W); }
+static inline int Blocks_Down(DSurface const & surface) { return((surface.Get_Height() + BLOCK_H - 1) / BLOCK_H); }
+static inline unsigned __int64 * Content(DSurface const & surface) { return(surface.BlockIDs); }
+static inline unsigned __int64 * Proxy_Content(DSurface const & surface) { return(surface.BlockIDs + (size_t)Blocks_Across(surface) * Blocks_Down(surface)); }
+
+// The blocks of `area`, which lies within the surface, get new numbers. With `proxy_too` the
+// proxy was given the same change, so where it was current it stays so.
+static void New_Contents(DSurface & surface, Rect const & area, bool proxy_too)
+{
+	if (surface.BlockIDs == NULL) return;
+	int across = Blocks_Across(surface);
+	unsigned __int64 * content = Content(surface);
+	unsigned __int64 * proxy = Proxy_Content(surface);
+	for (int by = area.Y / BLOCK_H; by <= (area.Y + area.Height - 1) / BLOCK_H; by++) {
+		for (int bx = area.X / BLOCK_W; bx <= (area.X + area.Width - 1) / BLOCK_W; bx++) {
+			int i = by * across + bx;
+			unsigned __int64 number = New_Content();
+			if (proxy_too && proxy[i] == content[i]) proxy[i] = number;
+			content[i] = number;
+		}
+	}
+}
 
 // Before drawing straight to the scaled pixels of a locked surface, writes what the locking
 // code has changed so far, so that the drawing lands on top of it.
@@ -316,17 +350,7 @@ static void Touched(DSurface & surface, Rect const & rect)
 {
 	Rect area = Intersect(rect, surface.Get_Rect());
 	if (!area.Is_Valid()) return;
-	if (surface.Is_Locked()) {
-		int count = surface.ProxyPendingCount;
-		if (count == ARRAY_SIZE(surface.ProxyPending)) {
-			for (int i = 1; i < count; i++) surface.ProxyPending[0] = Union_Rect(surface.ProxyPending[0], surface.ProxyPending[i]);
-			count = 1;
-		}
-		surface.ProxyPending[count] = area;
-		surface.ProxyPendingCount = count + 1;
-	} else {
-		surface.ProxyStale = Union_Rect(surface.ProxyStale, area);
-	}
+	New_Contents(surface, area, false);
 	if (surface.Is_Primary()) RA2_Video_Mark_Dirty();
 }
 
@@ -347,16 +371,17 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 	int height = surface->Get_Height();
 	int scale = RA2_HiDPI_Scale;
 	surface->HiScale = scale;
-	surface->ProxyStale = Rect(0, 0, 0, 0);
-	surface->ProxyPendingCount = 0;
 	surface->ProxyLent = false;
 	surface->ProxyLentArea = Rect(0, 0, 0, 0);
+	surface->ProxyLentEver = Rect(0, 0, 0, 0);
 	surface->ProxyHint = Rect(0, 0, 0, 0);
+	surface->ProxyUnused = false;
 	if (scale > 1) {
 		surface->Pitch = width * scale * 2;
 		surface->SurfacePtr = Surface_Alloc((size_t)height * scale * surface->Pitch);
 		surface->ProxyPtr = calloc((size_t)height, (size_t)width * 2);
 		surface->MirrorPtr = calloc((size_t)height, (size_t)width * 2);
+		surface->BlockIDs = (unsigned __int64 *)calloc((size_t)Blocks_Across(*surface) * Blocks_Down(*surface) * 2, sizeof(unsigned __int64));
 	} else {
 		surface->Pitch = width * 2;
 		surface->SurfacePtr = Surface_Alloc((size_t)height * surface->Pitch);
@@ -365,34 +390,56 @@ void RA2_HiDPI_Allocate(DSurface * surface)
 
 struct Sync_Job {
 	DSurface * Surface;
-	Rect Area;
-	int Bands;
+	Rect const * Areas;
+	int Count, Bands;
 };
 
 static void Sync_Band(void * context, size_t band)
 {
 	Sync_Job const * job = (Sync_Job const *)context;
 	DSurface & surface = *job->Surface;
-	Rect const & area = job->Area;
 	int scale = surface.HiScale;
 	int width = surface.Get_Width();
-	int first = area.Y + (int)((size_t)area.Height * band / job->Bands);
-	int last = area.Y + (int)((size_t)area.Height * (band + 1) / job->Bands);
-	for (int y = first; y < last; y++) {
-		unsigned short const * source = Row(surface, y * scale) + area.X * scale;
-		unsigned short * proxy = (unsigned short *)surface.ProxyPtr + (size_t)y * width + area.X;
-		unsigned short * mirror = (unsigned short *)surface.MirrorPtr + (size_t)y * width + area.X;
-		for (int x = 0; x < area.Width; x++) {
-			proxy[x] = mirror[x] = source[x * scale];
+	int first = (int)((size_t)job->Count * band / job->Bands);
+	int last = (int)((size_t)job->Count * (band + 1) / job->Bands);
+	for (int i = first; i < last; i++) {
+		Rect const & area = job->Areas[i];
+		for (int y = area.Y; y < area.Y + area.Height; y++) {
+			unsigned short const * source = Row(surface, y * scale) + area.X * scale;
+			unsigned short * proxy = (unsigned short *)surface.ProxyPtr + (size_t)y * width + area.X;
+			unsigned short * mirror = (unsigned short *)surface.MirrorPtr + (size_t)y * width + area.X;
+			for (int x = 0; x < area.Width; x++) {
+				proxy[x] = mirror[x] = source[x * scale];
+			}
 		}
 	}
 }
 
-// Copies one pixel of each scaled block of `area` into the proxy and its mirror; large areas
-// are split into row bands on all cores.
+// Brings the proxy and its mirror up to date in the blocks `area` reaches, on all cores when
+// there are many.
 static void Sync_Proxy(DSurface & surface, Rect const & area)
 {
-	Sync_Job job = { &surface, area, (size_t)area.Width * area.Height >= 65536 ? 8 : 1 };
+	if (!area.Is_Valid()) return;
+	static thread_local std::vector<Rect> stale;
+	stale.clear();
+	int across = Blocks_Across(surface);
+	unsigned __int64 const * content = Content(surface);
+	unsigned __int64 * proxy = Proxy_Content(surface);
+	size_t pixels = 0;
+	for (int by = area.Y / BLOCK_H; by <= (area.Y + area.Height - 1) / BLOCK_H; by++) {
+		int height = MIN(BLOCK_H, surface.Get_Height() - by * BLOCK_H);
+		for (int bx = area.X / BLOCK_W; bx <= (area.X + area.Width - 1) / BLOCK_W; bx++) {
+			int i = by * across + bx;
+			if (proxy[i] == content[i]) continue;
+			proxy[i] = content[i];
+			int width = MIN(BLOCK_W, surface.Get_Width() - bx * BLOCK_W);
+			pixels += (size_t)width * height;
+			if (!stale.empty() && stale.back().Y == by * BLOCK_H && stale.back().X + stale.back().Width == bx * BLOCK_W) stale.back().Width += width;
+			else stale.push_back(Rect(bx * BLOCK_W, by * BLOCK_H, width, height));
+		}
+	}
+	if (stale.empty()) return;
+	Sync_Job job = { &surface, &stale[0], (int)stale.size(), pixels >= 65536 ? 8 : 1 };
 	if (job.Bands > 1) {
 		dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Sync_Band);
 	} else {
@@ -405,7 +452,17 @@ static void Lend_Area(DSurface & surface)
 {
 	Rect area = surface.ProxyHint.Is_Valid() ? Intersect(surface.ProxyHint, surface.Get_Rect()) : surface.Get_Rect();
 	surface.ProxyHint = Rect(0, 0, 0, 0);
+	if (surface.ProxyUnused) area = Rect(0, 0, 0, 0);
+	surface.ProxyUnused = false;
+	Sync_Proxy(surface, area);
 	surface.ProxyLentArea = surface.ProxyLent ? Union_Rect(surface.ProxyLentArea, area) : area;
+	surface.ProxyLentEver = Union_Rect(surface.ProxyLentEver, area);
+}
+
+// Promises that the next Lock()'s pointer is not used: it only holds the surface for later ones.
+void RA2_HiDPI_Lock_Unused(Surface & surface)
+{
+	if (surface.HiScale > 1) static_cast<DSurface &>(surface).ProxyUnused = true;
 }
 
 void RA2_HiDPI_Lock_Hint(Surface & surface, Rect const & area)
@@ -418,12 +475,8 @@ void RA2_HiDPI_Lock_Hint(Surface & surface, Rect const & area)
 void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
-	if (surface->ProxyStale.Is_Valid()) {
-		Sync_Proxy(*surface, surface->ProxyStale);
-		surface->ProxyStale = Rect(0, 0, 0, 0);
-	}
-	surface->ProxyPendingCount = 0;
 	surface->ProxyLent = false;
+	surface->ProxyLentEver = Rect(0, 0, 0, 0);
 	Lend_Area(*surface);
 	surface->ProxyLent = true;
 	return(surface->ProxyPtr);
@@ -432,15 +485,7 @@ void * RA2_HiDPI_Open_Proxy(DSurface const * csurface)
 void RA2_HiDPI_Lend_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
-	// Still lent means nothing was drawn scaled since, so the proxy is current: it only lends wider.
-	if (surface->ProxyLent && surface->ProxyPendingCount == 0) {
-		Lend_Area(*surface);
-		return;
-	}
-	if (surface->ProxyLent) RA2_HiDPI_Close_Proxy(surface);
-	surface->ProxyLent = false;
-	for (int i = 0; i < surface->ProxyPendingCount; i++) Sync_Proxy(*surface, surface->ProxyPending[i]);
-	surface->ProxyPendingCount = 0;
+	// While still lent nothing was drawn scaled in the lent blocks, so refreshing loses no change made there.
 	Lend_Area(*surface);
 	surface->ProxyLent = true;
 }
@@ -448,11 +493,10 @@ void RA2_HiDPI_Lend_Proxy(DSurface const * csurface)
 void RA2_HiDPI_Release_Proxy(DSurface const * csurface)
 {
 	DSurface * surface = (DSurface *)csurface;
-	// The last unlock folds the whole proxy, whatever earlier locks promised.
-	surface->ProxyLent = false;
+	// The last unlock folds everything lent since the first lock, whose pointers may still be written to.
+	surface->ProxyLent = true;
+	surface->ProxyLentArea = surface->ProxyLentEver;
 	RA2_HiDPI_Close_Proxy(surface);
-	for (int i = 0; i < surface->ProxyPendingCount; i++) surface->ProxyStale = Union_Rect(surface->ProxyStale, surface->ProxyPending[i]);
-	surface->ProxyPendingCount = 0;
 	surface->ProxyLent = false;
 }
 
@@ -468,8 +512,13 @@ void RA2_HiDPI_Close_Proxy(DSurface const * csurface)
 		unsigned short * proxy = (unsigned short *)surface->ProxyPtr + (size_t)y * width;
 		unsigned short * mirror = (unsigned short *)surface->MirrorPtr + (size_t)y * width;
 		if (memcmp(proxy + area.X, mirror + area.X, row_bytes) == 0) continue;
+		int marked = -1;
 		for (int x = area.X; x < area.X + area.Width; x++) {
 			if (proxy[x] == mirror[x]) continue;
+			if (x / BLOCK_W != marked) {
+				marked = x / BLOCK_W;
+				New_Contents(*surface, Rect(x, y, 1, 1), true);
+			}
 			unsigned short color = proxy[x];
 			mirror[x] = color;
 			for (int dy = 0; dy < scale; dy++) {
@@ -507,6 +556,7 @@ bool RA2_HiDPI_Fill_Rect(Surface & surface, Rect const & cliprect, Rect const & 
 			unsigned short * mirror = (unsigned short *)dest.MirrorPtr + (size_t)y * width + crect.X;
 			for (int x = 0; x < crect.Width; x++) proxy[x] = mirror[x] = (unsigned short)color;
 		}
+		New_Contents(dest, crect, true);
 		if (dest.Is_Primary()) RA2_Video_Mark_Dirty();
 		return(true);
 	}
@@ -682,6 +732,20 @@ class Wide_Rows
 			signed char * wide_s = &WideS[0];
 			int width = map.Width, game_x = map.GameX, game_width = map.GameWidth, scale = map.Scale;
 			bool divide = map.PhysX < 0;
+			Changed = false;
+			// A span of whole game pixels needs no index per scaled pixel.
+			if (!divide && r == 0 && q == game_x && width == game_width * scale) {
+				Widen(game_z, original, game_width, scale);
+				Widen(game_a, wide_a, game_width, scale);
+				if (zshape != NULL) Widen(zshape, wide_s, game_width, scale);
+				else memset(wide_s, 0, (size_t)width);
+				for (int i = width; i < width + 8; i++) {
+					original[i] = game_z[game_width - 1];
+					wide_a[i] = game_a[game_width - 1];
+					wide_s[i] = zshape != NULL ? zshape[game_width - 1] : 0;
+				}
+				return;
+			}
 			for (int i = 0; i < width + 8; i++) {
 				int g;
 				if (i >= width) {
@@ -698,7 +762,6 @@ class Wide_Rows
 				wide_a[i] = game_a[g];
 				wide_s[i] = zshape != NULL ? zshape[g] : 0;
 			}
-			Changed = false;
 		}
 		unsigned short * Depth(void)
 		{
@@ -725,6 +788,16 @@ class Wide_Rows
 		}
 
 	private:
+		template<class T>
+		static void Widen(T const * in, T * out, int count, int scale)
+		{
+			if (scale == 2) {
+				for (int i = 0; i < count; i++) out[i * 2] = out[i * 2 + 1] = in[i];
+			} else {
+				for (int i = 0; i < count; i++) for (int k = 0; k < scale; k++) out[i * scale + k] = in[i];
+			}
+		}
+
 		Span_Map Map;
 		PtrUInt ZOffset;
 		std::vector<unsigned short> GameZ, GameA, WideZ, WideA, Original;
@@ -850,6 +923,59 @@ static void Copy_Rows(void * context, size_t band)
 	}
 }
 
+struct Block_Copy {
+	DSurface const * Dest;
+	DSurface const * Source;
+	Rect const * Areas;
+	int Count, Bands;
+};
+
+static void Copy_Blocks(void * context, size_t band)
+{
+	Block_Copy const * job = (Block_Copy const *)context;
+	int scale = job->Dest->HiScale;
+	int first = (int)((size_t)job->Count * band / job->Bands);
+	int last = (int)((size_t)job->Count * (band + 1) / job->Bands);
+	for (int i = first; i < last; i++) {
+		Rect const & area = job->Areas[i];
+		for (int y = area.Y * scale; y < (area.Y + area.Height) * scale; y++) {
+			memcpy(Row(*job->Dest, y) + area.X * scale, Row(*job->Source, y) + area.X * scale, (size_t)area.Width * scale * 2);
+		}
+	}
+}
+
+// Copies `area` between two surfaces at the same place, leaving out blocks that already match.
+static void Copy_Changed(DSurface & dest, DSurface const & source, Rect const & area)
+{
+	static thread_local std::vector<Rect> changed;
+	changed.clear();
+	int dacross = Blocks_Across(dest), sacross = Blocks_Across(source);
+	unsigned __int64 * to = Content(dest);
+	unsigned __int64 const * from = Content(source);
+	size_t pixels = 0;
+	for (int by = area.Y / BLOCK_H; by <= (area.Y + area.Height - 1) / BLOCK_H; by++) {
+		for (int bx = area.X / BLOCK_W; bx <= (area.X + area.Width - 1) / BLOCK_W; bx++) {
+			Rect block(bx * BLOCK_W, by * BLOCK_H, BLOCK_W, BLOCK_H);
+			Rect dblock = Intersect(block, dest.Get_Rect());
+			Rect sblock = Intersect(block, source.Get_Rect());
+			Rect part = Intersect(block, area);
+			bool alike = dblock == sblock;
+			unsigned __int64 & id = to[by * dacross + bx];
+			unsigned __int64 sid = from[by * sacross + bx];
+			if (alike && id == sid) continue;
+			id = alike && part == dblock ? sid : New_Content();
+			pixels += (size_t)part.Width * part.Height;
+			if (!changed.empty() && changed.back().Y == part.Y && changed.back().X + changed.back().Width == part.X) changed.back().Width += part.Width;
+			else changed.push_back(part);
+		}
+	}
+	if (changed.empty()) return;
+	Block_Copy job = { &dest, &source, &changed[0], (int)changed.size(), pixels * dest.HiScale * dest.HiScale >= 1048576 ? 8 : 1 };
+	if (job.Bands > 1) dispatch_apply_f(job.Bands, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &job, Copy_Blocks);
+	else Copy_Blocks(&job, 0);
+	if (dest.Is_Primary()) RA2_Video_Mark_Dirty();
+}
+
 /*
 ** Source rows.
 */
@@ -906,6 +1032,40 @@ static void Encode_RLE_Row(unsigned char const * pixels, int width, std::vector<
 	unsigned short length = (unsigned short)out.size();
 	memcpy(&out[0], &length, 2);
 	for (int i = 0; i < 8; i++) out.push_back(0);
+}
+
+// Repeats each pixel of a compressed shape row `scale` times, as another compressed row.
+static void Widen_RLE_Row(unsigned char const * row, int width, int scale, std::vector<unsigned char> & out)
+{
+	size_t most = (size_t)width * scale + (size_t)width * scale / 255 * 2 + 16;
+	if (out.size() < most) out.resize(most);
+	unsigned char * to = &out[2];
+	unsigned char const * end = row + *(unsigned short const *)row;
+	row += 2;
+	int x = 0, zeros = 0;
+	while (x < width) {
+		unsigned char value = row < end ? *row++ : 0;
+		if (value == 0) {
+			int run = row < end ? *row++ : width - x;
+			if (run > width - x) run = width - x;
+			x += run;
+			zeros += run * scale;
+			continue;
+		}
+		for (; zeros > 0; zeros -= MIN(zeros, 255)) {
+			*to++ = 0;
+			*to++ = (unsigned char)MIN(zeros, 255);
+		}
+		for (int k = 0; k < scale; k++) *to++ = value;
+		x++;
+	}
+	for (; zeros > 0; zeros -= MIN(zeros, 255)) {
+		*to++ = 0;
+		*to++ = (unsigned char)MIN(zeros, 255);
+	}
+	unsigned short length = (unsigned short)(to - &out[0]);
+	memcpy(&out[0], &length, 2);
+	memset(to, 0, 8);
 }
 
 /*
@@ -985,6 +1145,12 @@ bool RA2_HiDPI_Bit_Blit(Surface & dest, Rect const & dcliprect, Rect const & ddr
 	}
 	bool buffers = !Ignores_Buffers(blitter);
 
+	if (!same && sscale == dscale && sx == gx && sy == gy && dst.BlockIDs != NULL && Scaled(source).BlockIDs != NULL
+		&& dynamic_cast<BlitPlain<unsigned short> const *>(&blitter) != NULL) {
+		Copy_Changed(dst, Scaled(source), Rect(gx, gy, width, height));
+		return(true);
+	}
+
 	// A large copy that reads no depth or alpha rows has independent rows, so it runs on all cores.
 	bool sharing = same && srect.Is_Overlapping(drect);
 	if (!buffers && !sharing && !tint && sscale == dscale && (size_t)height * dscale * map.Width >= 262144) {
@@ -1060,7 +1226,7 @@ struct Widened_RLE_Rows : RLE_Rows {
 	int GameWidth;
 	int Scale;
 	int CachedRow;
-	std::vector<unsigned char> Decoded, Wide, Encoded;
+	std::vector<unsigned char> Encoded;
 	std::vector<unsigned char const *> Rows;
 
 	unsigned char const * Get(int physical_row) override
@@ -1071,10 +1237,7 @@ struct Widened_RLE_Rows : RLE_Rows {
 				unsigned char const * last = Rows.empty() ? First : Rows.back();
 				Rows.push_back(Rows.empty() ? last : last + *(unsigned short const *)last);
 			}
-			Decode_RLE_Row(Rows[game_row], GameWidth, Decoded);
-			Wide.resize((size_t)GameWidth * Scale);
-			for (int x = 0; x < GameWidth; x++) for (int k = 0; k < Scale; k++) Wide[x * Scale + k] = Decoded[x];
-			Encode_RLE_Row(&Wide[0], GameWidth * Scale, Encoded);
+			Widen_RLE_Row(Rows[game_row], GameWidth, Scale, Encoded);
 			CachedRow = game_row;
 		}
 		return(&Encoded[0]);
@@ -1572,6 +1735,12 @@ void RA2_HiDPI_Draw_Tile_Detail(Surface & surface, void const * tileset, void co
 				[&](int tx, int ty) { return((int)epixels[ty * ew + tx]); },
 				[&](int tx, int ty) { return(ezdata == NULL ? -1 : (int)ezdata[ty * ew + tx]); });
 		}
+	}
+	Rect touched = Intersect(Rect(x, y, bw, bh), clip);
+	if (touched.Is_Valid()) New_Contents(dest, touched, true);
+	if (record->IsHasExtraData) {
+		touched = Intersect(Rect(record->ExtraX - record->X + x, record->ExtraY - record->Y + y, record->ExtraWidth, record->ExtraHeight), clip);
+		if (touched.Is_Valid()) New_Contents(dest, touched, true);
 	}
 	if (dest.Is_Primary()) RA2_Video_Mark_Dirty();
 }

@@ -125,17 +125,18 @@ class DSurface : public XSurface
 		int Pitch;
 
 		// With HiScale above 1, SurfacePtr and Pitch hold the scaled pixels and Lock() hands out
-		// ProxyPtr, a game-sized copy; MirrorPtr is the proxy as last synced, ProxyStale its stale part.
+		// ProxyPtr, a game-sized copy; MirrorPtr is the proxy as last synced.
 		void * ProxyPtr;
 		void * MirrorPtr;
-		Rect ProxyStale;
-		// While locked: areas drawn scaled since the proxy was last refreshed, and whether a Lock()
-		// has handed the proxy out since its writes were last folded into the scaled pixels.
-		Rect ProxyPending[8];
-		int ProxyPendingCount;
+		// Two numbers a block: the content of its scaled pixels, and the content its proxy holds.
+		unsigned __int64 * BlockIDs;
+		// Whether a Lock() has handed the proxy out since its writes were last folded into the scaled
+		// pixels, and whether the next Lock()'s pointer is only to hold the surface.
 		bool ProxyLent;
+		bool ProxyUnused;
 		// Where the proxy handed out last may have been written, and the bound promised for the next Lock().
 		Rect ProxyLentArea;
+		Rect ProxyLentEver;
 		Rect ProxyHint;
 #endif
 

@@ -25,5 +25,6 @@ void RA2_Speed_Save(void);
 
 // True while the game is to run at 90 or 120 frames a second.
 bool RA2_Speed_Is_Fast(void);
+bool RA2_Speed_Is_Unlimited(void);
 // Waits for the next frame's time when running at 90 or 120, or unlimited behind other windows.
 void RA2_Speed_Wait(void);

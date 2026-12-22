@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "media/sdl_media.h"
+#include "media/sdl_speed.h"
 #include "media/sdl_gpu.h"
 #include "media/sdl_zoom.h"
 #include "media/sdl_ios_scene.h"
@@ -1062,10 +1063,11 @@ static void Dump_Frame(void * pixels)
 // Frames the game finished drawing, counted where it copies its composite surface to the screen.
 static int Game_Frames = 0;
 static int Shown_Fps = 0;
+static int Shown_Frames = 0;
 
 // Game frames are shown just under the display's refresh rate: at it Metal stalls the game until
 // the window server frees a picture. A frame not shown stays dirty for a later present.
-static bool Present_Due(void)
+static bool Present_Due(bool take = true, bool ready = true)
 {
 	static Uint64 last = 0, checked = 0;
 	static double credit = 1.0;
@@ -1081,11 +1083,23 @@ static bool Present_Due(void)
 	if (RA2_iOS_Refresh_Rate() > 0) refresh = RA2_iOS_Refresh_Rate();
 	double elapsed = last != 0 ? (double)(now - last) / frequency : 1.0;
 	last = now;
-	if (refresh <= 0) return RA2_Gpu_Present_Ready();
+	if (refresh <= 0) return !ready || RA2_Gpu_Present_Ready();
 	credit += elapsed * refresh * 0.95;
 	if (credit > 1.5) credit = 1.5;
-	if (credit < 1.0 || !RA2_Gpu_Present_Ready()) return false;
-	credit -= 1.0;
+	if (credit < 1.0 || (ready && !RA2_Gpu_Present_Ready())) return false;
+	if (take) credit -= 1.0;
+	return true;
+}
+
+// Whether a frame drawn now would be shown, given the drawing time for the GPU to become free.
+// One is always drawn after a pause, and every one at unlimited speed.
+bool RA2_Video_Wants_Frame(void)
+{
+	static Uint64 last = 0;
+	if (Renderer == NULL || !On_Main_Thread() || Pumping || RA2_Speed_Is_Unlimited()) return true;
+	Uint64 now = SDL_GetPerformanceCounter();
+	if (last != 0 && now - last < SDL_GetPerformanceFrequency() / 30 && !Present_Due(false, false)) return false;
+	last = now;
 	return true;
 }
 
@@ -1311,6 +1325,7 @@ void RA2_Video_Present(void)
 		Dump_Frame(pixels);
 	}
 	SDL_RenderPresent(Renderer);
+	Shown_Frames++;
 }
 
 void RA2_Video_Present_If_Dirty(void)
@@ -1337,14 +1352,27 @@ static void Refresh_Cursor(void)
 }
 
 // The game's waits between frames: picks up pointer moves and refreshes the cursor meanwhile.
-extern "C" void RA2_Video_Idle(void)
+// Asking the system for events costs more than most frames' logic, so loops that ask over and
+// over reach it at most 250 times a second.
+static Uint32 Events_Polled = 0;
+
+static void Poll_Events(void)
 {
-	if (!Cursor_High_Refresh || Window == NULL || !On_Main_Thread() || Pumping) return;
-	Pumping = true;
+	Events_Polled = SDL_GetTicks();
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
 		Translate_Event(event);
 	}
+}
+
+extern "C" void RA2_Video_Idle(void)
+{
+	if (!Cursor_High_Refresh || Window == NULL || !On_Main_Thread() || Pumping) return;
+	// Waits ask only when the display is due a picture, and at least 60 times a second.
+	Uint32 since = SDL_GetTicks() - Events_Polled;
+	if (since < 4 || (since < 16 && !Present_Due(false))) return;
+	Pumping = true;
+	Poll_Events();
 	Pumping = false;
 	Refresh_Cursor();
 }
@@ -1392,11 +1420,8 @@ void RA2_Pump_Events(void)
 {
 	if (!On_Main_Thread() || Pumping) return;
 	Pumping = true;
-	if (SDL_WasInit(SDL_INIT_VIDEO)) {
-		SDL_Event event;
-		while (SDL_PollEvent(&event)) {
-			Translate_Event(event);
-		}
+	if (SDL_WasInit(SDL_INIT_VIDEO) && SDL_GetTicks() - Events_Polled >= 4) {
+		Poll_Events();
 		Touch_Update();
 	}
 	Run_Input_Script();
@@ -1967,6 +1992,8 @@ static void Run_Input_Script(void)
 			Script_Key(text, true);
 		} else if (strcmp(verb, "keyup") == 0) {
 			Script_Key(text, false);
+		} else if (strcmp(verb, "stats") == 0) {
+			fprintf(stderr, "[stats] %s %u ms, %d drawn, %d shown, %d logic\n", text, SDL_GetTicks(), Game_Frames, Shown_Frames, (int)Frame);
 		} else if (strcmp(verb, "text") == 0) {
 			Post_Text(text);
 		} else if (strcmp(verb, "focus") == 0) {

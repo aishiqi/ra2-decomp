@@ -43,6 +43,7 @@ void * RA2_HiDPI_Open_Proxy(DSurface const * surface);
 void RA2_HiDPI_Close_Proxy(DSurface const * surface);
 // The next Lock() of this surface writes only inside `area`, so folding its writes scans only that.
 void RA2_HiDPI_Lock_Hint(Surface & surface, Rect const & area);
+void RA2_HiDPI_Lock_Unused(Surface & surface);
 // A nested Lock(): folds earlier proxy writes and brings the proxy up to date before handing it out.
 void RA2_HiDPI_Lend_Proxy(DSurface const * surface);
 // The last Unlock(): folds proxy writes and leaves areas drawn since for the next lock to refresh.

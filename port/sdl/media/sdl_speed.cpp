@@ -69,6 +69,12 @@ bool RA2_Speed_Is_Fast(void)
 		&& (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH);
 }
 
+bool RA2_Speed_Is_Unlimited(void)
+{
+	return Options.GameSpeed == 0 && !Session.Play && RA2_Video_Target_Fps() == 0
+		&& (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH);
+}
+
 void RA2_Speed_Wait(void)
 {
 	static Uint64 next = 0;

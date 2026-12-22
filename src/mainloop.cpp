@@ -777,7 +777,7 @@ void Sync_Delay(void)
 				}
 			}
 #ifdef RA2_SDL
-			if (RA2_Runs_Unfocused()) Sleep(1);
+			if (NetFrameTimer > 2 || RA2_Runs_Unfocused()) Sleep(1);
 #endif
 			Sleep(0);
 		}

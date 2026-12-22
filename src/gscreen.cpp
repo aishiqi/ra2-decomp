@@ -15,6 +15,8 @@ EXTERN_C const IID IID_IGameMap = {0x96F02EC7, 0x6FE8, 0x11D1, {0xB6, 0xFD, 0x00
 extern bool Debug_Map;
 #ifdef RA2_SDL
 bool RA2_Runs_Unfocused(void);
+bool RA2_Video_Wants_Frame(void);
+extern bool TacticalActive;
 #endif
 
 // SYNTHETIC: GAMEMD 0x004F4030 SYMBOL
@@ -221,6 +223,7 @@ void GScreenClass::Render(void)
 {
 #ifdef RA2_SDL
 	if (RA2_Runs_Unfocused()) return;
+	if (DrawFlags != GS_REDRAW_ALL && TacticalActive && !RA2_Video_Wants_Frame()) return;
 #endif
 	Surface * oldpage = LogicalSurface;
 	LogicalSurface = CompositeSurface;

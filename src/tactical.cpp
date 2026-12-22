@@ -5,6 +5,9 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#ifdef RA2_SDL
+#include "media/sdl_hidpi.h"
+#endif
 #include "geometry.h"
 #include "tactical.h"
 #include "_alpha.h"
@@ -865,6 +868,9 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 
 			Surface * prevlogical = LogicalSurface;
 			LogicalSurface = TileSurface;
+#ifdef RA2_SDL
+			RA2_HiDPI_Lock_Unused(*TileSurface);
+#endif
 			TileSurface->Lock();
 
 			if (drawpass == DRAW_PASS_BACKGROUND || drawpass == DRAW_PASS_FULL) {
@@ -949,6 +955,9 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 		int i;
 
 		Add_Buildings_To_Selectable(TacticalRect);
+#ifdef RA2_SDL
+		RA2_HiDPI_Lock_Unused(*surface);
+#endif
 		surface->Lock();
 		Surface * savedlogical = LogicalSurface;
 		LogicalSurface = surface;
@@ -1875,6 +1884,9 @@ void Tactical::Draw_Sparkles(Rect const & area, Rect const & cliprect)
 	Point2DStruct pixel = {0, 0};
 
 	if (FPSCounter::CurrentFrameRate >= Detail::GetMinFrameRate() && LogicalSurface->Bytes_Per_Pixel() == 2 && Options.DetailLevel != 0) {
+#ifdef RA2_SDL
+		RA2_HiDPI_Lock_Unused(*LogicalSurface);
+#endif
 		unsigned short * buffer = (unsigned short *)LogicalSurface->Lock();
 		if (buffer != NULL) {
 			unsigned now = timeGetTime();
@@ -1921,7 +1933,11 @@ void Tactical::Draw_Sparkles(Rect const & area, Rect const & cliprect)
 								pixel.Y += fx->OffsetY;
 								if (cliprect.Is_Point_Within(Point2D(pixel))) {
 									fx->Update(elapsed);
+#ifdef RA2_SDL
+									LogicalSurface->Put_Pixel(Point2D(pixel), DSurface::Build_Hicolor_Pixel(fx->Current[0], fx->Current[1], fx->Current[2]));
+#else
 									((unsigned short *)((char *)buffer + pixel.Y * pitch))[pixel.X] = DSurface::Build_Hicolor_Pixel(fx->Current[0], fx->Current[1], fx->Current[2]);
+#endif
 								}
 							}
 						}
