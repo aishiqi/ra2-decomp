@@ -897,7 +897,7 @@ extern unsigned char DAT_00ABCE08;
 bool Load_Recording_Values(CCFileClass & file);
 bool Save_Recording_Values(CCFileClass & file);
 #ifdef RA2_SDL
-#include "net/lan_transport.h"
+#include "net/internet_transport.h"
 void RA2_Replay_Write_Setup(CCFileClass & file);
 #endif
 
@@ -1396,7 +1396,7 @@ restart:
 							if (PacketTransport == NULL) {
 #ifdef RA2_SDL
 								FUN_0053F1F0(2);
-								PacketTransport = new RA2LanInterfaceClass;
+								PacketTransport = RA2_New_Transport();
 #else
 								PacketTransport = new IPXInterfaceClass;
 #endif

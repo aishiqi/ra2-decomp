@@ -99,7 +99,9 @@ set_target_properties(gamemd PROPERTIES CXX_STANDARD 14 CXX_EXTENSIONS ON)
 target_include_directories(gamemd PRIVATE
   "${HDR}" "${HDR}/vqalib"
   "${CMAKE_SOURCE_DIR}/port/win32/include" "${CMAKE_SOURCE_DIR}/port/sdl")
-target_compile_definitions(gamemd PRIVATE RA2_SDL=1 WIN32 NDEBUG _ALLOW_KEYWORD_MACROS NO_BLOWFISH_DLL)
+set(RA2_INTERNET_SERVER "" CACHE STRING "Game server of the Internet button: host, host:port, or a Supabase project's https address")
+set(RA2_INTERNET_KEY "" CACHE STRING "Public key of the Supabase project")
+target_compile_definitions(gamemd PRIVATE "RA2_INTERNET_SERVER=\"${RA2_INTERNET_SERVER}\"" "RA2_INTERNET_KEY=\"${RA2_INTERNET_KEY}\"" RA2_SDL=1 WIN32 NDEBUG _ALLOW_KEYWORD_MACROS NO_BLOWFISH_DLL)
 target_compile_options(gamemd PRIVATE
   -include "${CMAKE_SOURCE_DIR}/port/sdl/prefix.h"
   -fms-extensions -fms-compatibility -fms-compatibility-version=19 -fdelayed-template-parsing -fshort-wchar -Xclang -fno-wchar -fno-strict-aliasing
@@ -113,5 +115,5 @@ file(GLOB_RECURSE GPU_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/sdl/*.
 add_library(ra2gpu STATIC ${GPU_SOURCES})
 target_compile_options(ra2gpu PRIVATE -fobjc-arc)
 target_include_directories(ra2gpu PRIVATE "${CMAKE_SOURCE_DIR}/port/sdl")
-target_link_libraries(ra2gpu PRIVATE ${RA2_SDL_LIBS} "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+target_link_libraries(ra2gpu PRIVATE ${RA2_SDL_LIBS} "-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework Security")
 target_link_libraries(gamemd PRIVATE ${RA2_SDL_LIBS} ZLIB::ZLIB ra2inspect ra2gpu)

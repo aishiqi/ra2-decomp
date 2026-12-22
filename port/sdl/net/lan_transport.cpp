@@ -302,34 +302,36 @@ int RA2LanInterfaceClass::Read(void *buffer, int &buffer_len, void *address, int
 			continue;
 		}
 
-		WinsockBufferType packet;
-		int size = length - (int)sizeof(packet.CRC);
-		if (size <= 0 || size > buffer_len || size >= WS_INTERNET_BUFFER_LEN) continue;
-		memset(packet.Buffer, 0, sizeof(packet.Buffer));
-		packet.BufferLen = size;
-		memcpy(&packet.CRC, ReceiveBuffer, sizeof(packet.CRC));
-		memcpy(packet.Buffer, ReceiveBuffer + sizeof(packet.CRC), size);
-		if (!Passes_CRC_Check(&packet)) continue;
-
 		Peer *peer = Find_Peer(ip, from_port);
 		if (peer != NULL) peer->LastHeard = SDL_GetTicks();
-
-		NetNumType net = { 0 };
-		NetNodeType node = { 0 };
-		memcpy(net, &from_port, sizeof(from_port));
-		memcpy(node, &ip, sizeof(ip));
-		unsigned char where[16];
-		memset(where, 0, sizeof(where));
-		memcpy(where, net, 4);
-		memcpy(where + 4, node, 6);
-		if (address_len > (int)sizeof(where)) address_len = sizeof(where);
-		memcpy(address, where, address_len);
-
-		memcpy(buffer, packet.Buffer, size);
-		buffer_len = size;
-		port = from_port;
-		return size;
+		int size = Deliver(ReceiveBuffer, length, ip, from_port, buffer, buffer_len, address, address_len, port);
+		if (size > 0) return size;
 	}
+}
+
+int RA2LanInterfaceClass::Deliver(void const *data, int length, unsigned int ip, unsigned short from_port, void *buffer, int &buffer_len, void *address, int &address_len, unsigned short &port)
+{
+	WinsockBufferType packet;
+	int size = length - (int)sizeof(packet.CRC);
+	if (size <= 0 || size > buffer_len || size >= WS_INTERNET_BUFFER_LEN) return 0;
+	memset(packet.Buffer, 0, sizeof(packet.Buffer));
+	packet.BufferLen = size;
+	memcpy(&packet.CRC, data, sizeof(packet.CRC));
+	memcpy(packet.Buffer, (unsigned char const *)data + sizeof(packet.CRC), size);
+	if (!Passes_CRC_Check(&packet)) return 0;
+
+	// The game's address of a player: the port as its network, the IP as its node.
+	unsigned char where[16];
+	memset(where, 0, sizeof(where));
+	memcpy(where, &from_port, sizeof(from_port));
+	memcpy(where + sizeof(NetNumType), &ip, sizeof(ip));
+	if (address_len > (int)sizeof(where)) address_len = sizeof(where);
+	memcpy(address, where, address_len);
+
+	memcpy(buffer, packet.Buffer, size);
+	buffer_len = size;
+	port = from_port;
+	return size;
 }
 
 void RA2LanInterfaceClass::WriteTo(void *buffer, int buffer_len, void *address, int, bool alternate, bool, unsigned short port)

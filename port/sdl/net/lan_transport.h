@@ -22,8 +22,14 @@ class RA2LanInterfaceClass : public WinsockInterfaceClass {
 		virtual bool Open_Socket(SOCKET socketnum) override;
 
 		// While searching, looks for other copies and forgets those gone silent.
-		void Set_Searching(bool searching);
+		virtual void Set_Searching(bool searching);
 		int Peer_Count(void) const { return (int)Peers.size(); }
+
+	protected:
+		virtual void Send_Raw(void const *data, int length, unsigned int ip, unsigned short port);
+		void Send_Game(void const *data, int length, unsigned int ip, unsigned short port);
+		// Hands a received game packet to the game; returns its size, or 0 if it is damaged.
+		int Deliver(void const *data, int length, unsigned int ip, unsigned short from_port, void *buffer, int &buffer_len, void *address, int &address_len, unsigned short &port);
 
 	private:
 		// Addresses are in network byte order, ports in host byte order.
@@ -38,8 +44,6 @@ class RA2LanInterfaceClass : public WinsockInterfaceClass {
 		};
 
 		void Search(void);
-		void Send_Raw(void const *data, int length, unsigned int ip, unsigned short port);
-		void Send_Game(void const *data, int length, unsigned int ip, unsigned short port);
 		void Send_Hello(unsigned int ip, unsigned short port, bool reply);
 		void Hear_Hello(unsigned char const *data, int length, unsigned int ip, unsigned short port);
 		Peer *Find_Peer(unsigned int ip, unsigned short port);

@@ -27,6 +27,7 @@
 #include "version.h"
 #include "voc.h"
 #include "media/sdl_media.h"
+#include "net/internet_transport.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -74,8 +75,15 @@ int RA2Menu_Main_Menu(bool (*cheat_key)(char chr))
 		}
 		switch (id) {
 			case 0x683: retval = 1; break;
-			case 0x684: retval = 2; break;
-			case 0x578: retval = 3; break;
+			// Internet play is the network lobby, reached through the game server.
+			case 0x684:
+				if (RA2_Internet_Select(true)) {
+					retval = 3;
+				} else {
+					WWMessageBox().Process(L"No game server is set.\n\nAdd Server=address to the [Internet] section of RA2MD.INI.", StringTable::LoadString("TXT_OK", NULL, __FILE__, __LINE__), NULL, NULL);
+				}
+				break;
+			case 0x578: RA2_Internet_Select(false); retval = 3; break;
 			case 0x686: retval = 4; break;
 			case 0x55C: retval = 5; break;
 			case 0x3EE: retval = 6; break;

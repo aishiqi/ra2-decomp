@@ -9,7 +9,9 @@
 #include "menu_dialog.h"
 #include "menu_game.h"
 #include "menu_lan.h"
-#include "net/lan_transport.h"
+#include "net/internet_transport.h"
+
+#include <algorithm>
 
 #include "_rules.h"
 #include "_surface.h"
@@ -1485,9 +1487,59 @@ static void Leave_Game(void)
 	Reset_Slots();
 }
 
+// Connects directly to the other players of this game, and tells the player about each.
+static void Connect_Players(void)
+{
+	if (!RA2_Internet_Selected() || RA2_Lan == NULL) return;
+	static std::vector<unsigned int> told;
+	RA2InternetInterfaceClass * server = (RA2InternetInterfaceClass *)RA2_Lan;
+	unsigned int ids[MAX_PLAYERS];
+	int count = 0;
+	if (Screen == SCREEN_HOST || Screen == SCREEN_GUEST || Net2GameStarted) {
+		for (int i = 1; i < Session.Players.Count() && count < MAX_PLAYERS; i++) {
+			NetNumType net;
+			NetNodeType node;
+			Session.Players[i]->Address.Get_Address(net, node);
+			memcpy(&ids[count], node, sizeof(ids[count]));
+			bool direct = ids[count] != 0 && server->Is_Direct(ids[count]);
+			if (direct && std::find(told.begin(), told.end(), ids[count]) == told.end()) {
+				told.push_back(ids[count]);
+				PMessagePrintf(ColorSystem, L"Connected directly to %s.", Session.Players[i]->Name);
+			}
+			count++;
+		}
+	}
+	if (count == 0) told.clear();
+	server->Set_Partners(ids, count);
+}
+
+// Tells the player when the connection to the game server changes.
+static void Watch_Server(void)
+{
+	static int shown = -1;
+	if (!RA2_Internet_Selected() || RA2_Lan == NULL) return;
+	RA2InternetInterfaceClass * server = (RA2InternetInterfaceClass *)RA2_Lan;
+	if (Messages.empty()) shown = -1;
+	int state = server->State();
+	if (state == shown) return;
+	shown = state;
+	switch (state) {
+		case RA2InternetInterfaceClass::CONNECTING: PMessagePrintf(ColorSystem, L"Connecting to the game server..."); break;
+		case RA2InternetInterfaceClass::CONNECTED:
+			if (server->Players_Online() > 0) PMessagePrintf(ColorSystem, L"Connected to the game server. Players online: %d", server->Players_Online());
+			else PMessagePrintf(ColorSystem, L"Connected to the game server.");
+			if (Screen == SCREEN_LIST) Send_Join_Queries(1, 0, 1, 1);
+			break;
+		case RA2InternetInterfaceClass::LOST: PMessagePrintf(ColorSystem, L"The game server does not answer. Still trying..."); break;
+		case RA2InternetInterfaceClass::NOT_FOUND: PMessagePrintf(ColorSystem, L"The game server was not found. Still trying..."); break;
+		case RA2InternetInterfaceClass::FULL: PMessagePrintf(ColorSystem, L"The game server is full."); break;
+	}
+}
+
 static bool Finish(bool started)
 {
 	Auto.Host = Auto.Join = false;
+	if (started) Connect_Players();
 	Close_Screen();
 	Messages.clear();
 	if (RA2_Lan != NULL) RA2_Lan->Set_Searching(false);
@@ -1557,6 +1609,8 @@ bool Net2Remote_Connect(void)
 			RA2Lan_Get_Join_Responses();
 			if (Screen == SCREEN_HOST) PumpGameopts(false, false);
 			Net2ServiceGameList();
+			Watch_Server();
+			Connect_Players();
 			Auto_Step();
 			if (JoinState == JOIN_WAIT_CONFIRM && !DAT_00AC0230) {
 				Unjoin_Game(CurGame);

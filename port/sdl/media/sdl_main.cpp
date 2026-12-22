@@ -21,6 +21,7 @@
 
 bool RA2_Skirmish_Argument(char const * arg);
 bool RA2_Lan_Argument(char const * arg);
+bool RA2_Internet_Argument(char const * arg);
 bool RA2_Video_Fps_Argument(char const * arg);
 bool RA2_Replay_Argument(char const * arg);
 int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char * command_line, int command_show);
@@ -169,6 +170,7 @@ int main(int argc, char ** argv)
 		if (RA2_Lan_Argument(arg)) continue;
 		if (RA2_Replay_Argument(arg)) continue;
 		if (RA2_HiDPI_Argument(arg)) continue;
+		if (RA2_Internet_Argument(arg)) continue;
 		if (RA2_Video_Fps_Argument(arg)) continue;
 		if (!line.empty()) line += ' ';
 		line += arg;

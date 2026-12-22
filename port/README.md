@@ -155,8 +155,9 @@ and mouse work as on the Mac; the mouse takes over the pointer where the last to
 ## Known gaps
 
 - Bink movies are not played (`BinkOpen` always fails).
-- Network, Westwood Online and modem menus, the hotkey and sound dialogs, and the diplomacy dialog
-  behave as cancelled. Score screens show their layout without the statistics rows.
+- Westwood Online and the modem menus, and the diplomacy dialog, behave as cancelled. The Internet
+  button uses Supabase or a game server instead; see `port/server/README.md`. Score screens show
+  their layout without the statistics rows.
 - The game keeps pointers in 32-bit integers in places; arm64 macOS has no memory below 4 GB, so
   those sites need fixing before the game can run.
 - Save games use this build's own format and are not compatible with the Windows game.
